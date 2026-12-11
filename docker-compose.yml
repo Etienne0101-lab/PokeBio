@@ -1,0 +1,59 @@
+# POKÉBIO v1.0 — full-stack deployment.
+#   docker compose up --build
+# Frontend :5173, backend :8000, postgres :5432, redis :6379.
+# Ollama is an optional profile (AI is opt-in; the platform works without it).
+services:
+  frontend:
+    build: ./frontend
+    ports: ["5173:80"]
+    depends_on: [backend]
+    environment:
+      - VITE_API_BASE=http://localhost:8000/api/v1
+  backend:
+    build: ./backend
+    ports: ["8000:8000"]
+    environment:
+      - APP_ENV=${APP_ENV:-production}
+      - APP_SECRET_KEY=${APP_SECRET_KEY:-replace_with_secure_secret}
+      - DATABASE_URL=${DATABASE_URL:-postgresql://pokebio:pokebio@postgres:5432/pokebio}
+      - REDIS_URL=redis://redis:6379/0
+      - POKEAPI_BASE_URL=https://pokeapi.co/api/v2/
+      - ENABLE_AI=${ENABLE_AI:-false}
+      - AI_PROVIDER=${AI_PROVIDER:-ollama}
+      - OLLAMA_BASE_URL=http://ollama:11434
+    depends_on: [postgres, redis]
+    volumes:
+      - pokebio-data:/app/data
+  worker:
+    build: ./backend
+    command: ["python", "-m", "app.worker"]
+    environment:
+      - DATABASE_URL=${DATABASE_URL:-postgresql://pokebio:pokebio@postgres:5432/pokebio}
+      - REDIS_URL=redis://redis:6379/0
+    depends_on: [postgres, redis]
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      - POSTGRES_USER=pokebio
+      - POSTGRES_PASSWORD=pokebio
+      - POSTGRES_DB=pokebio
+    ports: ["5432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./backend/db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["ai"]
+    ports: ["11434:11434"]
+    volumes: [ollama-data:/root/.ollama]
+  # Reverse proxy: terminate TLS here in production (e.g. Caddy/Nginx with a
+  # certificate). The compose file intentionally ships no TLS by default for
+  # local development; see docs/DEPLOYMENT.md.
+
+volumes:
+  pgdata:
+  pokebio-data:
+  ollama-data:
