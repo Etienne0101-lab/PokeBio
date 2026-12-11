@@ -22,6 +22,18 @@ from ..models import Habitat, OrganismProfile, PhysiologyParams, PhysiologyState
 from ..services.behavior_engine import select_behavior
 from ..services.physiology_engine import step_physiology
 
+# Autopoiesis is opt-in: importing it must not change v1.0 behavior.
+# lifecycle + mutation_engine import only models/services (no cycle);
+# selection imports this module, so it is imported lazily where used.
+from ..autopoiesis import lifecycle as _lc
+from ..autopoiesis.models import (
+    MAX_MUTATIONS_PER_ORGANISM, MAX_POPULATION_MULTIPLIER, LifecycleState,
+    Phase, PolicyGenome,
+)
+from ..autopoiesis.mutation_engine import (
+    effective_rules, propose_mutation,
+)
+
 # Ecological relations between benchmark species (analytical, configurable).
 # predator -> set of prey species
 PREDATOR_PREY: dict[str, set[str]] = {
@@ -50,27 +62,58 @@ class Agent:
     memory: list[str] = field(default_factory=list)
     relationships: dict[str, float] = field(default_factory=dict)
     alive: bool = True
+    # Autopoiesis (v1.1, opt-in): None unless the model runs with
+    # autopoiesis=True. genome = mutable behavioral policy; lc = phase state.
+    genome: PolicyGenome | None = None
+    lc: LifecycleState | None = None
+    lineage_id: str | None = None
+    age_ticks: int = 0
+    mutation_budget: int = MAX_MUTATIONS_PER_ORGANISM
+    recycled: bool = False
 
     def to_dict(self) -> dict[str, Any]:
-        return {"id": self.id, "species": self.species, "x": round(self.x, 2),
-                "y": round(self.y, 2), "behavior": self.current_behavior,
-                "alive": self.alive,
-                "physiology": self.state.model_dump()}
+        d = {"id": self.id, "species": self.species, "x": round(self.x, 2),
+             "y": round(self.y, 2), "behavior": self.current_behavior,
+             "alive": self.alive,
+             "physiology": self.state.model_dump()}
+        if self.lc is not None:
+            d["lifecycle_phase"] = self.lc.phase
+            d["lineage_id"] = self.lineage_id
+            d["age_ticks"] = self.age_ticks
+        return d
 
 
 class EcosystemModel:
     """Deterministic agent-based model (Mesa-compatible semantics)."""
 
     def __init__(self, profiles: dict[str, OrganismProfile], habitat: Habitat,
-                 population: dict[str, int], seed: int = 42):
+                 population: dict[str, int], seed: int = 42,
+                 autopoiesis: bool = False, genome_effects: bool = False):
+        """autopoiesis=True enables the v1.1 lifecycle (phases emerge,
+        dormancy throttles, mutations are proposed/evaluated at
+        boundaries, reproduction spawns inheriting offspring, deaths
+        recycle biomass into the nutrient pool). genome_effects=True
+        enables only the genome/state-driven behavior coupling (used by
+        shadow sims). Both default False: v1.0 runs are byte-identical."""
         self.rng = random.Random(seed)
         self.seed = seed
         self.habitat = habitat
         self.profiles = profiles
+        self.autopoiesis = autopoiesis
+        self.genome_effects = genome_effects or autopoiesis
         self.agents: list[Agent] = []
         self.step_count = 0
         self.events: list[dict[str, Any]] = []
         self.metrics_history: list[dict[str, Any]] = []
+        # Autopoiesis bookkeeping (inert when disabled).
+        self.nutrient_pool = 0.0
+        self.autopoiesis_events: list[dict[str, Any]] = []
+        self.autopoiesis_stats = {"phase_transitions": 0, "mutations_proposed": 0,
+                                  "mutations_adopted": 0, "mutations_rejected": 0,
+                                  "offspring": 0, "dormancy_ticks": 0,
+                                  "recycled_biomass_kg": 0.0}
+        self._initial_population = sum(population.values())
+        self._agent_counter = 0
         n = 0
         for species, count in population.items():
             profile = profiles.get(species)
@@ -78,44 +121,119 @@ class EcosystemModel:
                 continue
             for _ in range(count):
                 n += 1
-                self.agents.append(Agent(
-                    id=f"{species}_{n:03d}", species=species, profile=profile,
+                self._agent_counter += 1
+                agent_id = f"{species}_{n:03d}"
+                agent = Agent(
+                    id=agent_id, species=species, profile=profile,
                     state=profile.physiology.model_copy(deep=True),
                     params=profile.physiology_params.model_copy(deep=True),
-                    x=self.rng.uniform(0, 100), y=self.rng.uniform(0, 100)))
+                    x=self.rng.uniform(0, 100), y=self.rng.uniform(0, 100))
+                if autopoiesis:
+                    agent.genome = PolicyGenome()
+                    agent.lc = LifecycleState(organism_id=agent_id, species=species)
+                    agent.lineage_id = f"lin_{agent_id}"
+                self.agents.append(agent)
 
     # -- one tick: spec §13.3 lifecycle ---------------------------------
     def step(self) -> None:
         self.step_count += 1
         hab = self.habitat
+        # Recycled biomass feeds back as food (autopoiesis only; v1.0
+        # habitat is untouched when disabled).
+        food_avail = hab.food_available
+        if self.autopoiesis and self.nutrient_pool > 0:
+            food_avail = min(1.0, food_avail + min(0.3, self.nutrient_pool * 0.02))
         # 1-3. environment / resources / sensory inputs (habitat is static
         #    per-run in v1.0; day/night light varies sinusoidally, deterministic)
         hab_light = 0.3 + 0.4 * (1 + __import__("math").sin(self.step_count / 10.0)) / 2
-        tick_habitat = hab.model_copy(update={"light_level": round(hab_light, 3)})
+        tick_habitat = hab.model_copy(update={"light_level": round(hab_light, 3),
+                                              "food_available": round(food_avail, 3)})
+        newborns: list[Agent] = []
         for agent in self.agents:
             if not agent.alive:
                 continue
+            # --- autopoiesis: lifecycle phase from physiology guards ----
+            dormant = False
+            if self.autopoiesis and agent.lc is not None:
+                # One age counter: LifecycleState.age_ticks is authoritative
+                # (evaluate_transition reads it); Agent.age_ticks mirrors it
+                # for the render DTO.
+                agent.lc.age_ticks += 1
+                agent.age_ticks = agent.lc.age_ticks
+                transition = _lc.evaluate_transition(
+                    agent.lc, agent.state, self.step_count, agent.mutation_budget)
+                if transition is not None:
+                    phase, reason = transition
+                    agent.lc.record(phase, self.step_count, reason)
+                    self.autopoiesis_stats["phase_transitions"] += 1
+                    self.autopoiesis_events.append(
+                        {"step": self.step_count, "type": "phase_transition",
+                         "agent": agent.id, "species": agent.species,
+                         "phase": phase, "reason": reason})
+                    if phase == Phase.MUTATE.value:
+                        self._handle_mutate_boundary(agent)
+                    elif phase == Phase.REPRODUCE.value:
+                        child = self._handle_reproduce(agent)
+                        if child is not None:
+                            newborns.append(child)
+                if agent.lc.phase == Phase.DORMANCY.value:
+                    dormant = True
+                    agent.lc.dormancy_ticks += 1
+                    self.autopoiesis_stats["dormancy_ticks"] += 1
             # 4. physiology
             threat = self._nearest_threat(agent) is not None
             activity = 0.7 if threat else 0.3
-            agent.state = step_physiology(
-                agent.state, agent.params, tick_habitat,
+            if dormant:
+                activity = 0.0
+            # 5-7. instinct + utility decision
+            if self.genome_effects:
+                rules = effective_rules(
+                    agent.profile.behavior_rules,
+                    agent.genome if agent.genome is not None else PolicyGenome(),
+                    agent.state, threat=threat)
+            else:
+                rules = agent.profile.behavior_rules
+            decision = select_behavior(rules, agent.state,
+                                       current=agent.current_behavior,
+                                       threat=threat)
+            agent.current_behavior = decision["selected"]
+            if self.genome_effects:
+                # Behavior is now load-bearing: intake only when the
+                # organism actually forages/drinks — so a genome that
+                # changes behavior changes measured fitness.
+                intake = 0.10 if (agent.current_behavior == "seek_food"
+                                  and agent.state.hunger > 0.5) else 0.0
+                water_intake = 0.03 if (agent.current_behavior == "seek_water"
+                                        and agent.state.hydration < 0.7) else 0.0
+            else:
                 # Intake must exceed the highest per-tick cost (gyarados:
                 # basal 0.02 + activity 0.10*0.7 = 0.09) or predators starve
                 # in any sustained run. 0.10 intake when hungry is the
                 # analytical foraging yield, gated by food availability.
-                intake=0.10 if agent.state.hunger > 0.5 else 0.0,
-                water_intake=0.03 if agent.state.hydration < 0.7 else 0.0,
+                intake = 0.10 if agent.state.hunger > 0.5 else 0.0
+                water_intake = 0.03 if agent.state.hydration < 0.7 else 0.0
+            agent.state = step_physiology(
+                agent.state, agent.params, tick_habitat,
+                intake=intake,
+                water_intake=water_intake,
                 activity=activity,
                 specialized_use=0.2 if agent.state.electrical_reserve
                 and agent.state.electrical_reserve > 0.8 else 0.0,
-                resting=activity < 0.1)
-            # 5-7. instinct + utility decision
-            decision = select_behavior(agent.profile.behavior_rules,
-                                       agent.state,
-                                       current=agent.current_behavior,
-                                       threat=threat)
-            agent.current_behavior = decision["selected"]
+                resting=dormant or activity < 0.1)
+            if self.autopoiesis and not dormant and agent.state.energy > 0.7:
+                # Reproductive drive builds 6x faster under energy surplus:
+                # reproduction is surplus-gated, so a well-fed adult becomes
+                # reproductively ready within a run instead of never.
+                agent.state.reproductive_drive = min(
+                    1.0, agent.state.reproductive_drive + 0.005)
+            if dormant:
+                # Dormant organisms do not move, interact, or hunt.
+                if agent.state.energy <= 0.0:
+                    agent.alive = False
+                    self.events.append({"step": self.step_count, "type": "death",
+                                        "agent": agent.id, "species": agent.species})
+                    self._handle_recycle(agent)
+                continue
             # 8. movement / interactions
             self._move(agent, activity)
             # 9-11. competition / predation / social / memory
@@ -125,7 +243,91 @@ class EcosystemModel:
                 agent.alive = False
                 self.events.append({"step": self.step_count, "type": "death",
                                     "agent": agent.id, "species": agent.species})
+                self._handle_recycle(agent)
+        self.agents.extend(newborns)
         self.metrics_history.append(self._metrics())
+
+    # -- autopoiesis helpers (only invoked when autopoiesis=True) --------
+    def _handle_mutate_boundary(self, agent: Agent) -> None:
+        """Propose one mutation, evaluate it in a shadow sim, adopt only
+        on measured fitness improvement. Lazy import avoids a module
+        cycle (selection imports this module)."""
+        from ..autopoiesis.selection import evaluate_mutation
+        if agent.lc is None or agent.genome is None or agent.mutation_budget <= 0:
+            return
+        patch, source = propose_mutation(agent.genome, agent.state, self.rng,
+                                         source="rule_based")
+        proposal_id = f"mut_{agent.id}_{self.step_count}"
+        agent.lc.mutations_proposed += 1
+        self.autopoiesis_stats["mutations_proposed"] += 1
+        verdict = evaluate_mutation(agent.profile, agent.genome, patch,
+                                    steps=60, seed=self.seed + self.step_count)
+        if verdict["adopted"]:
+            agent.genome = patch.apply_to(agent.genome)
+            agent.lc.mutations_adopted += 1
+            self.autopoiesis_stats["mutations_adopted"] += 1
+            status = "adopted"
+        else:
+            agent.lc.mutations_rejected += 1
+            self.autopoiesis_stats["mutations_rejected"] += 1
+            status = "rejected"
+        agent.mutation_budget -= 1
+        self.autopoiesis_events.append(
+            {"step": self.step_count, "type": "mutation_evaluated",
+             "agent": agent.id, "species": agent.species,
+             "proposal_id": proposal_id, "source": source, "status": status,
+             "patch": patch.model_dump(), "fitness_delta": verdict["fitness_delta"],
+             "reason": verdict["reason"]})
+
+    def _handle_reproduce(self, agent: Agent) -> Agent | None:
+        """Spawn one offspring with a recombined + mutated genome, capped
+        by population multiplier and cooldown. Returns the newborn or None."""
+        from ..autopoiesis.lineage import spawn_offspring_genome
+        alive_now = sum(1 for a in self.agents if a.alive)
+        if alive_now >= int(self._initial_population * MAX_POPULATION_MULTIPLIER):
+            return None
+        if agent.lc is None or agent.genome is None:
+            return None
+        child_genome, _patches = spawn_offspring_genome(agent.genome, self.rng)
+        self._agent_counter += 1
+        child_id = f"{agent.species}_{self._agent_counter:03d}"
+        child = Agent(
+            id=child_id, species=agent.species, profile=agent.profile,
+            state=agent.profile.physiology.model_copy(deep=True),
+            params=agent.profile.physiology_params.model_copy(deep=True),
+            x=max(0.0, min(100.0, agent.x + self.rng.uniform(-5, 5))),
+            y=max(0.0, min(100.0, agent.y + self.rng.uniform(-5, 5))),
+            genome=child_genome,
+            lc=LifecycleState(organism_id=child_id, species=agent.species),
+            lineage_id=f"{agent.lineage_id}.c{self.step_count}",
+            mutation_budget=MAX_MUTATIONS_PER_ORGANISM)
+        agent.state.reproductive_drive = 0.2  # spent; must rebuild
+        agent.lc.last_repro_step = self.step_count
+        agent.lc.offspring += 1
+        self.autopoiesis_stats["offspring"] += 1
+        self.autopoiesis_events.append(
+            {"step": self.step_count, "type": "reproduction",
+             "agent": agent.id, "species": agent.species,
+             "offspring": child_id, "lineage_id": child.lineage_id})
+        return child
+
+    def _handle_recycle(self, agent: Agent) -> None:
+        """Return a dead organism's biomass to the nutrient pool."""
+        if not self.autopoiesis or agent.recycled or agent.lc is None:
+            return
+        agent.recycled = True
+        weight = agent.profile.canonical_data.weight_kg
+        biomass = _lc.recycled_biomass_kg(weight, agent.state.energy)
+        self.nutrient_pool += biomass
+        agent.lc.recycled_biomass_kg = biomass
+        agent.lc.record(Phase.RECYCLE.value, self.step_count,
+                        f"recycled {biomass} kg biomass to nutrient pool")
+        self.autopoiesis_stats["recycled_biomass_kg"] = round(
+            self.autopoiesis_stats["recycled_biomass_kg"] + biomass, 3)
+        self.autopoiesis_events.append(
+            {"step": self.step_count, "type": "recycle", "agent": agent.id,
+             "species": agent.species, "biomass_kg": biomass,
+             "nutrient_pool_kg": round(self.nutrient_pool, 3)})
 
     def _nearest_threat(self, agent: Agent) -> Agent | None:
         predators = PREDATOR_PREY
@@ -161,6 +363,7 @@ class EcosystemModel:
                     agent.alive = False
                     self.events.append({"step": self.step_count, "type": "death",
                                         "agent": agent.id, "species": agent.species})
+                    self._handle_recycle(agent)
             # Social bonding between conspecifics.
             elif other.species == agent.species:
                 key = other.id
@@ -186,8 +389,16 @@ class EcosystemModel:
     def run(self, steps: int) -> dict[str, Any]:
         for _ in range(steps):
             self.step()
-        return {"steps_run": self.step_count,
+        out: dict[str, Any] = {"steps_run": self.step_count,
                 "metrics": self.metrics_history[-1] if self.metrics_history else {},
                 "metrics_history": self.metrics_history,
                 "events": self.events,
                 "final_states": [a.to_dict() for a in self.agents]}
+        if self.autopoiesis:
+            out["autopoiesis"] = {
+                "stats": self.autopoiesis_stats,
+                "events": self.autopoiesis_events,
+                "nutrient_pool_kg": round(self.nutrient_pool, 3),
+                "final_phases": {a.id: a.lc.phase for a in self.agents if a.lc},
+            }
+        return out
