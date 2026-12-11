@@ -70,6 +70,16 @@ class Agent:
     age_ticks: int = 0
     mutation_budget: int = MAX_MUTATIONS_PER_ORGANISM
     recycled: bool = False
+    # Evolution M1 (opt-in): None/"adult" unless evolution=True.
+    # base_params = adult physiology params; params = stage-scaled.
+    sex: str = "unknown"
+    dev_stage: str = "adult"
+    dev_age: int = 0
+    incubation_left: int = 0
+    base_params: PhysiologyParams | None = None
+    parents: tuple[str, ...] = ()
+    care_from: tuple[str, ...] = ()
+    learned_weights: dict[str, float] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         d = {"id": self.id, "species": self.species, "x": round(self.x, 2),
@@ -80,6 +90,11 @@ class Agent:
             d["lifecycle_phase"] = self.lc.phase
             d["lineage_id"] = self.lineage_id
             d["age_ticks"] = self.age_ticks
+        if self.dev_stage != "adult" or self.parents:
+            # Offspring only: founders keep the v1.0 DTO byte-identical.
+            d["development_stage"] = self.dev_stage
+            d["sex"] = self.sex
+            d["parents"] = list(self.parents)
         return d
 
 
@@ -88,19 +103,28 @@ class EcosystemModel:
 
     def __init__(self, profiles: dict[str, OrganismProfile], habitat: Habitat,
                  population: dict[str, int], seed: int = 42,
-                 autopoiesis: bool = False, genome_effects: bool = False):
+                 autopoiesis: bool = False, genome_effects: bool = False,
+                 evolution: bool = False):
         """autopoiesis=True enables the v1.1 lifecycle (phases emerge,
         dormancy throttles, mutations are proposed/evaluated at
         boundaries, reproduction spawns inheriting offspring, deaths
         recycle biomass into the nutrient pool). genome_effects=True
         enables only the genome/state-driven behavior coupling (used by
-        shadow sims). Both default False: v1.0 runs are byte-identical."""
+        shadow sims). evolution=True (M1) implies autopoiesis and
+        replaces the reproduce step with the full breeding pipeline:
+        autonomous mate selection -> compatibility -> fertilization ->
+        incubation -> hatching -> stage-scaled juvenile -> maturation.
+        All default False: v1.0 runs are byte-identical."""
+        # Normalize first: evolution implies the lifecycle, so every
+        # later `if autopoiesis:` in this constructor sees it.
+        autopoiesis = autopoiesis or evolution
         self.rng = random.Random(seed)
         self.seed = seed
         self.habitat = habitat
         self.profiles = profiles
-        self.autopoiesis = autopoiesis
-        self.genome_effects = genome_effects or autopoiesis
+        self.evolution = evolution
+        self.autopoiesis = autopoiesis or evolution
+        self.genome_effects = genome_effects or autopoiesis or evolution
         self.agents: list[Agent] = []
         self.step_count = 0
         self.events: list[dict[str, Any]] = []
@@ -114,6 +138,13 @@ class EcosystemModel:
                                   "recycled_biomass_kg": 0.0}
         self._initial_population = sum(population.values())
         self._agent_counter = 0
+        # Evolution M1 bookkeeping (inert when disabled).
+        self.evolution_stats = {"pairings": 0, "pairing_failures": 0,
+                                "fertilizations": 0, "hatchings": 0,
+                                "maturations": 0, "care_feedings": 0,
+                                "juveniles": 0}
+        self.evolution_events: list[dict[str, Any]] = []
+        self._care: dict[str, Any] = {}
         n = 0
         for species, count in population.items():
             profile = profiles.get(species)
@@ -132,6 +163,10 @@ class EcosystemModel:
                     agent.genome = PolicyGenome()
                     agent.lc = LifecycleState(organism_id=agent_id, species=species)
                     agent.lineage_id = f"lin_{agent_id}"
+                if evolution:
+                    from ..evolution.reproduction import assign_sex
+                    agent.sex = assign_sex(species, self.rng)
+                    agent.base_params = profile.physiology_params.model_copy(deep=True)
                 self.agents.append(agent)
 
     # -- one tick: spec §13.3 lifecycle ---------------------------------
@@ -173,13 +208,36 @@ class EcosystemModel:
                     if phase == Phase.MUTATE.value:
                         self._handle_mutate_boundary(agent)
                     elif phase == Phase.REPRODUCE.value:
-                        child = self._handle_reproduce(agent)
+                        # Evolution M1 replaces the adult-clone spawn with
+                        # the full breeding pipeline (autonomous mate
+                        # selection -> compatibility -> fertilization ->
+                        # incubation -> stage-scaled juvenile).
+                        if self.evolution:
+                            child = self._handle_reproduce_evo(agent)
+                        else:
+                            child = self._handle_reproduce(agent)
                         if child is not None:
                             newborns.append(child)
                 if agent.lc.phase == Phase.DORMANCY.value:
                     dormant = True
                     agent.lc.dormancy_ticks += 1
                     self.autopoiesis_stats["dormancy_ticks"] += 1
+            # --- evolution M1: eggs / embryos do not act ----------------
+            # They rest at the nest on minimal physiology until the
+            # incubation counter runs out; hatching is a stage event,
+            # not a timer in the UI. Juveniles grow through stages.
+            if self.evolution and agent.dev_stage in (
+                    "fertilization", "embryonic", "incubation"):
+                agent.incubation_left -= 1
+                agent.dev_age += 1
+                agent.state = step_physiology(
+                    agent.state, agent.params, tick_habitat,
+                    intake=0.0, water_intake=0.0, activity=0.0, resting=True)
+                if agent.incubation_left <= 0:
+                    self._handle_hatching(agent)
+                continue
+            if self.evolution and agent.dev_stage in ("juvenile", "subadult"):
+                self._advance_juvenile(agent)
             # 4. physiology
             threat = self._nearest_threat(agent) is not None
             activity = 0.7 if threat else 0.3
@@ -193,6 +251,14 @@ class EcosystemModel:
                     agent.state, threat=threat)
             else:
                 rules = agent.profile.behavior_rules
+            if self.evolution and agent.learned_weights:
+                # Social learning (M1): learned tendencies nudge the
+                # preference of the observed behavior. Learned weights
+                # are NOT the genome — they decay, are never inherited,
+                # and only ever adjust a preference, never a rule.
+                rules = [r.model_copy(update={"preference": min(
+                    1.0, r.preference + agent.learned_weights.get(r.behavior, 0.0) * 0.2)})
+                    for r in rules]
             decision = select_behavior(rules, agent.state,
                                        current=agent.current_behavior,
                                        threat=threat)
@@ -220,10 +286,14 @@ class EcosystemModel:
                 specialized_use=0.2 if agent.state.electrical_reserve
                 and agent.state.electrical_reserve > 0.8 else 0.0,
                 resting=dormant or activity < 0.1)
-            if self.autopoiesis and not dormant and agent.state.energy > 0.7:
+            if self.autopoiesis and not dormant and agent.state.energy > 0.7 \
+                    and (not self.evolution or agent.dev_stage == "adult"):
                 # Reproductive drive builds 6x faster under energy surplus:
                 # reproduction is surplus-gated, so a well-fed adult becomes
                 # reproductively ready within a run instead of never.
+                # Evolution M1: only adults build drive — juveniles never
+                # enter the reproduce guard, so breeding stays adult-only
+                # without a special case in the lifecycle.
                 agent.state.reproductive_drive = min(
                     1.0, agent.state.reproductive_drive + 0.005)
             if dormant:
@@ -235,7 +305,15 @@ class EcosystemModel:
                     self._handle_recycle(agent)
                 continue
             # 8. movement / interactions
-            self._move(agent, activity)
+            if (self.evolution and agent.dev_stage == "adult"
+                    and agent.state.reproductive_drive > 0.5):
+                # Autonomous mate-seeking (M1): a reproductively ready
+                # adult moves toward the nearest mature conspecific
+                # instead of wandering — pairing is found by behavior,
+                # not by hoping a mate happens to be within radius.
+                self._move_toward_mate(agent, activity)
+            else:
+                self._move(agent, activity)
             # 9-11. competition / predation / social / memory
             self._interact(agent)
             # 12. population changes (death only when energy exhausted)
@@ -311,6 +389,204 @@ class EcosystemModel:
              "offspring": child_id, "lineage_id": child.lineage_id})
         return child
 
+    def _handle_reproduce_evo(self, agent: Agent) -> Agent | None:
+        """Milestone 1 breeding pipeline, run ONLY from the autopoiesis
+        reproduce phase (never from a scheduler, cron, or UI timer).
+
+        Autonomous mate selection (utility) -> compatibility guard ->
+        fertilization -> an embryo that incubates at the nest and
+        hatches into a stage-scaled juvenile. No pairing is ever
+        forced: no viable mate, or a failed compatibility check,
+        means no offspring and a recorded pairing failure.
+        """
+        from ..autopoiesis.lineage import create_lineage, recombine
+        from ..autopoiesis.selection import random_mutation
+        from ..evolution import development as _dev
+        from ..evolution.models import OrganismDescriptor
+        from ..evolution.parental_care import new_care_record
+        from ..evolution.reproduction import (
+            assign_sex, check_compatibility, genome_distance, inherit_params,
+            select_mate,
+        )
+        from ..evolution.seed_data import get_species_row
+
+        if agent.dev_stage != "adult":
+            return None
+        alive_now = sum(1 for a in self.agents if a.alive)
+        if alive_now >= int(self._initial_population * MAX_POPULATION_MULTIPLIER):
+            return None
+        if agent.lc is None or agent.genome is None:
+            return None
+        row = get_species_row(agent.species)
+        maturation = row.maturation_ticks if row else 40
+
+        def _desc(other: Agent) -> OrganismDescriptor:
+            return OrganismDescriptor(
+                id=other.id, species=other.species, sex=other.sex,
+                age_ticks=other.age_ticks, mature=other.age_ticks >= maturation,
+                energy=other.state.energy, injury=other.state.injury,
+                reproductive_drive=other.state.reproductive_drive,
+                lineage_id=other.lineage_id,
+                genome_distance=genome_distance(
+                    agent.genome.utility_weights, other.genome.utility_weights)
+                if agent.genome is not None and other.genome is not None else None,
+                temperature_c=self.habitat.temperature_c,
+                temp_tolerance_c=other.params.temp_tolerance_c,
+                shelter_available=self.habitat.shelter_available)
+
+        candidates: list[tuple[Agent, float]] = []
+        for other in self.agents:
+            if other is agent or not other.alive:
+                continue
+            if other.species != agent.species or other.dev_stage != "adult":
+                continue
+            if other.age_ticks < maturation:
+                continue
+            if other.state.energy < 0.5 or other.state.reproductive_drive < 0.5:
+                continue
+            if (agent.sex not in ("unknown",) and other.sex not in ("unknown",)
+                    and agent.sex == other.sex):
+                continue
+            dist = abs(other.x - agent.x) + abs(other.y - agent.y)
+            if dist > 25.0:
+                continue
+            candidates.append((other, dist))
+        seeker = _desc(agent)
+        picked = select_mate(seeker, [(_desc(o), d) for o, d in candidates], self.rng)
+        if picked is None:
+            # A failed courtship still costs time: the cooldown applies
+            # so the organism does not retry every tick (and the run
+            # does not drown in pairing-failure events).
+            agent.lc.last_repro_step = self.step_count
+            self.evolution_stats["pairing_failures"] += 1
+            self.evolution_events.append(
+                {"step": self.step_count, "type": "pairing_failed",
+                 "agent": agent.id, "species": agent.species,
+                 "reason": "no candidate cleared the mate-utility floor"})
+            return None
+        mate = next(o for o, _ in candidates if o.id == picked.candidate_id)
+        compat = check_compatibility(seeker, _desc(mate))
+        if not compat.compatible:
+            agent.lc.last_repro_step = self.step_count
+            self.evolution_stats["pairing_failures"] += 1
+            self.evolution_events.append(
+                {"step": self.step_count, "type": "pairing_failed",
+                 "agent": agent.id, "species": agent.species,
+                 "mate": mate.id, "blocks": compat.blocks})
+            return None
+        # Fertilization: recombined genome + 1-2 seeded mutations
+        # (v1.1 lineage) and recombined physiology parameters, so the
+        # offspring's inherited traits change how it functions.
+        child_genome = recombine(agent.genome, mate.genome, self.rng)
+        for _ in range(2):
+            child_genome = random_mutation(
+                self.rng, reason="inherited variation").apply_to(child_genome)
+        child_params = inherit_params(
+            agent.base_params or agent.params, mate.base_params or mate.params,
+            self.rng)
+        self._agent_counter += 1
+        child_id = f"{agent.species}_{self._agent_counter:03d}"
+        incubation = row.incubation_ticks if row else 20
+        child = Agent(
+            id=child_id, species=agent.species, profile=agent.profile,
+            state=agent.profile.physiology.model_copy(deep=True),
+            params=_dev.apply_stage_scaling(child_params, "embryonic"),
+            x=max(0.0, min(100.0, agent.x + self.rng.uniform(-5, 5))),
+            y=max(0.0, min(100.0, agent.y + self.rng.uniform(-5, 5))),
+            genome=child_genome,
+            lc=LifecycleState(organism_id=child_id, species=agent.species),
+            lineage_id="",
+            mutation_budget=MAX_MUTATIONS_PER_ORGANISM,
+            sex=assign_sex(agent.species, self.rng),
+            dev_stage="embryonic", incubation_left=incubation,
+            base_params=child_params, parents=(agent.id, mate.id),
+            care_from=(agent.id, mate.id))
+        rec = create_lineage(child_id, agent.species, child_genome,
+                             step=self.step_count,
+                             parent_lineage_id=agent.lineage_id, generation=1)
+        child.lineage_id = rec.lineage_id
+        care_level = {"none": 0.0, "low": 0.3, "moderate": 0.6, "high": 0.9}.get(
+            row.parental_care if row else "moderate", 0.5)
+        self._care[child_id] = new_care_record(
+            child_id, [agent.id, mate.id], care_level)
+        agent.state.reproductive_drive = 0.2
+        mate.state.reproductive_drive = 0.2
+        agent.lc.last_repro_step = self.step_count
+        if mate.lc is not None:
+            mate.lc.last_repro_step = self.step_count
+        agent.lc.offspring += 1
+        self.autopoiesis_stats["offspring"] += 1
+        self.evolution_stats["pairings"] += 1
+        self.evolution_stats["fertilizations"] += 1
+        self.evolution_events.append(
+            {"step": self.step_count, "type": "pairing",
+             "agent": agent.id, "mate": mate.id, "species": agent.species,
+             "mate_utility": picked.utility})
+        self.evolution_events.append(
+            {"step": self.step_count, "type": "fertilization",
+             "agent": agent.id, "mate": mate.id, "species": agent.species,
+             "offspring": child_id, "lineage_id": child.lineage_id,
+             "incubation_ticks": incubation, "sex": child.sex,
+             "inherited_temp_tolerance_c": round(child_params.temp_tolerance_c, 2),
+             "seed": self.seed})
+        return child
+
+    def _handle_hatching(self, agent: Agent) -> None:
+        """Embryo -> juvenile: stage-scaled physiology, never adult."""
+        from ..evolution import development as _dev
+        agent.dev_stage = "juvenile"
+        agent.dev_age = 0
+        agent.state = _dev.juvenile_state(agent.state)
+        agent.params = _dev.apply_stage_scaling(
+            agent.base_params or agent.profile.physiology_params, "juvenile")
+        self.evolution_stats["hatchings"] += 1
+        self.evolution_stats["juveniles"] += 1
+        self.evolution_events.append(
+            {"step": self.step_count, "type": "hatching",
+             "agent": agent.id, "species": agent.species,
+             "parents": list(agent.parents),
+             "stage_physiology": {"energy": round(agent.state.energy, 2),
+                                  "max_speed_ms": round(agent.params.max_speed_ms, 2),
+                                  "temp_tolerance_c": round(agent.params.temp_tolerance_c, 2)}})
+
+    def _advance_juvenile(self, agent: Agent) -> None:
+        """Juvenile growth: parental care + stage advance by age."""
+        from ..evolution import development as _dev
+        from ..evolution.parental_care import tick_care
+        from ..evolution.seed_data import get_species_row
+        row = get_species_row(agent.species)
+        maturation = row.maturation_ticks if row else 60
+        care = self._care.get(agent.id)
+        if care is not None and care.active:
+            parent = next((a for a in self.agents
+                           if a.id in agent.care_from and a.alive), None)
+            if parent is not None:
+                dist = abs(parent.x - agent.x) + abs(parent.y - agent.y)
+                report = tick_care(care, agent.state, parent.state.energy,
+                                   parent_near=dist <= 15.0,
+                                   parent_behavior=parent.current_behavior)
+                if report["fed"]:
+                    parent.state.energy = max(0.0, parent.state.energy - 0.08)
+                    self.evolution_stats["care_feedings"] += 1
+                if report["learned"]:
+                    agent.learned_weights[report["learned"]] = \
+                        care.learned_weights.get(report["learned"], 0.0)
+        if agent.dev_stage == "juvenile" and agent.age_ticks >= maturation - 10:
+            agent.dev_stage = "subadult"
+            agent.params = _dev.apply_stage_scaling(agent.base_params, "subadult")
+            self.evolution_events.append(
+                {"step": self.step_count, "type": "development",
+                 "agent": agent.id, "species": agent.species, "stage": "subadult"})
+        elif agent.dev_stage == "subadult" and agent.age_ticks >= maturation:
+            agent.dev_stage = "adult"
+            agent.params = (agent.base_params.model_copy(deep=True)
+                            if agent.base_params is not None else agent.params)
+            self.evolution_stats["maturations"] += 1
+            self.evolution_events.append(
+                {"step": self.step_count, "type": "maturation",
+                 "agent": agent.id, "species": agent.species,
+                 "note": "reproductive maturity reached; adult physiology restored"})
+
     def _handle_recycle(self, agent: Agent) -> None:
         """Return a dead organism's biomass to the nutrient pool."""
         if not self.autopoiesis or agent.recycled or agent.lc is None:
@@ -338,6 +614,33 @@ class EcosystemModel:
                 if abs(other.x - agent.x) < 15 and abs(other.y - agent.y) < 15:
                     return other
         return None
+
+    def _move_toward_mate(self, agent: Agent, activity: float) -> None:
+        """Directed movement toward the nearest mature conspecific.
+
+        Same speed budget as _move; only the direction is purposeful.
+        Falls back to the random walk when no conspecific is near
+        enough to be worth pursuing (60 units).
+        """
+        target = None
+        best = 61.0
+        for other in self.agents:
+            if other is agent or not other.alive:
+                continue
+            if other.species != agent.species or other.dev_stage != "adult":
+                continue
+            d = abs(other.x - agent.x) + abs(other.y - agent.y)
+            if d < best:
+                best, target = d, other
+        if target is None:
+            self._move(agent, activity)
+            return
+        speed = agent.params.max_speed_ms * activity * 0.5
+        dx = target.x - agent.x
+        dy = target.y - agent.y
+        norm = max(1e-6, (abs(dx) + abs(dy)))
+        agent.x = max(0.0, min(100.0, agent.x + speed * dx / norm))
+        agent.y = max(0.0, min(100.0, agent.y + speed * dy / norm))
 
     def _move(self, agent: Agent, activity: float) -> None:
         speed = agent.params.max_speed_ms * activity * 0.5
@@ -400,5 +703,14 @@ class EcosystemModel:
                 "events": self.autopoiesis_events,
                 "nutrient_pool_kg": round(self.nutrient_pool, 3),
                 "final_phases": {a.id: a.lc.phase for a in self.agents if a.lc},
+            }
+        if self.evolution:
+            out["evolution"] = {
+                "stats": self.evolution_stats,
+                "events": self.evolution_events,
+                "final_development": {
+                    a.id: {"species": a.species, "stage": a.dev_stage,
+                           "sex": a.sex, "parents": list(a.parents)}
+                    for a in self.agents if a.parents or a.dev_stage != "adult"},
             }
         return out
