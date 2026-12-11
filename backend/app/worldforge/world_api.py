@@ -154,7 +154,8 @@ def simulate_world(world_id: str, payload: dict | None = None):
     seed = int(cfg.get("seed", 42))
     result = run_world_simulation(world, population, steps=steps, seed=seed,
                                   drought=float(cfg.get("drought", 0.0)),
-                                  autopoiesis=bool(cfg.get("autopoiesis", False)))
+                                  autopoiesis=bool(cfg.get("autopoiesis", False)),
+                                  evolution=bool(cfg.get("evolution", False)))
     return result
 
 
