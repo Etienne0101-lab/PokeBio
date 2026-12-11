@@ -77,9 +77,9 @@ Full reference: [docs/API.md](docs/API.md).
 - **BehaviorUtility** = Need × Relevance × Opportunity × Preference × Context − Cost − Risk (with hysteresis; instincts override on threat)
 - **Autopoiesis fitness** = 0.40·survival + 0.30·energy_balance + 0.20·foraging_efficiency + 0.10·reproductive_drive — measured in a seeded shadow sim; a mutation is adopted only if it beats the control by > 0.01
 
-## Benchmarks (10)
+## Benchmarks (151)
 
-Pikachu · Bulbasaur · Charmander · Squirtle · Pidgeotto · Caterpie · Gyarados · Machop · Oddish · Abra — each with canonical record, analogues, physiology, behavior tree, habitat, and validation report in `backend/data/seed_benchmarks.json`.
+All of the original 151 Pokémon — each with canonical record, physiology, behavior tree, habitat, and validation report in `backend/data/seed_benchmarks.json`, plus official-artwork URLs. The original 10 (Pikachu · Bulbasaur · Charmander · Squirtle · Pidgeotto · Caterpie · Gyarados · Machop · Oddish · Abra) carry curated biological analogues; the other 141 are engine-generated through the same pipeline and validate, but have no analogues mapped yet — adding sourced analogues is the open follow-up.
 
 ## Acceptance tests (§15) — mapping
 
