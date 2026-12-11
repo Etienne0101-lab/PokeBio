@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .routers import ai, analogues, behavior, biology, exports, habitats, organisms, physiology, pokemon, simulations
+from .worldforge import world_api as worldforge
 
 app = FastAPI(title="POKÉBIO v1.0",
               description="Biomimetic Organism Intelligence & Behavior Generation Studio. "
@@ -19,6 +20,7 @@ app.add_middleware(
 for r in (pokemon, biology, analogues, organisms, physiology, behavior,
           habitats, simulations, exports, ai):
     app.include_router(r.router, prefix="/api/v1")
+app.include_router(worldforge.router, prefix="/api/v1")
 
 @app.get("/health")
 def health():
