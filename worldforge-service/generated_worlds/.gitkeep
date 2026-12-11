@@ -1,0 +1,3 @@
+# Generated worlds land here at runtime (GPU service output).
+# This directory is gitignored except for this placeholder: generated
+# assets are stored in object storage in production, never in the repo.
