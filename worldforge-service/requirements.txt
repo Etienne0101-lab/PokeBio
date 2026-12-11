@@ -1,0 +1,20 @@
+# WorldForge generation service dependencies.
+# Python 3.10, PyTorch 2.5.0+cu124 (per upstream HunyuanWorld-1.0).
+# Installed ONLY in the worldforge-service image — never in backend/.
+torch==2.5.0+cu124
+--extra-index-url https://download.pytorch.org/whl/cu124
+diffusers>=0.30.0
+transformers>=4.44.0
+accelerate>=0.33.0
+# Upstream extras: super-resolution, segmentation, Draco mesh compression.
+realesrgan>=0.3.0
+# ZIM (image segmentation) and Draco are installed from the upstream
+# repository's own setup; see worldforge-service/README.md.
+runpod>=1.7.0
+boto3>=1.34.0
+httpx>=0.27
+fastapi>=0.110
+uvicorn[standard]>=0.29
+gradio>=4.0.0
+numpy>=1.26
+pillow>=10.0
