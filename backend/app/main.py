@@ -1,0 +1,36 @@
+"""POKÉBIO v1.0 — FastAPI application entry point."""
+import os
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from .routers import ai, analogues, behavior, biology, exports, habitats, organisms, physiology, pokemon, simulations
+
+app = FastAPI(title="POKÉBIO v1.0",
+              description="Biomimetic Organism Intelligence & Behavior Generation Studio. "
+                          "Physiology drives behavior; behavior drives interactions; "
+                          "interactions drive ecological outcomes.",
+              version="1.0.0")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=os.environ.get("CORS_ORIGINS", "http://localhost:5173,http://localhost:3000").split(","),
+    allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
+
+for r in (pokemon, biology, analogues, organisms, physiology, behavior,
+          habitats, simulations, exports, ai):
+    app.include_router(r.router, prefix="/api/v1")
+
+@app.get("/health")
+def health():
+    return {"status": "ok", "service": "pokebio", "version": "1.0.0"}
+
+@app.get("/")
+def root():
+    return {"service": "POKÉBIO v1.0", "docs": "/docs",
+            "openapi": "/openapi.json",
+            "note": "Canonical Pokémon data (PokéAPI) is kept separate from "
+                    "biological interpretation; see /api/v1/organisms."}
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="0.0.0.0", port=int(os.environ.get("PORT", "8000")))
