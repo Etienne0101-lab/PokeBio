@@ -138,6 +138,20 @@ Selected by env `WORLDFORGE_PROVIDER`: `local` | `manual` | `runpod` |
 `modal` | `huggingface`. Manual upload (`POST .../upload`) means POKÉBIO
 never depends on any single generation model.
 
+Cloud providers speak a real job protocol: Modal and Hugging Face
+workers expose `POST /generate`, `GET /jobs/{id}`, `GET /worlds/{id}`,
+`GET /worlds/{id}/assets/...` (see `worldforge-service/workers/job_api.py`);
+the backend polls until the job is ready or `WORLDFORGE_JOB_TIMEOUT_S`
+(default 1800 s) expires. RunPod is the exception — it speaks RunPod's
+native Serverless REST API (`POST {endpoint}/run`,
+`GET {endpoint}/status/{id}`) and requires S3 for assets. A generated
+world comes back as a World whose render geometry references the remote
+GLB/panorama and whose entities are filled by `/analyze`; the returned
+World's simulation geometry is a Living-Forest scaffold until GLB →
+heightfield extraction lands. See `docs/WORLDFORGE_HOSTING.md` for the
+hosting comparison and `docs/MODAL_DEPLOYMENT.md` for the recommended
+free path.
+
 ## Living Forest — first demonstration environment
 
 `world_assets/environments/living_forest/living_forest.json` — dense
