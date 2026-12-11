@@ -1,0 +1,79 @@
+// WorldForge Studio — AI-generated, biologically interactive 3D habitats.
+// HunyuanWorld generates the world; POKÉBIO makes it alive. The page loads
+// the Living Forest demo by default (local procedural provider — no GPU),
+// and can generate new worlds, populate them, run the nav-aware simulation
+// and run the drought experiment. All simulation state is backend-
+// authoritative; the Three.js view only displays it.
+import { useEffect, useState } from 'react'
+import { api } from '../lib/api'
+import { WorldRenderer } from '../visualization/WorldRenderer'
+import type { WorldAgentState, WorldData } from '../visualization/worldTypes'
+import { WorldGenerator } from '../components/worldforge/WorldGenerator'
+import { HabitatEditor } from '../components/worldforge/HabitatEditor'
+import { PopulationManager, LIVING_FOREST_DEFAULTS } from '../components/worldforge/PopulationManager'
+import { LiveSimulation } from '../components/worldforge/LiveSimulation'
+import { EcologicalAnalytics } from '../components/worldforge/EcologicalAnalytics'
+
+const DEFAULT_POPULATION: Record<string, number> = Object.fromEntries(
+  Object.entries(LIVING_FOREST_DEFAULTS).map(([s, m]) => [s, m.count]))
+
+export default function WorldForgeStudio() {
+  const [world, setWorld] = useState<WorldData | null>(null)
+  const [agents, setAgents] = useState<WorldAgentState[]>([])
+  const [metrics, setMetrics] = useState<Record<string, unknown> | null>(null)
+  const [population, setPopulation] = useState<Record<string, number>>(DEFAULT_POPULATION)
+  const [showNav, setShowNav] = useState(false)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [drought, setDrought] = useState<{ baseline: Record<string, unknown>; drought: Record<string, unknown>; shifts: Record<string, unknown> } | null>(null)
+  const [loadError, setLoadError] = useState('')
+
+  useEffect(() => {
+    api.getWorld('living-forest')
+      .then((w) => setWorld(w as WorldData))
+      .catch(() => setLoadError('Backend unreachable — generate a world once the backend is online, or run docker compose up.'))
+  }, [])
+
+  async function runDrought() {
+    if (!world) return
+    const result = await api.droughtExperiment(world.id, population, 120, 42)
+    setDrought(result)
+    setMetrics(result.drought as Record<string, unknown>)
+    // show the drought end-state agents by re-running the drought sim
+    const sim = await api.simulateWorld(world.id, population, 120, 42, 0.8)
+    setAgents(sim.render_state.agents as WorldAgentState[])
+  }
+
+  return (
+    <div className="p-6">
+      <h1 className="text-2xl font-bold">WorldForge Studio</h1>
+      <p className="text-sm text-gray-400">
+        AI-generated, biologically interactive 3D habitats. HunyuanWorld generates the world;
+        POKÉBIO makes it alive — physiology, behaviour and ecology decide what happens in it.
+      </p>
+      {loadError && <p className="mt-2 rounded bg-amber-900 p-2 text-sm">{loadError}</p>}
+      {world && (
+        <div className="mt-4 rounded border border-graphite-700 bg-graphite-800 p-2">
+          <div className="mb-2 flex items-center justify-between">
+            <h2 className="font-semibold">{world.name} <span className="text-xs text-gray-400">· {world.biome} · {world.entities.length} entities · {world.zones.length} zones · provider: local (procedural demo)</span></h2>
+            <label className="text-xs"><input type="checkbox" checked={showNav} onChange={(e) => setShowNav(e.target.checked)} /> Show nav / resource overlay</label>
+          </div>
+          <WorldRenderer world={world} agents={agents} showNav={showNav} selectedId={selectedId} onSelectAgent={setSelectedId} />
+          <div className="mt-2 flex gap-2">
+            <button onClick={runDrought} className="rounded bg-amber-700 px-4 py-1 text-sm font-semibold">Run drought experiment</button>
+            <span className="text-xs text-gray-400 self-center">Drought: water and food decline, organisms shift to remaining water and shelter, competition rises — measured, not asserted.</span>
+          </div>
+        </div>
+      )}
+      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        <WorldGenerator onWorld={(w) => { setWorld(w as WorldData); setAgents([]); setMetrics(null) }} />
+        <HabitatEditor world={world} />
+        <PopulationManager population={population} onChange={setPopulation} />
+        <LiveSimulation worldId={world?.id ?? 'living-forest'} population={population} agents={agents}
+          onRun={(r) => { setAgents(r.render_state.agents); setMetrics(r.metrics) }} />
+      </div>
+      <div className="mt-4">
+        <EcologicalAnalytics agents={agents} metrics={metrics} drought={drought} />
+      </div>
+    </div>
+  )
+}
