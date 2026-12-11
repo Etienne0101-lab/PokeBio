@@ -1,0 +1,2227 @@
+{
+  "benchmarks": [
+    {
+      "pokemon": "pikachu",
+      "national_dex_number": 25,
+      "archetype": "Electrical mammalian analogue",
+      "canonical_data": {
+        "types": [
+          "electric"
+        ],
+        "height_m": 0.4,
+        "weight_kg": 6.0,
+        "abilities": [
+          "static"
+        ],
+        "hidden_abilities": [],
+        "base_stats": {
+          "hp": 35,
+          "attack": 55,
+          "defense": 40,
+          "special-attack": 50,
+          "special-defense": 50,
+          "speed": 90
+        },
+        "moves": [],
+        "habitat": "forest",
+        "growth_rate": "medium-fast",
+        "gender_rate": null,
+        "flavor_text": "It keeps its tail raised to monitor its surroundings. If you yank its tail, it will try to bite you.",
+        "sprite_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/25.png"
+      },
+      "data_provenance": {
+        "source": "PokeAPI",
+        "retrieved_at": "2026-12-10T00:00:00+00:00",
+        "classification": "canonical_fictional_data",
+        "license": "Pok\u00e9API software BSD-3-Clause; Pok\u00e9mon IP separate",
+        "url": "https://pokeapi.co/api/v2/pokemon/pikachu"
+      },
+      "analogues": [
+        {
+          "pokemon": "pikachu",
+          "pokemon_characteristic": "electrical_discharge",
+          "analogue_organism": "Electrophorus electricus",
+          "analogue_trait": "electric_discharge",
+          "classification": "functional",
+          "functional_similarity": 0.92,
+          "physiological_similarity": 0.85,
+          "morphological_similarity": 0.45,
+          "behavioral_similarity": 0.7,
+          "ecological_similarity": 0.4,
+          "evidence_quality": 0.98,
+          "evidence": "Seeded analogue for pikachu (electrical_discharge); see analogue_engine.py.",
+          "source": "Electrophorus electricus"
+        },
+        {
+          "pokemon": "pikachu",
+          "pokemon_characteristic": "electroreception",
+          "analogue_organism": "Amblyraja radiata / elasmobranchs",
+          "analogue_trait": "electroreception",
+          "classification": "functional",
+          "functional_similarity": 0.85,
+          "physiological_similarity": 0.8,
+          "morphological_similarity": 0.35,
+          "behavioral_similarity": 0.65,
+          "ecological_similarity": 0.45,
+          "evidence_quality": 0.95,
+          "evidence": "Seeded analogue for pikachu (electroreception); see analogue_engine.py.",
+          "source": "Amblyraja radiata / elasmobranchs"
+        },
+        {
+          "pokemon": "pikachu",
+          "pokemon_characteristic": "small_mammal_body_plan",
+          "analogue_organism": "Mus musculus / small rodents",
+          "analogue_trait": "small_mammal_morphology",
+          "classification": "direct",
+          "functional_similarity": 0.8,
+          "physiological_similarity": 0.88,
+          "morphological_similarity": 0.85,
+          "behavioral_similarity": 0.75,
+          "ecological_similarity": 0.7,
+          "evidence_quality": 0.97,
+          "evidence": "Seeded analogue for pikachu (small_mammal_body_plan); see analogue_engine.py.",
+          "source": "Mus musculus / small rodents"
+        }
+      ],
+      "physiology": {
+        "energy": 0.8,
+        "hunger": 0.3,
+        "hydration": 0.8,
+        "fatigue": 0.1,
+        "stress": 0.1,
+        "injury": 0.0,
+        "temperature_c": 37.0,
+        "thermal_stress": 0.0,
+        "social_need": 0.3,
+        "reproductive_drive": 0.1,
+        "electrical_reserve": 0.7
+      },
+      "physiology_params": {
+        "basal_metabolic_cost": 0.012,
+        "activity_cost": 0.05,
+        "specialized_organ_cost": 0.02,
+        "preferred_temp_c": 37.0,
+        "temp_tolerance_c": 12.0,
+        "water_loss_rate": 0.01,
+        "recovery_rate": 0.05,
+        "max_speed_ms": 6.0
+      },
+      "specialized_organs": [
+        {
+          "name": "electrocyte_array",
+          "description": "Stacked electrocyte-like cheek sacs storing charge; discharge cost modelled analytically.",
+          "classification": "speculative",
+          "energy_cost_per_use": 0.08,
+          "recharge_rate": 0.02,
+          "capacity": 1.0
+        }
+      ],
+      "behavior_tree": {
+        "name": "root",
+        "type": "selector",
+        "children": [
+          {
+            "name": "survival",
+            "type": "priority_selector",
+            "children": [
+              {
+                "name": "escape_threat",
+                "type": "action",
+                "description": "Flee a detected threat",
+                "energy_cost": 0.08,
+                "duration_s": 5.0
+              },
+              {
+                "name": "electrical_regulation",
+                "type": "action",
+                "description": "Discharge excess electrical reserve in a controlled burst",
+                "energy_cost": 0.08,
+                "duration_s": 3.0
+              },
+              {
+                "name": "seek_water",
+                "type": "action",
+                "description": "Move to water when dehydrated",
+                "energy_cost": 0.03,
+                "duration_s": 20.0
+              },
+              {
+                "name": "seek_food",
+                "type": "action",
+                "description": "Forage when hungry",
+                "energy_cost": 0.04,
+                "duration_s": 30.0
+              },
+              {
+                "name": "recover_energy",
+                "type": "action",
+                "description": "Rest and recover",
+                "energy_cost": -0.02,
+                "duration_s": 60.0
+              }
+            ]
+          },
+          {
+            "name": "social",
+            "type": "utility_selector",
+            "children": [
+              {
+                "name": "communicate",
+                "type": "action",
+                "description": "Signal to conspecifics",
+                "energy_cost": 0.01,
+                "duration_s": 5.0
+              },
+              {
+                "name": "play",
+                "type": "action",
+                "description": "Social play",
+                "energy_cost": 0.03,
+                "duration_s": 30.0
+              }
+            ]
+          },
+          {
+            "name": "exploration",
+            "type": "utility_selector",
+            "children": [
+              {
+                "name": "investigate_environment",
+                "type": "action",
+                "description": "Investigate novel stimuli",
+                "energy_cost": 0.02,
+                "duration_s": 15.0
+              },
+              {
+                "name": "explore_territory",
+                "type": "action",
+                "description": "Patrol home range",
+                "energy_cost": 0.05,
+                "duration_s": 60.0
+              }
+            ]
+          }
+        ]
+      },
+      "behavior_rules": [],
+      "personality": {
+        "boldness": 0.6,
+        "curiosity": 0.7,
+        "aggression": 0.4,
+        "sociability": 0.6,
+        "exploration": 0.6,
+        "risk_tolerance": 0.5,
+        "persistence": 0.5,
+        "playfulness": 0.6,
+        "stress_sensitivity": 0.5
+      },
+      "habitat": {
+        "name": "Temperate Forest",
+        "biome": "temperate_forest",
+        "temperature_c": 18.0,
+        "humidity": 0.6,
+        "precipitation": 0.4,
+        "wind_ms": 2.0,
+        "light_level": 0.7,
+        "water_available": 0.6,
+        "food_available": 0.6,
+        "shelter_available": 0.6,
+        "vegetation_density": 0.6,
+        "threats": []
+      },
+      "ecology": {
+        "archetype": "Electrical mammalian analogue",
+        "aquatic": false,
+        "photosynthetic": false,
+        "evolution_chain": []
+      },
+      "social_model": {
+        "grouping": "small_groups",
+        "communication_channels": [
+          "vocal",
+          "visual",
+          "electrical"
+        ]
+      },
+      "morphology": {
+        "height_m": 0.4,
+        "weight_kg": 6.0,
+        "body_plan": "Electrical mammalian analogue"
+      }
+    },
+    {
+      "pokemon": "bulbasaur",
+      "national_dex_number": 1,
+      "archetype": "Plant-animal composite",
+      "canonical_data": {
+        "types": [
+          "grass",
+          "poison"
+        ],
+        "height_m": 0.7,
+        "weight_kg": 6.9,
+        "abilities": [
+          "overgrow"
+        ],
+        "hidden_abilities": [],
+        "base_stats": {
+          "hp": 45,
+          "attack": 49,
+          "defense": 49,
+          "special-attack": 65,
+          "special-defense": 65,
+          "speed": 45
+        },
+        "moves": [],
+        "habitat": "grassland",
+        "growth_rate": "medium-slow",
+        "gender_rate": null,
+        "flavor_text": "A strange seed was planted on its back at birth. The plant sprouts and grows with this Pokemon.",
+        "sprite_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/1.png"
+      },
+      "data_provenance": {
+        "source": "PokeAPI",
+        "retrieved_at": "2026-12-10T00:00:00+00:00",
+        "classification": "canonical_fictional_data",
+        "license": "Pok\u00e9API software BSD-3-Clause; Pok\u00e9mon IP separate",
+        "url": "https://pokeapi.co/api/v2/pokemon/bulbasaur"
+      },
+      "analogues": [
+        {
+          "pokemon": "bulbasaur",
+          "pokemon_characteristic": "photosynthetic_bulb",
+          "analogue_organism": "Plantae (general) / TRY trait database",
+          "analogue_trait": "photosynthesis",
+          "classification": "functional",
+          "functional_similarity": 0.9,
+          "physiological_similarity": 0.75,
+          "morphological_similarity": 0.6,
+          "behavioral_similarity": 0.3,
+          "ecological_similarity": 0.8,
+          "evidence_quality": 0.96,
+          "evidence": "Seeded analogue for bulbasaur (photosynthetic_bulb); see analogue_engine.py.",
+          "source": "Plantae (general) / TRY trait database"
+        },
+        {
+          "pokemon": "bulbasaur",
+          "pokemon_characteristic": "plant_animal_symbiosis",
+          "analogue_organism": "Mutualistic plant-animal systems",
+          "analogue_trait": "mutualism",
+          "classification": "functional",
+          "functional_similarity": 0.85,
+          "physiological_similarity": 0.7,
+          "morphological_similarity": 0.5,
+          "behavioral_similarity": 0.55,
+          "ecological_similarity": 0.85,
+          "evidence_quality": 0.9,
+          "evidence": "Seeded analogue for bulbasaur (plant_animal_symbiosis); see analogue_engine.py.",
+          "source": "Mutualistic plant-animal systems"
+        }
+      ],
+      "physiology": {
+        "energy": 0.8,
+        "hunger": 0.3,
+        "hydration": 0.8,
+        "fatigue": 0.1,
+        "stress": 0.1,
+        "injury": 0.0,
+        "temperature_c": 30.0,
+        "thermal_stress": 0.0,
+        "social_need": 0.3,
+        "reproductive_drive": 0.1,
+        "specialized_reserve": 0.6,
+        "specialized_reserve_name": "photosynthetic_reserve"
+      },
+      "physiology_params": {
+        "basal_metabolic_cost": 0.008,
+        "activity_cost": 0.03,
+        "specialized_organ_cost": 0.005,
+        "preferred_temp_c": 30.0,
+        "temp_tolerance_c": 15.0,
+        "water_loss_rate": 0.01,
+        "recovery_rate": 0.05,
+        "max_speed_ms": 2.0
+      },
+      "specialized_organs": [
+        {
+          "name": "photosynthetic_bulb",
+          "description": "Chlorophyll-bearing dorsal bulb; light-gated energy gain.",
+          "classification": "functional",
+          "energy_cost_per_use": 0.0,
+          "recharge_rate": 0.02,
+          "capacity": 1.0
+        }
+      ],
+      "behavior_tree": {
+        "name": "root",
+        "type": "selector",
+        "children": [
+          {
+            "name": "survival",
+            "type": "priority_selector",
+            "children": [
+              {
+                "name": "escape_threat",
+                "type": "action",
+                "description": "Flee a detected threat",
+                "energy_cost": 0.08,
+                "duration_s": 5.0
+              },
+              {
+                "name": "seek_sunlight",
+                "type": "action",
+                "description": "Move to sunlit patch for photosynthesis",
+                "energy_cost": 0.02,
+                "duration_s": 30.0
+              },
+              {
+                "name": "seek_water",
+                "type": "action",
+                "description": "Move to water when dehydrated",
+                "energy_cost": 0.03,
+                "duration_s": 20.0
+              },
+              {
+                "name": "seek_food",
+                "type": "action",
+                "description": "Forage when hungry",
+                "energy_cost": 0.04,
+                "duration_s": 30.0
+              },
+              {
+                "name": "recover_energy",
+                "type": "action",
+                "description": "Rest and recover",
+                "energy_cost": -0.02,
+                "duration_s": 60.0
+              }
+            ]
+          },
+          {
+            "name": "social",
+            "type": "utility_selector",
+            "children": [
+              {
+                "name": "communicate",
+                "type": "action",
+                "description": "Signal to conspecifics",
+                "energy_cost": 0.01,
+                "duration_s": 5.0
+              },
+              {
+                "name": "play",
+                "type": "action",
+                "description": "Social play",
+                "energy_cost": 0.03,
+                "duration_s": 30.0
+              }
+            ]
+          },
+          {
+            "name": "exploration",
+            "type": "utility_selector",
+            "children": [
+              {
+                "name": "investigate_environment",
+                "type": "action",
+                "description": "Investigate novel stimuli",
+                "energy_cost": 0.02,
+                "duration_s": 15.0
+              },
+              {
+                "name": "explore_territory",
+                "type": "action",
+                "description": "Patrol home range",
+                "energy_cost": 0.05,
+                "duration_s": 60.0
+              }
+            ]
+          }
+        ]
+      },
+      "behavior_rules": [],
+      "personality": {
+        "boldness": 0.6,
+        "curiosity": 0.7,
+        "aggression": 0.4,
+        "sociability": 0.6,
+        "exploration": 0.6,
+        "risk_tolerance": 0.5,
+        "persistence": 0.5,
+        "playfulness": 0.6,
+        "stress_sensitivity": 0.5
+      },
+      "habitat": {
+        "name": "Grassland Meadow",
+        "biome": "grassland",
+        "temperature_c": 22.0,
+        "humidity": 0.6,
+        "precipitation": 0.4,
+        "wind_ms": 2.0,
+        "light_level": 0.7,
+        "water_available": 0.6,
+        "food_available": 0.6,
+        "shelter_available": 0.6,
+        "vegetation_density": 0.6,
+        "threats": []
+      },
+      "ecology": {
+        "archetype": "Plant-animal composite",
+        "aquatic": false,
+        "photosynthetic": true,
+        "evolution_chain": []
+      },
+      "social_model": {
+        "grouping": "solitary_or_pairs",
+        "communication_channels": [
+          "vocal",
+          "visual"
+        ]
+      },
+      "morphology": {
+        "height_m": 0.7,
+        "weight_kg": 6.9,
+        "body_plan": "Plant-animal composite"
+      }
+    },
+    {
+      "pokemon": "charmander",
+      "national_dex_number": 4,
+      "archetype": "Thermally specialized organism",
+      "canonical_data": {
+        "types": [
+          "fire"
+        ],
+        "height_m": 0.6,
+        "weight_kg": 8.5,
+        "abilities": [
+          "blaze"
+        ],
+        "hidden_abilities": [],
+        "base_stats": {
+          "hp": 39,
+          "attack": 52,
+          "defense": 43,
+          "special-attack": 60,
+          "special-defense": 50,
+          "speed": 65
+        },
+        "moves": [],
+        "habitat": "mountain",
+        "growth_rate": "medium-slow",
+        "gender_rate": null,
+        "flavor_text": "The flame on its tail shows the strength of its life force. If it is weak, the flame also burns weakly.",
+        "sprite_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/4.png"
+      },
+      "data_provenance": {
+        "source": "PokeAPI",
+        "retrieved_at": "2026-12-10T00:00:00+00:00",
+        "classification": "canonical_fictional_data",
+        "license": "Pok\u00e9API software BSD-3-Clause; Pok\u00e9mon IP separate",
+        "url": "https://pokeapi.co/api/v2/pokemon/charmander"
+      },
+      "analogues": [
+        {
+          "pokemon": "charmander",
+          "pokemon_characteristic": "biological_flame",
+          "analogue_organism": "Thermogenic organisms (e.g. Arum spp., brown adipose tissue)",
+          "analogue_trait": "biological_heat_production",
+          "classification": "speculative",
+          "functional_similarity": 0.6,
+          "physiological_similarity": 0.55,
+          "morphological_similarity": 0.3,
+          "behavioral_similarity": 0.5,
+          "ecological_similarity": 0.45,
+          "evidence_quality": 0.7,
+          "evidence": "Seeded analogue for charmander (biological_flame); see analogue_engine.py.",
+          "source": "Thermogenic organisms (e.g. Arum spp., brown adipose tissue)"
+        },
+        {
+          "pokemon": "charmander",
+          "pokemon_characteristic": "ectotherm_thermoregulation",
+          "analogue_organism": "Lacertilia (lizards)",
+          "analogue_trait": "behavioral_thermoregulation",
+          "classification": "functional",
+          "functional_similarity": 0.85,
+          "physiological_similarity": 0.8,
+          "morphological_similarity": 0.7,
+          "behavioral_similarity": 0.8,
+          "ecological_similarity": 0.75,
+          "evidence_quality": 0.94,
+          "evidence": "Seeded analogue for charmander (ectotherm_thermoregulation); see analogue_engine.py.",
+          "source": "Lacertilia (lizards)"
+        }
+      ],
+      "physiology": {
+        "energy": 0.8,
+        "hunger": 0.3,
+        "hydration": 0.8,
+        "fatigue": 0.1,
+        "stress": 0.1,
+        "injury": 0.0,
+        "temperature_c": 45.0,
+        "thermal_stress": 0.0,
+        "social_need": 0.3,
+        "reproductive_drive": 0.1,
+        "specialized_reserve": 0.7,
+        "specialized_reserve_name": "thermal_reserve"
+      },
+      "physiology_params": {
+        "basal_metabolic_cost": 0.015,
+        "activity_cost": 0.06,
+        "specialized_organ_cost": 0.05,
+        "preferred_temp_c": 45.0,
+        "temp_tolerance_c": 20.0,
+        "water_loss_rate": 0.01,
+        "recovery_rate": 0.05,
+        "max_speed_ms": 4.0
+      },
+      "specialized_organs": [
+        {
+          "name": "thermogenic_tail_flame",
+          "description": "Hypothetical sustained-combustion organ; SPECULATIVE \u2014 no known animal sustains open flame.",
+          "classification": "speculative",
+          "energy_cost_per_use": 0.12,
+          "recharge_rate": 0.01,
+          "capacity": 1.0
+        }
+      ],
+      "behavior_tree": {
+        "name": "root",
+        "type": "selector",
+        "children": [
+          {
+            "name": "survival",
+            "type": "priority_selector",
+            "children": [
+              {
+                "name": "escape_threat",
+                "type": "action",
+                "description": "Flee a detected threat",
+                "energy_cost": 0.08,
+                "duration_s": 5.0
+              },
+              {
+                "name": "thermoregulate",
+                "type": "action",
+                "description": "Bask or seek shade to manage tail-flame heat",
+                "energy_cost": 0.02,
+                "duration_s": 20.0
+              },
+              {
+                "name": "seek_water",
+                "type": "action",
+                "description": "Move to water when dehydrated",
+                "energy_cost": 0.03,
+                "duration_s": 20.0
+              },
+              {
+                "name": "seek_food",
+                "type": "action",
+                "description": "Forage when hungry",
+                "energy_cost": 0.04,
+                "duration_s": 30.0
+              },
+              {
+                "name": "recover_energy",
+                "type": "action",
+                "description": "Rest and recover",
+                "energy_cost": -0.02,
+                "duration_s": 60.0
+              }
+            ]
+          },
+          {
+            "name": "social",
+            "type": "utility_selector",
+            "children": [
+              {
+                "name": "communicate",
+                "type": "action",
+                "description": "Signal to conspecifics",
+                "energy_cost": 0.01,
+                "duration_s": 5.0
+              },
+              {
+                "name": "play",
+                "type": "action",
+                "description": "Social play",
+                "energy_cost": 0.03,
+                "duration_s": 30.0
+              }
+            ]
+          },
+          {
+            "name": "exploration",
+            "type": "utility_selector",
+            "children": [
+              {
+                "name": "investigate_environment",
+                "type": "action",
+                "description": "Investigate novel stimuli",
+                "energy_cost": 0.02,
+                "duration_s": 15.0
+              },
+              {
+                "name": "explore_territory",
+                "type": "action",
+                "description": "Patrol home range",
+                "energy_cost": 0.05,
+                "duration_s": 60.0
+              }
+            ]
+          }
+        ]
+      },
+      "behavior_rules": [],
+      "personality": {
+        "boldness": 0.6,
+        "curiosity": 0.7,
+        "aggression": 0.4,
+        "sociability": 0.6,
+        "exploration": 0.6,
+        "risk_tolerance": 0.5,
+        "persistence": 0.5,
+        "playfulness": 0.6,
+        "stress_sensitivity": 0.5
+      },
+      "habitat": {
+        "name": "Rocky Mountain Slope",
+        "biome": "mountain",
+        "temperature_c": 24.0,
+        "humidity": 0.6,
+        "precipitation": 0.4,
+        "wind_ms": 2.0,
+        "light_level": 0.7,
+        "water_available": 0.6,
+        "food_available": 0.6,
+        "shelter_available": 0.6,
+        "vegetation_density": 0.6,
+        "threats": []
+      },
+      "ecology": {
+        "archetype": "Thermally specialized organism",
+        "aquatic": false,
+        "photosynthetic": false,
+        "evolution_chain": []
+      },
+      "social_model": {
+        "grouping": "solitary_or_pairs",
+        "communication_channels": [
+          "vocal",
+          "visual"
+        ]
+      },
+      "morphology": {
+        "height_m": 0.6,
+        "weight_kg": 8.5,
+        "body_plan": "Thermally specialized organism"
+      }
+    },
+    {
+      "pokemon": "squirtle",
+      "national_dex_number": 7,
+      "archetype": "Semi-aquatic reptilian analogue",
+      "canonical_data": {
+        "types": [
+          "water"
+        ],
+        "height_m": 0.5,
+        "weight_kg": 9.0,
+        "abilities": [
+          "torrent"
+        ],
+        "hidden_abilities": [],
+        "base_stats": {
+          "hp": 44,
+          "attack": 48,
+          "defense": 65,
+          "special-attack": 50,
+          "special-defense": 64,
+          "speed": 43
+        },
+        "moves": [],
+        "habitat": "waters-edge",
+        "growth_rate": "medium-slow",
+        "gender_rate": null,
+        "flavor_text": "After birth, its back swells and hardens into a shell. It powerfully sprays foam from its mouth.",
+        "sprite_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/7.png"
+      },
+      "data_provenance": {
+        "source": "PokeAPI",
+        "retrieved_at": "2026-12-10T00:00:00+00:00",
+        "classification": "canonical_fictional_data",
+        "license": "Pok\u00e9API software BSD-3-Clause; Pok\u00e9mon IP separate",
+        "url": "https://pokeapi.co/api/v2/pokemon/squirtle"
+      },
+      "analogues": [
+        {
+          "pokemon": "squirtle",
+          "pokemon_characteristic": "semi_aquatic_adaptation",
+          "analogue_organism": "Testudines (turtles)",
+          "analogue_trait": "semi_aquatic_locomotion",
+          "classification": "direct",
+          "functional_similarity": 0.9,
+          "physiological_similarity": 0.85,
+          "morphological_similarity": 0.88,
+          "behavioral_similarity": 0.75,
+          "ecological_similarity": 0.85,
+          "evidence_quality": 0.96,
+          "evidence": "Seeded analogue for squirtle (semi_aquatic_adaptation); see analogue_engine.py.",
+          "source": "Testudines (turtles)"
+        }
+      ],
+      "physiology": {
+        "energy": 0.8,
+        "hunger": 0.3,
+        "hydration": 0.8,
+        "fatigue": 0.1,
+        "stress": 0.1,
+        "injury": 0.0,
+        "temperature_c": 28.0,
+        "thermal_stress": 0.0,
+        "social_need": 0.3,
+        "reproductive_drive": 0.1
+      },
+      "physiology_params": {
+        "basal_metabolic_cost": 0.009,
+        "activity_cost": 0.04,
+        "specialized_organ_cost": 0.0,
+        "preferred_temp_c": 28.0,
+        "temp_tolerance_c": 12.0,
+        "water_loss_rate": 0.01,
+        "recovery_rate": 0.05,
+        "max_speed_ms": 3.0
+      },
+      "specialized_organs": [
+        {
+          "name": "shell_defence",
+          "description": "Keratinous carapace; reduces injury from predation.",
+          "classification": "direct",
+          "energy_cost_per_use": 0.0,
+          "recharge_rate": 0.0,
+          "capacity": 1.0
+        }
+      ],
+      "behavior_tree": {
+        "name": "root",
+        "type": "selector",
+        "children": [
+          {
+            "name": "survival",
+            "type": "priority_selector",
+            "children": [
+              {
+                "name": "escape_threat",
+                "type": "action",
+                "description": "Flee a detected threat",
+                "energy_cost": 0.08,
+                "duration_s": 5.0
+              },
+              {
+                "name": "seek_water",
+                "type": "action",
+                "description": "Move to water when dehydrated",
+                "energy_cost": 0.03,
+                "duration_s": 20.0
+              },
+              {
+                "name": "seek_food",
+                "type": "action",
+                "description": "Forage when hungry",
+                "energy_cost": 0.04,
+                "duration_s": 30.0
+              },
+              {
+                "name": "recover_energy",
+                "type": "action",
+                "description": "Rest and recover",
+                "energy_cost": -0.02,
+                "duration_s": 60.0
+              }
+            ]
+          },
+          {
+            "name": "social",
+            "type": "utility_selector",
+            "children": [
+              {
+                "name": "communicate",
+                "type": "action",
+                "description": "Signal to conspecifics",
+                "energy_cost": 0.01,
+                "duration_s": 5.0
+              },
+              {
+                "name": "play",
+                "type": "action",
+                "description": "Social play",
+                "energy_cost": 0.03,
+                "duration_s": 30.0
+              }
+            ]
+          },
+          {
+            "name": "exploration",
+            "type": "utility_selector",
+            "children": [
+              {
+                "name": "investigate_environment",
+                "type": "action",
+                "description": "Investigate novel stimuli",
+                "energy_cost": 0.02,
+                "duration_s": 15.0
+              },
+              {
+                "name": "explore_territory",
+                "type": "action",
+                "description": "Patrol home range",
+                "energy_cost": 0.05,
+                "duration_s": 60.0
+              }
+            ]
+          }
+        ]
+      },
+      "behavior_rules": [],
+      "personality": {
+        "boldness": 0.6,
+        "curiosity": 0.7,
+        "aggression": 0.4,
+        "sociability": 0.6,
+        "exploration": 0.6,
+        "risk_tolerance": 0.5,
+        "persistence": 0.5,
+        "playfulness": 0.6,
+        "stress_sensitivity": 0.5
+      },
+      "habitat": {
+        "name": "Freshwater Lake Edge",
+        "biome": "freshwater_lake",
+        "temperature_c": 16.0,
+        "humidity": 0.6,
+        "precipitation": 0.4,
+        "wind_ms": 2.0,
+        "light_level": 0.7,
+        "water_available": 0.6,
+        "food_available": 0.6,
+        "shelter_available": 0.6,
+        "vegetation_density": 0.6,
+        "threats": []
+      },
+      "ecology": {
+        "archetype": "Semi-aquatic reptilian analogue",
+        "aquatic": true,
+        "photosynthetic": false,
+        "evolution_chain": []
+      },
+      "social_model": {
+        "grouping": "solitary_or_pairs",
+        "communication_channels": [
+          "vocal",
+          "visual"
+        ]
+      },
+      "morphology": {
+        "height_m": 0.5,
+        "weight_kg": 9.0,
+        "body_plan": "Semi-aquatic reptilian analogue"
+      }
+    },
+    {
+      "pokemon": "pidgeotto",
+      "national_dex_number": 17,
+      "archetype": "Avian predator",
+      "canonical_data": {
+        "types": [
+          "normal",
+          "flying"
+        ],
+        "height_m": 1.1,
+        "weight_kg": 30.0,
+        "abilities": [
+          "keen-eye"
+        ],
+        "hidden_abilities": [],
+        "base_stats": {
+          "hp": 63,
+          "attack": 60,
+          "defense": 55,
+          "special-attack": 50,
+          "special-defense": 50,
+          "speed": 71
+        },
+        "moves": [],
+        "habitat": "forest",
+        "growth_rate": "medium-slow",
+        "gender_rate": null,
+        "flavor_text": "It flies over its wide territory in search of prey, downing it with its highly developed claws.",
+        "sprite_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/17.png"
+      },
+      "data_provenance": {
+        "source": "PokeAPI",
+        "retrieved_at": "2026-12-10T00:00:00+00:00",
+        "classification": "canonical_fictional_data",
+        "license": "Pok\u00e9API software BSD-3-Clause; Pok\u00e9mon IP separate",
+        "url": "https://pokeapi.co/api/v2/pokemon/pidgeotto"
+      },
+      "analogues": [
+        {
+          "pokemon": "pidgeotto",
+          "pokemon_characteristic": "avian_flight_predation",
+          "analogue_organism": "Falco / Accipiter (raptors)",
+          "analogue_trait": "powered_flight_hunting",
+          "classification": "functional",
+          "functional_similarity": 0.92,
+          "physiological_similarity": 0.85,
+          "morphological_similarity": 0.85,
+          "behavioral_similarity": 0.88,
+          "ecological_similarity": 0.8,
+          "evidence_quality": 0.97,
+          "evidence": "Seeded analogue for pidgeotto (avian_flight_predation); see analogue_engine.py.",
+          "source": "Falco / Accipiter (raptors)"
+        }
+      ],
+      "physiology": {
+        "energy": 0.8,
+        "hunger": 0.3,
+        "hydration": 0.8,
+        "fatigue": 0.1,
+        "stress": 0.1,
+        "injury": 0.0,
+        "temperature_c": 40.0,
+        "thermal_stress": 0.0,
+        "social_need": 0.3,
+        "reproductive_drive": 0.1
+      },
+      "physiology_params": {
+        "basal_metabolic_cost": 0.014,
+        "activity_cost": 0.08,
+        "specialized_organ_cost": 0.0,
+        "preferred_temp_c": 40.0,
+        "temp_tolerance_c": 10.0,
+        "water_loss_rate": 0.01,
+        "recovery_rate": 0.05,
+        "max_speed_ms": 25.0
+      },
+      "specialized_organs": [
+        {
+          "name": "flight_musculature",
+          "description": "High-output pectoral flight muscles; high activity cost.",
+          "classification": "direct",
+          "energy_cost_per_use": 0.06,
+          "recharge_rate": 0.03,
+          "capacity": 1.0
+        }
+      ],
+      "behavior_tree": {
+        "name": "root",
+        "type": "selector",
+        "children": [
+          {
+            "name": "survival",
+            "type": "priority_selector",
+            "children": [
+              {
+                "name": "escape_threat",
+                "type": "action",
+                "description": "Flee a detected threat",
+                "energy_cost": 0.08,
+                "duration_s": 5.0
+              },
+              {
+                "name": "hunt_prey",
+                "type": "action",
+                "description": "Aerial dive on prey",
+                "energy_cost": 0.08,
+                "duration_s": 10.0
+              },
+              {
+                "name": "seek_water",
+                "type": "action",
+                "description": "Move to water when dehydrated",
+                "energy_cost": 0.03,
+                "duration_s": 20.0
+              },
+              {
+                "name": "seek_food",
+                "type": "action",
+                "description": "Forage when hungry",
+                "energy_cost": 0.04,
+                "duration_s": 30.0
+              },
+              {
+                "name": "recover_energy",
+                "type": "action",
+                "description": "Rest and recover",
+                "energy_cost": -0.02,
+                "duration_s": 60.0
+              }
+            ]
+          },
+          {
+            "name": "social",
+            "type": "utility_selector",
+            "children": [
+              {
+                "name": "communicate",
+                "type": "action",
+                "description": "Signal to conspecifics",
+                "energy_cost": 0.01,
+                "duration_s": 5.0
+              },
+              {
+                "name": "play",
+                "type": "action",
+                "description": "Social play",
+                "energy_cost": 0.03,
+                "duration_s": 30.0
+              }
+            ]
+          },
+          {
+            "name": "exploration",
+            "type": "utility_selector",
+            "children": [
+              {
+                "name": "investigate_environment",
+                "type": "action",
+                "description": "Investigate novel stimuli",
+                "energy_cost": 0.02,
+                "duration_s": 15.0
+              },
+              {
+                "name": "explore_territory",
+                "type": "action",
+                "description": "Patrol home range",
+                "energy_cost": 0.05,
+                "duration_s": 60.0
+              }
+            ]
+          }
+        ]
+      },
+      "behavior_rules": [],
+      "personality": {
+        "boldness": 0.6,
+        "curiosity": 0.7,
+        "aggression": 0.4,
+        "sociability": 0.6,
+        "exploration": 0.6,
+        "risk_tolerance": 0.5,
+        "persistence": 0.5,
+        "playfulness": 0.6,
+        "stress_sensitivity": 0.5
+      },
+      "habitat": {
+        "name": "Temperate Forest Canopy",
+        "biome": "temperate_forest",
+        "temperature_c": 18.0,
+        "humidity": 0.6,
+        "precipitation": 0.4,
+        "wind_ms": 2.0,
+        "light_level": 0.7,
+        "water_available": 0.6,
+        "food_available": 0.6,
+        "shelter_available": 0.6,
+        "vegetation_density": 0.6,
+        "threats": []
+      },
+      "ecology": {
+        "archetype": "Avian predator",
+        "aquatic": false,
+        "photosynthetic": false,
+        "evolution_chain": []
+      },
+      "social_model": {
+        "grouping": "small_groups",
+        "communication_channels": [
+          "vocal",
+          "visual"
+        ]
+      },
+      "morphology": {
+        "height_m": 1.1,
+        "weight_kg": 30.0,
+        "body_plan": "Avian predator"
+      }
+    },
+    {
+      "pokemon": "caterpie",
+      "national_dex_number": 10,
+      "archetype": "Insect herbivore",
+      "canonical_data": {
+        "types": [
+          "bug"
+        ],
+        "height_m": 0.3,
+        "weight_kg": 2.9,
+        "abilities": [
+          "shield-dust"
+        ],
+        "hidden_abilities": [],
+        "base_stats": {
+          "hp": 45,
+          "attack": 30,
+          "defense": 35,
+          "special-attack": 20,
+          "special-defense": 20,
+          "speed": 45
+        },
+        "moves": [],
+        "habitat": "forest",
+        "growth_rate": "medium-fast",
+        "gender_rate": null,
+        "flavor_text": "For protection, it releases a horrible stench from the antennae on its head to drive away enemies.",
+        "sprite_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/10.png"
+      },
+      "data_provenance": {
+        "source": "PokeAPI",
+        "retrieved_at": "2026-12-10T00:00:00+00:00",
+        "classification": "canonical_fictional_data",
+        "license": "Pok\u00e9API software BSD-3-Clause; Pok\u00e9mon IP separate",
+        "url": "https://pokeapi.co/api/v2/pokemon/caterpie"
+      },
+      "analogues": [
+        {
+          "pokemon": "caterpie",
+          "pokemon_characteristic": "herbivorous_larva",
+          "analogue_organism": "Lepidoptera larvae",
+          "analogue_trait": "larval_herbivory",
+          "classification": "direct",
+          "functional_similarity": 0.92,
+          "physiological_similarity": 0.88,
+          "morphological_similarity": 0.9,
+          "behavioral_similarity": 0.8,
+          "ecological_similarity": 0.85,
+          "evidence_quality": 0.96,
+          "evidence": "Seeded analogue for caterpie (herbivorous_larva); see analogue_engine.py.",
+          "source": "Lepidoptera larvae"
+        }
+      ],
+      "physiology": {
+        "energy": 0.8,
+        "hunger": 0.3,
+        "hydration": 0.8,
+        "fatigue": 0.1,
+        "stress": 0.1,
+        "injury": 0.0,
+        "temperature_c": 25.0,
+        "thermal_stress": 0.0,
+        "social_need": 0.3,
+        "reproductive_drive": 0.1
+      },
+      "physiology_params": {
+        "basal_metabolic_cost": 0.008,
+        "activity_cost": 0.02,
+        "specialized_organ_cost": 0.0,
+        "preferred_temp_c": 25.0,
+        "temp_tolerance_c": 10.0,
+        "water_loss_rate": 0.01,
+        "recovery_rate": 0.05,
+        "max_speed_ms": 1.0
+      },
+      "specialized_organs": [
+        {
+          "name": "silk_glands",
+          "description": "Silk production for anchoring and shelter.",
+          "classification": "direct",
+          "energy_cost_per_use": 0.02,
+          "recharge_rate": 0.02,
+          "capacity": 1.0
+        }
+      ],
+      "behavior_tree": {
+        "name": "root",
+        "type": "selector",
+        "children": [
+          {
+            "name": "survival",
+            "type": "priority_selector",
+            "children": [
+              {
+                "name": "escape_threat",
+                "type": "action",
+                "description": "Flee a detected threat",
+                "energy_cost": 0.08,
+                "duration_s": 5.0
+              },
+              {
+                "name": "seek_water",
+                "type": "action",
+                "description": "Move to water when dehydrated",
+                "energy_cost": 0.03,
+                "duration_s": 20.0
+              },
+              {
+                "name": "seek_food",
+                "type": "action",
+                "description": "Forage when hungry",
+                "energy_cost": 0.04,
+                "duration_s": 30.0
+              },
+              {
+                "name": "recover_energy",
+                "type": "action",
+                "description": "Rest and recover",
+                "energy_cost": -0.02,
+                "duration_s": 60.0
+              }
+            ]
+          },
+          {
+            "name": "social",
+            "type": "utility_selector",
+            "children": [
+              {
+                "name": "communicate",
+                "type": "action",
+                "description": "Signal to conspecifics",
+                "energy_cost": 0.01,
+                "duration_s": 5.0
+              },
+              {
+                "name": "play",
+                "type": "action",
+                "description": "Social play",
+                "energy_cost": 0.03,
+                "duration_s": 30.0
+              }
+            ]
+          },
+          {
+            "name": "exploration",
+            "type": "utility_selector",
+            "children": [
+              {
+                "name": "investigate_environment",
+                "type": "action",
+                "description": "Investigate novel stimuli",
+                "energy_cost": 0.02,
+                "duration_s": 15.0
+              },
+              {
+                "name": "explore_territory",
+                "type": "action",
+                "description": "Patrol home range",
+                "energy_cost": 0.05,
+                "duration_s": 60.0
+              }
+            ]
+          }
+        ]
+      },
+      "behavior_rules": [],
+      "personality": {
+        "boldness": 0.6,
+        "curiosity": 0.7,
+        "aggression": 0.4,
+        "sociability": 0.6,
+        "exploration": 0.6,
+        "risk_tolerance": 0.5,
+        "persistence": 0.5,
+        "playfulness": 0.6,
+        "stress_sensitivity": 0.5
+      },
+      "habitat": {
+        "name": "Temperate Forest Understory",
+        "biome": "temperate_forest",
+        "temperature_c": 18.0,
+        "humidity": 0.6,
+        "precipitation": 0.4,
+        "wind_ms": 2.0,
+        "light_level": 0.7,
+        "water_available": 0.6,
+        "food_available": 0.6,
+        "shelter_available": 0.6,
+        "vegetation_density": 0.6,
+        "threats": []
+      },
+      "ecology": {
+        "archetype": "Insect herbivore",
+        "aquatic": false,
+        "photosynthetic": false,
+        "evolution_chain": []
+      },
+      "social_model": {
+        "grouping": "solitary_or_pairs",
+        "communication_channels": [
+          "vocal",
+          "visual"
+        ]
+      },
+      "morphology": {
+        "height_m": 0.3,
+        "weight_kg": 2.9,
+        "body_plan": "Insect herbivore"
+      }
+    },
+    {
+      "pokemon": "gyarados",
+      "national_dex_number": 130,
+      "archetype": "Large aquatic predator",
+      "canonical_data": {
+        "types": [
+          "water",
+          "flying"
+        ],
+        "height_m": 6.5,
+        "weight_kg": 235.0,
+        "abilities": [
+          "intimidate"
+        ],
+        "hidden_abilities": [],
+        "base_stats": {
+          "hp": 95,
+          "attack": 125,
+          "defense": 79,
+          "special-attack": 60,
+          "special-defense": 100,
+          "speed": 81
+        },
+        "moves": [],
+        "habitat": "sea",
+        "growth_rate": "slow",
+        "gender_rate": null,
+        "flavor_text": "Once it appears, it goes on a rampage. It remains enraged until it demolishes everything around it.",
+        "sprite_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/130.png"
+      },
+      "data_provenance": {
+        "source": "PokeAPI",
+        "retrieved_at": "2026-12-10T00:00:00+00:00",
+        "classification": "canonical_fictional_data",
+        "license": "Pok\u00e9API software BSD-3-Clause; Pok\u00e9mon IP separate",
+        "url": "https://pokeapi.co/api/v2/pokemon/gyarados"
+      },
+      "analogues": [
+        {
+          "pokemon": "gyarados",
+          "pokemon_characteristic": "large_aquatic_predator",
+          "analogue_organism": "Large predatory fish (e.g. Esox, Sphyraena)",
+          "analogue_trait": "aquatic_predation",
+          "classification": "functional",
+          "functional_similarity": 0.9,
+          "physiological_similarity": 0.82,
+          "morphological_similarity": 0.75,
+          "behavioral_similarity": 0.85,
+          "ecological_similarity": 0.8,
+          "evidence_quality": 0.94,
+          "evidence": "Seeded analogue for gyarados (large_aquatic_predator); see analogue_engine.py.",
+          "source": "Large predatory fish (e.g. Esox, Sphyraena)"
+        }
+      ],
+      "physiology": {
+        "energy": 0.8,
+        "hunger": 0.3,
+        "hydration": 0.8,
+        "fatigue": 0.1,
+        "stress": 0.1,
+        "injury": 0.0,
+        "temperature_c": 22.0,
+        "thermal_stress": 0.0,
+        "social_need": 0.3,
+        "reproductive_drive": 0.1
+      },
+      "physiology_params": {
+        "basal_metabolic_cost": 0.02,
+        "activity_cost": 0.1,
+        "specialized_organ_cost": 0.0,
+        "preferred_temp_c": 22.0,
+        "temp_tolerance_c": 8.0,
+        "water_loss_rate": 0.01,
+        "recovery_rate": 0.05,
+        "max_speed_ms": 12.0
+      },
+      "specialized_organs": [
+        {
+          "name": "aquatic_respiration",
+          "description": "Gill-based aquatic respiration; high oxygen demand at activity.",
+          "classification": "functional",
+          "energy_cost_per_use": 0.05,
+          "recharge_rate": 0.02,
+          "capacity": 1.0
+        }
+      ],
+      "behavior_tree": {
+        "name": "root",
+        "type": "selector",
+        "children": [
+          {
+            "name": "survival",
+            "type": "priority_selector",
+            "children": [
+              {
+                "name": "escape_threat",
+                "type": "action",
+                "description": "Flee a detected threat",
+                "energy_cost": 0.08,
+                "duration_s": 5.0
+              },
+              {
+                "name": "hunt_prey",
+                "type": "action",
+                "description": "Ambush aquatic prey",
+                "energy_cost": 0.1,
+                "duration_s": 20.0
+              },
+              {
+                "name": "seek_water",
+                "type": "action",
+                "description": "Move to water when dehydrated",
+                "energy_cost": 0.03,
+                "duration_s": 20.0
+              },
+              {
+                "name": "seek_food",
+                "type": "action",
+                "description": "Forage when hungry",
+                "energy_cost": 0.04,
+                "duration_s": 30.0
+              },
+              {
+                "name": "recover_energy",
+                "type": "action",
+                "description": "Rest and recover",
+                "energy_cost": -0.02,
+                "duration_s": 60.0
+              }
+            ]
+          },
+          {
+            "name": "social",
+            "type": "utility_selector",
+            "children": [
+              {
+                "name": "communicate",
+                "type": "action",
+                "description": "Signal to conspecifics",
+                "energy_cost": 0.01,
+                "duration_s": 5.0
+              },
+              {
+                "name": "play",
+                "type": "action",
+                "description": "Social play",
+                "energy_cost": 0.03,
+                "duration_s": 30.0
+              }
+            ]
+          },
+          {
+            "name": "exploration",
+            "type": "utility_selector",
+            "children": [
+              {
+                "name": "investigate_environment",
+                "type": "action",
+                "description": "Investigate novel stimuli",
+                "energy_cost": 0.02,
+                "duration_s": 15.0
+              },
+              {
+                "name": "explore_territory",
+                "type": "action",
+                "description": "Patrol home range",
+                "energy_cost": 0.05,
+                "duration_s": 60.0
+              }
+            ]
+          }
+        ]
+      },
+      "behavior_rules": [],
+      "personality": {
+        "boldness": 0.6,
+        "curiosity": 0.7,
+        "aggression": 0.4,
+        "sociability": 0.6,
+        "exploration": 0.6,
+        "risk_tolerance": 0.5,
+        "persistence": 0.5,
+        "playfulness": 0.6,
+        "stress_sensitivity": 0.5
+      },
+      "habitat": {
+        "name": "Open Sea / Deep Lake",
+        "biome": "freshwater_lake",
+        "temperature_c": 14.0,
+        "humidity": 0.6,
+        "precipitation": 0.4,
+        "wind_ms": 2.0,
+        "light_level": 0.7,
+        "water_available": 1.0,
+        "food_available": 0.6,
+        "shelter_available": 0.6,
+        "vegetation_density": 0.6,
+        "threats": []
+      },
+      "ecology": {
+        "archetype": "Large aquatic predator",
+        "aquatic": true,
+        "photosynthetic": false,
+        "evolution_chain": []
+      },
+      "social_model": {
+        "grouping": "solitary_or_pairs",
+        "communication_channels": [
+          "vocal",
+          "visual"
+        ]
+      },
+      "morphology": {
+        "height_m": 6.5,
+        "weight_kg": 235.0,
+        "body_plan": "Large aquatic predator"
+      }
+    },
+    {
+      "pokemon": "machop",
+      "national_dex_number": 66,
+      "archetype": "Muscular terrestrial organism",
+      "canonical_data": {
+        "types": [
+          "fighting"
+        ],
+        "height_m": 0.8,
+        "weight_kg": 19.5,
+        "abilities": [
+          "guts"
+        ],
+        "hidden_abilities": [],
+        "base_stats": {
+          "hp": 70,
+          "attack": 80,
+          "defense": 50,
+          "special-attack": 35,
+          "special-defense": 35,
+          "speed": 35
+        },
+        "moves": [],
+        "habitat": "mountain",
+        "growth_rate": "medium-slow",
+        "gender_rate": null,
+        "flavor_text": "It loves to work out and builds its muscles by carrying rocks. It trains in all styles of martial arts.",
+        "sprite_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/66.png"
+      },
+      "data_provenance": {
+        "source": "PokeAPI",
+        "retrieved_at": "2026-12-10T00:00:00+00:00",
+        "classification": "canonical_fictional_data",
+        "license": "Pok\u00e9API software BSD-3-Clause; Pok\u00e9mon IP separate",
+        "url": "https://pokeapi.co/api/v2/pokemon/machop"
+      },
+      "analogues": [
+        {
+          "pokemon": "machop",
+          "pokemon_characteristic": "muscular_terrestrial_locomotion",
+          "analogue_organism": "Primates / cursorial mammals",
+          "analogue_trait": "musculoskeletal_power",
+          "classification": "functional",
+          "functional_similarity": 0.85,
+          "physiological_similarity": 0.85,
+          "morphological_similarity": 0.7,
+          "behavioral_similarity": 0.7,
+          "ecological_similarity": 0.65,
+          "evidence_quality": 0.93,
+          "evidence": "Seeded analogue for machop (muscular_terrestrial_locomotion); see analogue_engine.py.",
+          "source": "Primates / cursorial mammals"
+        }
+      ],
+      "physiology": {
+        "energy": 0.8,
+        "hunger": 0.3,
+        "hydration": 0.8,
+        "fatigue": 0.1,
+        "stress": 0.1,
+        "injury": 0.0,
+        "temperature_c": 37.0,
+        "thermal_stress": 0.0,
+        "social_need": 0.3,
+        "reproductive_drive": 0.1
+      },
+      "physiology_params": {
+        "basal_metabolic_cost": 0.018,
+        "activity_cost": 0.09,
+        "specialized_organ_cost": 0.0,
+        "preferred_temp_c": 37.0,
+        "temp_tolerance_c": 12.0,
+        "water_loss_rate": 0.01,
+        "recovery_rate": 0.05,
+        "max_speed_ms": 5.0
+      },
+      "specialized_organs": [
+        {
+          "name": "hypertrophic_musculature",
+          "description": "High muscle-mass locomotor system; high basal and activity cost.",
+          "classification": "functional",
+          "energy_cost_per_use": 0.07,
+          "recharge_rate": 0.04,
+          "capacity": 1.0
+        }
+      ],
+      "behavior_tree": {
+        "name": "root",
+        "type": "selector",
+        "children": [
+          {
+            "name": "survival",
+            "type": "priority_selector",
+            "children": [
+              {
+                "name": "escape_threat",
+                "type": "action",
+                "description": "Flee a detected threat",
+                "energy_cost": 0.08,
+                "duration_s": 5.0
+              },
+              {
+                "name": "seek_water",
+                "type": "action",
+                "description": "Move to water when dehydrated",
+                "energy_cost": 0.03,
+                "duration_s": 20.0
+              },
+              {
+                "name": "seek_food",
+                "type": "action",
+                "description": "Forage when hungry",
+                "energy_cost": 0.04,
+                "duration_s": 30.0
+              },
+              {
+                "name": "recover_energy",
+                "type": "action",
+                "description": "Rest and recover",
+                "energy_cost": -0.02,
+                "duration_s": 60.0
+              }
+            ]
+          },
+          {
+            "name": "social",
+            "type": "utility_selector",
+            "children": [
+              {
+                "name": "communicate",
+                "type": "action",
+                "description": "Signal to conspecifics",
+                "energy_cost": 0.01,
+                "duration_s": 5.0
+              },
+              {
+                "name": "play",
+                "type": "action",
+                "description": "Social play",
+                "energy_cost": 0.03,
+                "duration_s": 30.0
+              }
+            ]
+          },
+          {
+            "name": "exploration",
+            "type": "utility_selector",
+            "children": [
+              {
+                "name": "investigate_environment",
+                "type": "action",
+                "description": "Investigate novel stimuli",
+                "energy_cost": 0.02,
+                "duration_s": 15.0
+              },
+              {
+                "name": "explore_territory",
+                "type": "action",
+                "description": "Patrol home range",
+                "energy_cost": 0.05,
+                "duration_s": 60.0
+              }
+            ]
+          }
+        ]
+      },
+      "behavior_rules": [],
+      "personality": {
+        "boldness": 0.6,
+        "curiosity": 0.7,
+        "aggression": 0.4,
+        "sociability": 0.6,
+        "exploration": 0.6,
+        "risk_tolerance": 0.5,
+        "persistence": 0.5,
+        "playfulness": 0.6,
+        "stress_sensitivity": 0.5
+      },
+      "habitat": {
+        "name": "Rocky Mountain Slope",
+        "biome": "mountain",
+        "temperature_c": 20.0,
+        "humidity": 0.6,
+        "precipitation": 0.4,
+        "wind_ms": 2.0,
+        "light_level": 0.7,
+        "water_available": 0.6,
+        "food_available": 0.6,
+        "shelter_available": 0.6,
+        "vegetation_density": 0.6,
+        "threats": []
+      },
+      "ecology": {
+        "archetype": "Muscular terrestrial organism",
+        "aquatic": false,
+        "photosynthetic": false,
+        "evolution_chain": []
+      },
+      "social_model": {
+        "grouping": "solitary_or_pairs",
+        "communication_channels": [
+          "vocal",
+          "visual"
+        ]
+      },
+      "morphology": {
+        "height_m": 0.8,
+        "weight_kg": 19.5,
+        "body_plan": "Muscular terrestrial organism"
+      }
+    },
+    {
+      "pokemon": "oddish",
+      "national_dex_number": 43,
+      "archetype": "Plant-like organism",
+      "canonical_data": {
+        "types": [
+          "grass",
+          "poison"
+        ],
+        "height_m": 0.5,
+        "weight_kg": 5.4,
+        "abilities": [
+          "chlorophyll"
+        ],
+        "hidden_abilities": [],
+        "base_stats": {
+          "hp": 45,
+          "attack": 50,
+          "defense": 55,
+          "special-attack": 75,
+          "special-defense": 65,
+          "speed": 30
+        },
+        "moves": [],
+        "habitat": "grassland",
+        "growth_rate": "medium-slow",
+        "gender_rate": null,
+        "flavor_text": "It wanders around at night to scatter its seeds. During the day, it stays still in the ground.",
+        "sprite_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/43.png"
+      },
+      "data_provenance": {
+        "source": "PokeAPI",
+        "retrieved_at": "2026-12-10T00:00:00+00:00",
+        "classification": "canonical_fictional_data",
+        "license": "Pok\u00e9API software BSD-3-Clause; Pok\u00e9mon IP separate",
+        "url": "https://pokeapi.co/api/v2/pokemon/oddish"
+      },
+      "analogues": [
+        {
+          "pokemon": "oddish",
+          "pokemon_characteristic": "plant_like_physiology",
+          "analogue_organism": "Plantae / geophytes",
+          "analogue_trait": "photosynthesis_and_dormancy",
+          "classification": "functional",
+          "functional_similarity": 0.88,
+          "physiological_similarity": 0.78,
+          "morphological_similarity": 0.65,
+          "behavioral_similarity": 0.35,
+          "ecological_similarity": 0.85,
+          "evidence_quality": 0.95,
+          "evidence": "Seeded analogue for oddish (plant_like_physiology); see analogue_engine.py.",
+          "source": "Plantae / geophytes"
+        }
+      ],
+      "physiology": {
+        "energy": 0.8,
+        "hunger": 0.3,
+        "hydration": 0.8,
+        "fatigue": 0.1,
+        "stress": 0.1,
+        "injury": 0.0,
+        "temperature_c": 28.0,
+        "thermal_stress": 0.0,
+        "social_need": 0.3,
+        "reproductive_drive": 0.1,
+        "specialized_reserve": 0.6,
+        "specialized_reserve_name": "photosynthetic_reserve"
+      },
+      "physiology_params": {
+        "basal_metabolic_cost": 0.007,
+        "activity_cost": 0.02,
+        "specialized_organ_cost": 0.005,
+        "preferred_temp_c": 28.0,
+        "temp_tolerance_c": 12.0,
+        "water_loss_rate": 0.01,
+        "recovery_rate": 0.05,
+        "max_speed_ms": 1.0
+      },
+      "specialized_organs": [
+        {
+          "name": "photosynthetic_leaves",
+          "description": "Nocturnal geophyte leaves; light-gated energy gain, water dependent.",
+          "classification": "functional",
+          "energy_cost_per_use": 0.0,
+          "recharge_rate": 0.02,
+          "capacity": 1.0
+        }
+      ],
+      "behavior_tree": {
+        "name": "root",
+        "type": "selector",
+        "children": [
+          {
+            "name": "survival",
+            "type": "priority_selector",
+            "children": [
+              {
+                "name": "escape_threat",
+                "type": "action",
+                "description": "Flee a detected threat",
+                "energy_cost": 0.08,
+                "duration_s": 5.0
+              },
+              {
+                "name": "seek_water",
+                "type": "action",
+                "description": "Move to water when dehydrated",
+                "energy_cost": 0.03,
+                "duration_s": 20.0
+              },
+              {
+                "name": "seek_food",
+                "type": "action",
+                "description": "Forage when hungry",
+                "energy_cost": 0.04,
+                "duration_s": 30.0
+              },
+              {
+                "name": "recover_energy",
+                "type": "action",
+                "description": "Rest and recover",
+                "energy_cost": -0.02,
+                "duration_s": 60.0
+              }
+            ]
+          },
+          {
+            "name": "social",
+            "type": "utility_selector",
+            "children": [
+              {
+                "name": "communicate",
+                "type": "action",
+                "description": "Signal to conspecifics",
+                "energy_cost": 0.01,
+                "duration_s": 5.0
+              },
+              {
+                "name": "play",
+                "type": "action",
+                "description": "Social play",
+                "energy_cost": 0.03,
+                "duration_s": 30.0
+              }
+            ]
+          },
+          {
+            "name": "exploration",
+            "type": "utility_selector",
+            "children": [
+              {
+                "name": "investigate_environment",
+                "type": "action",
+                "description": "Investigate novel stimuli",
+                "energy_cost": 0.02,
+                "duration_s": 15.0
+              },
+              {
+                "name": "explore_territory",
+                "type": "action",
+                "description": "Patrol home range",
+                "energy_cost": 0.05,
+                "duration_s": 60.0
+              }
+            ]
+          }
+        ]
+      },
+      "behavior_rules": [],
+      "personality": {
+        "boldness": 0.6,
+        "curiosity": 0.7,
+        "aggression": 0.4,
+        "sociability": 0.6,
+        "exploration": 0.6,
+        "risk_tolerance": 0.5,
+        "persistence": 0.5,
+        "playfulness": 0.6,
+        "stress_sensitivity": 0.5
+      },
+      "habitat": {
+        "name": "Grassland Meadow",
+        "biome": "grassland",
+        "temperature_c": 20.0,
+        "humidity": 0.6,
+        "precipitation": 0.4,
+        "wind_ms": 2.0,
+        "light_level": 0.7,
+        "water_available": 0.6,
+        "food_available": 0.6,
+        "shelter_available": 0.6,
+        "vegetation_density": 0.6,
+        "threats": []
+      },
+      "ecology": {
+        "archetype": "Plant-like organism",
+        "aquatic": false,
+        "photosynthetic": true,
+        "evolution_chain": []
+      },
+      "social_model": {
+        "grouping": "solitary_or_pairs",
+        "communication_channels": [
+          "vocal",
+          "visual"
+        ]
+      },
+      "morphology": {
+        "height_m": 0.5,
+        "weight_kg": 5.4,
+        "body_plan": "Plant-like organism"
+      }
+    },
+    {
+      "pokemon": "abra",
+      "national_dex_number": 63,
+      "archetype": "Sensory and cognitive specialization",
+      "canonical_data": {
+        "types": [
+          "psychic"
+        ],
+        "height_m": 0.9,
+        "weight_kg": 19.5,
+        "abilities": [
+          "synchronize"
+        ],
+        "hidden_abilities": [],
+        "base_stats": {
+          "hp": 25,
+          "attack": 20,
+          "defense": 15,
+          "special-attack": 105,
+          "special-defense": 55,
+          "speed": 90
+        },
+        "moves": [],
+        "habitat": "grassland",
+        "growth_rate": "medium-slow",
+        "gender_rate": null,
+        "flavor_text": "It sleeps 18 hours a day. Even when awake, it uses teleportation to move around.",
+        "sprite_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/63.png"
+      },
+      "data_provenance": {
+        "source": "PokeAPI",
+        "retrieved_at": "2026-12-10T00:00:00+00:00",
+        "classification": "canonical_fictional_data",
+        "license": "Pok\u00e9API software BSD-3-Clause; Pok\u00e9mon IP separate",
+        "url": "https://pokeapi.co/api/v2/pokemon/abra"
+      },
+      "analogues": [
+        {
+          "pokemon": "abra",
+          "pokemon_characteristic": "sensory_cognitive_specialization",
+          "analogue_organism": "Corvidae / cephalopods (cognition analogues)",
+          "analogue_trait": "advanced_cognition",
+          "classification": "functional",
+          "functional_similarity": 0.75,
+          "physiological_similarity": 0.7,
+          "morphological_similarity": 0.4,
+          "behavioral_similarity": 0.8,
+          "ecological_similarity": 0.6,
+          "evidence_quality": 0.88,
+          "evidence": "Seeded analogue for abra (sensory_cognitive_specialization); see analogue_engine.py.",
+          "source": "Corvidae / cephalopods (cognition analogues)"
+        },
+        {
+          "pokemon": "abra",
+          "pokemon_characteristic": "sleep_dominated_physiology",
+          "analogue_organism": "Chiroptera (bats) / sleep physiology",
+          "analogue_trait": "extended_sleep",
+          "classification": "functional",
+          "functional_similarity": 0.8,
+          "physiological_similarity": 0.82,
+          "morphological_similarity": 0.45,
+          "behavioral_similarity": 0.7,
+          "ecological_similarity": 0.55,
+          "evidence_quality": 0.9,
+          "evidence": "Seeded analogue for abra (sleep_dominated_physiology); see analogue_engine.py.",
+          "source": "Chiroptera (bats) / sleep physiology"
+        }
+      ],
+      "physiology": {
+        "energy": 0.8,
+        "hunger": 0.3,
+        "hydration": 0.8,
+        "fatigue": 0.1,
+        "stress": 0.1,
+        "injury": 0.0,
+        "temperature_c": 37.0,
+        "thermal_stress": 0.0,
+        "social_need": 0.3,
+        "reproductive_drive": 0.1
+      },
+      "physiology_params": {
+        "basal_metabolic_cost": 0.016,
+        "activity_cost": 0.03,
+        "specialized_organ_cost": 0.0,
+        "preferred_temp_c": 37.0,
+        "temp_tolerance_c": 8.0,
+        "water_loss_rate": 0.01,
+        "recovery_rate": 0.05,
+        "max_speed_ms": 2.0
+      },
+      "specialized_organs": [
+        {
+          "name": "sensory_cortex",
+          "description": "Enlarged sensory-processing brain; high basal cost, sleep-dominated recovery.",
+          "classification": "functional",
+          "energy_cost_per_use": 0.03,
+          "recharge_rate": 0.05,
+          "capacity": 1.0
+        }
+      ],
+      "behavior_tree": {
+        "name": "root",
+        "type": "selector",
+        "children": [
+          {
+            "name": "survival",
+            "type": "priority_selector",
+            "children": [
+              {
+                "name": "escape_threat",
+                "type": "action",
+                "description": "Flee a detected threat",
+                "energy_cost": 0.08,
+                "duration_s": 5.0
+              },
+              {
+                "name": "seek_water",
+                "type": "action",
+                "description": "Move to water when dehydrated",
+                "energy_cost": 0.03,
+                "duration_s": 20.0
+              },
+              {
+                "name": "seek_food",
+                "type": "action",
+                "description": "Forage when hungry",
+                "energy_cost": 0.04,
+                "duration_s": 30.0
+              },
+              {
+                "name": "recover_energy",
+                "type": "action",
+                "description": "Rest and recover",
+                "energy_cost": -0.02,
+                "duration_s": 60.0
+              }
+            ]
+          },
+          {
+            "name": "social",
+            "type": "utility_selector",
+            "children": [
+              {
+                "name": "communicate",
+                "type": "action",
+                "description": "Signal to conspecifics",
+                "energy_cost": 0.01,
+                "duration_s": 5.0
+              },
+              {
+                "name": "play",
+                "type": "action",
+                "description": "Social play",
+                "energy_cost": 0.03,
+                "duration_s": 30.0
+              }
+            ]
+          },
+          {
+            "name": "exploration",
+            "type": "utility_selector",
+            "children": [
+              {
+                "name": "investigate_environment",
+                "type": "action",
+                "description": "Investigate novel stimuli",
+                "energy_cost": 0.02,
+                "duration_s": 15.0
+              },
+              {
+                "name": "explore_territory",
+                "type": "action",
+                "description": "Patrol home range",
+                "energy_cost": 0.05,
+                "duration_s": 60.0
+              }
+            ]
+          }
+        ]
+      },
+      "behavior_rules": [],
+      "personality": {
+        "boldness": 0.6,
+        "curiosity": 0.7,
+        "aggression": 0.4,
+        "sociability": 0.6,
+        "exploration": 0.6,
+        "risk_tolerance": 0.5,
+        "persistence": 0.5,
+        "playfulness": 0.6,
+        "stress_sensitivity": 0.5
+      },
+      "habitat": {
+        "name": "Grassland Meadow",
+        "biome": "grassland",
+        "temperature_c": 20.0,
+        "humidity": 0.6,
+        "precipitation": 0.4,
+        "wind_ms": 2.0,
+        "light_level": 0.7,
+        "water_available": 0.6,
+        "food_available": 0.6,
+        "shelter_available": 0.6,
+        "vegetation_density": 0.6,
+        "threats": []
+      },
+      "ecology": {
+        "archetype": "Sensory and cognitive specialization",
+        "aquatic": false,
+        "photosynthetic": false,
+        "evolution_chain": []
+      },
+      "social_model": {
+        "grouping": "solitary_or_pairs",
+        "communication_channels": [
+          "vocal",
+          "visual"
+        ]
+      },
+      "morphology": {
+        "height_m": 0.9,
+        "weight_kg": 19.5,
+        "body_plan": "Sensory and cognitive specialization"
+      }
+    }
+  ],
+  "count": 10
+}
