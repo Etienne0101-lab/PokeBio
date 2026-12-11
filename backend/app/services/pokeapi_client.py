@@ -17,10 +17,29 @@ from typing import Any, Optional
 import httpx
 
 POKEAPI_BASE_URL = os.environ.get("POKEAPI_BASE_URL", "https://pokeapi.co/api/v2/")
+# Official artwork host (PokeAPI sprites repo). Artwork is referenced by
+# URL only and never downloaded, bundled or redistributed by POKÉBIO —
+# the 3D renderer loads these PNGs at runtime; see
+# frontend/src/visualization/pokemonArtwork.ts.
+SPRITES_BASE_URL = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon"
+
+
+def official_artwork_url(dex: int) -> str:
+    return f"{SPRITES_BASE_URL}/other/official-artwork/{dex}.png"
+
+
+def artwork_urls(dex: int) -> list[str]:
+    return [
+        official_artwork_url(dex),
+        f"{SPRITES_BASE_URL}/other/home/{dex}.png",
+        f"{SPRITES_BASE_URL}/{dex}.png",
+    ]
+
+
 CACHE_DB = Path(os.environ.get("POKEBIO_CACHE_DB", str(Path(__file__).resolve().parent.parent.parent / "data" / "pokeapi_cache.db")))
 CACHE_TTL_S = int(os.environ.get("POKEAPI_CACHE_TTL_S", "86400"))  # 24 h
 
-_FALLBACK = Path(__file__).resolve().parent.parent / "data" / "seed_benchmarks.json"
+_FALLBACK = Path(__file__).resolve().parent.parent.parent / "data" / "seed_benchmarks.json"
 
 
 def _connect() -> sqlite3.Connection:
@@ -110,9 +129,10 @@ class PokeApiClient:
             if entry["pokemon"] == name or str(entry.get("national_dex_number")) == name:
                 if resource == "pokemon":
                     c = entry["canonical_data"]
+                    dex = entry["national_dex_number"]
                     return {
                         "name": entry["pokemon"],
-                        "id": entry["national_dex_number"],
+                        "id": dex,
                         "height": int(round(c["height_m"] * 10)),
                         "weight": int(round(c["weight_kg"] * 10)),
                         "types": [{"type": {"name": t}} for t in c["types"]],
@@ -120,7 +140,15 @@ class PokeApiClient:
                                       for a in c["abilities"]],
                         "stats": [{"base_stat": v, "stat": {"name": k}}
                                   for k, v in c["base_stats"].items()],
-                        "sprites": {"front_default": c.get("sprite_url")},
+                        "sprites": {
+                            "front_default": c.get("sprite_url"),
+                            "other": {
+                                "official-artwork": {
+                                    "front_default": official_artwork_url(dex)},
+                                "home": {
+                                    "front_default": artwork_urls(dex)[1]},
+                            },
+                        },
                         "_pokebio_seed_fallback": True,
                     }
                 return {
@@ -151,6 +179,18 @@ class PokeApiClient:
                 break
         from datetime import datetime, timezone
 
+        sprites = poke.get("sprites") or {}
+        other_sprites = sprites.get("other") or {}
+        official = (other_sprites.get("official-artwork") or {}).get("front_default")
+        home = (other_sprites.get("home") or {}).get("front_default")
+        front = sprites.get("front_default")
+        dex = poke.get("id")
+        if not official and isinstance(dex, int):
+            # Deterministic URL for the species' official artwork; the
+            # renderer loads it by URL only, nothing is redistributed.
+            official = official_artwork_url(dex)
+        artwork = [u for u in (official, home, front) if u]
+
         canonical = {
             "types": [t["type"]["name"] for t in poke.get("types", [])],
             "height_m": poke.get("height", 0) / 10.0,
@@ -166,7 +206,9 @@ class PokeApiClient:
             "growth_rate": (species.get("growth_rate") or {}).get("name"),
             "gender_rate": species.get("gender_rate"),
             "flavor_text": flavor,
-            "sprite_url": (poke.get("sprites") or {}).get("front_default"),
+            "sprite_url": front,
+            "official_artwork_url": official,
+            "artwork_urls": artwork,
         }
         return {
             "species": poke.get("name"),

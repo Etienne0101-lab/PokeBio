@@ -46,6 +46,8 @@ class CanonicalData(BaseModel):
     gender_rate: Optional[int] = None
     flavor_text: Optional[str] = None
     sprite_url: Optional[str] = None  # PokéAPI URL only; artwork is NOT redistributed
+    official_artwork_url: Optional[str] = None  # PokéAPI URL only; artwork is NOT redistributed
+    artwork_urls: list[str] = Field(default_factory=list)  # official-artwork -> home -> front_default
 
 
 class PokemonSpecies(BaseModel):

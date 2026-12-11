@@ -189,5 +189,5 @@ See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). GitHub Pages alone is **not** suff
 ## Licensing & IP
 
 - POKÉBIO software: **MIT** (see [LICENSE](LICENSE)).
-- Canonical data: PokéAPI (software BSD-3-Clause; Pokémon IP/artwork rights remain with their owners). Sprites are referenced by URL only — **no Pokémon artwork is redistributed** in this repo.
+- Canonical data: PokéAPI (software BSD-3-Clause; Pokémon IP/artwork rights remain with their owners). Sprites are referenced by URL only — **no Pokémon artwork is redistributed** in this repo. The 3D world renders organisms as official-artwork billboards loaded at runtime from the PokeAPI sprites host (`frontend/src/visualization/pokemonArtwork.ts`); habitat props use the official artwork of the Pokémon that looks like them (Exeggutor for trees, Geodude for rocks, Phantump for logs, Bellossom for flowers, Diglett for burrows). If the artwork host is unreachable, each object falls back to its old procedural shape.
 - Biological data sources and their licenses: [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md).
