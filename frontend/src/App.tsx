@@ -15,6 +15,7 @@ import ExportCenter from './pages/ExportCenter'
 import ProjectManager from './pages/ProjectManager'
 import Settings from './pages/Settings'
 import WorldForgeStudio from './pages/WorldForgeStudio'
+import AutopoiesisStudio from './pages/AutopoiesisStudio'
 
 export default function App() {
   return (
@@ -36,6 +37,7 @@ export default function App() {
           <Route path="/projects" element={<ProjectManager />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/worldforge" element={<WorldForgeStudio />} />
+          <Route path="/autopoiesis" element={<AutopoiesisStudio />} />
         </Route>
       </Routes>
     </BrowserRouter>
