@@ -47,6 +47,36 @@ export const api = {
     return job
   },
   aiStatus: () => fetchJson(`${API_BASE}/ai/status`),
+  // WorldForge — AI-generated 3D habitats (HunyuanWorld generates the world;
+  // POKÉBIO makes it alive). Generation is async (job ID); the local
+  // provider completes in-process, cloud providers run on a GPU elsewhere.
+  listWorldforgeProviders: () => fetchJson(`${API_BASE}/worldforge/providers`),
+  listWorlds: () => fetchJson(`${API_BASE}/worldforge/worlds`),
+  getWorld: (id: string) => fetchJson(`${API_BASE}/worldforge/worlds/${id}`),
+  generateWorld: (prompt: string, settings: Record<string, unknown> = {}) =>
+    fetch(`${API_BASE}/worldforge/generate`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt, settings }),
+    }).then(async (r) => { if (!r.ok) throw new Error(await r.text()); return r.json() }),
+  analyzeWorld: (id: string) =>
+    fetch(`${API_BASE}/worldforge/worlds/${id}/analyze`, { method: 'POST' }).then((r) => r.json()),
+  populateWorld: (id: string, population: Record<string, number>) =>
+    fetch(`${API_BASE}/worldforge/worlds/${id}/populate`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ population }),
+    }).then((r) => r.json()),
+  simulateWorld: (id: string, population: Record<string, number>, steps = 100, seed = 42, drought = 0) =>
+    fetch(`${API_BASE}/worldforge/worlds/${id}/simulate`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ population, steps, seed, drought }),
+    }).then(async (r) => { if (!r.ok) throw new Error(await r.text()); return r.json() }),
+  droughtExperiment: (id: string, population: Record<string, number>, steps = 120, seed = 42) =>
+    fetch(`${API_BASE}/worldforge/worlds/${id}/experiments/drought`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ population, steps, seed }),
+    }).then((r) => r.json()),
+  worldFields: (id: string, x = 0, z = 0) =>
+    fetchJson(`${API_BASE}/worldforge/worlds/${id}/fields?x=${x}&z=${z}`),
   aiInterpret: (pokemon: string) =>
     fetch(`${API_BASE}/ai/interpret`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
