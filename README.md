@@ -40,7 +40,9 @@ FastAPI backend ── Pydantic models ── SQLite (default; Postgres-ready)
         ├─ Simulation        (Mesa 3 if installed, else deterministic fallback)
         ├─ Validation        (5-category plausibility score)
         ├─ Export            (ZIP organism package, spec §20.2)
-        └─ AI assistant      (structured local reasoning; Ollama/OpenAI-compatible opt-in)
+        ├─ AI assistant      (structured local reasoning; Ollama/OpenAI-compatible opt-in)
+        └─ Autopoiesis v1.1  (lifecycle phases from physiology guards, policy-genome
+                               mutation as validated data, shadow-sim selection, lineage)
 ```
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
@@ -59,6 +61,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | Simulations | `POST/GET /api/v1/simulations`, `/{id}/start|pause|stop|step`, `/metrics`, `/events` |
 | Exports | `POST /api/v1/exports/organism|behavior|physiology|simulation`, `GET /exports/{id}` |
 | WorldForge | `POST /api/v1/worldforge/generate`, `/generate-from-image`, `GET /jobs/{id}`, `GET /worlds[/{id}]`, `/analyze`, `/populate`, `/simulate`, `/state`, `/experiments/drought`, `/upload` |
+| Autopoiesis | `GET /api/v1/autopoiesis`, `/stats`, `POST /organisms`, `GET /organisms/{id}[/lifecycle]`, `/tick`, `/mutations/propose`, `/mutations/{id}/evaluate`, `/lineage`, `/lineage/rollback`, `/lineage/fork`, `/reproduce`, `/dormancy`, `/recycle`, `POST /simulations/living-forest` |
 | AI | `GET /api/v1/ai/status`, `POST /api/v1/ai/interpret`, `POST /api/v1/ai/explain/{id}` |
 
 Full reference: [docs/API.md](docs/API.md).
@@ -68,6 +71,7 @@ Full reference: [docs/API.md](docs/API.md).
 - **AnalogueScore** = 0.25·Functional + 0.20·Physiological + 0.15·Morphological + 0.15·Behavioral + 0.15·Ecological + 0.10·EvidenceQuality
 - **Energy(t+1)** = Energy + Intake − Basal − Activity − Specialized
 - **BehaviorUtility** = Need × Relevance × Opportunity × Preference × Context − Cost − Risk (with hysteresis; instincts override on threat)
+- **Autopoiesis fitness** = 0.40·survival + 0.30·energy_balance + 0.20·foraging_efficiency + 0.10·reproductive_drive — measured in a seeded shadow sim; a mutation is adopted only if it beats the control by > 0.01
 
 ## Benchmarks (10)
 
@@ -121,6 +125,28 @@ an ecosystem emerge in an immersive 3D world.
   licensing above 1M MAU, hosted-service provider identification, outputs
   not usable to improve unrelated AI models. Details:
   [docs/WORLDFORGE_LICENSE.md](docs/WORLDFORGE_LICENSE.md). POKÉBIO core stays MIT.
+
+## Autopoiesis — native autonomous behavioral manifestation (v1.1 expansion)
+
+**The organism maintains, modifies, and reproduces itself.** The 7-phase
+lifecycle (initialize, grow, mature, mutate, reproduce, dormancy, recycle)
+is driven by physiology guards, not a timer; policy-genome mutations are
+validated JSON patches (never code — no exec/eval anywhere); adoption
+requires a measured fitness improvement in a seeded shadow simulation;
+offspring inherit recombined genomes with versioned lineage (rollback and
+fork supported).
+
+- **Autopoiesis Studio** (`/autopoiesis` in the frontend): Lifecycle,
+  Mutation Lab, Lineage, Autopoiesis Analytics — every number comes from
+  the API; no random walks, no mock generator.
+- **Measured reference run** (Living Forest population, 120 steps, seed 42):
+  410 phase transitions, 100 mutations proposed (5 adopted / 95 rejected),
+  35 offspring, 10.8 kg biomass recycled into the nutrient pool.
+- **Safety:** AI never drives per-tick behavior (mutations only at lifecycle
+  boundaries); deterministic (seeded RNG); hard caps (5 mutations/organism,
+  50-tick reproduction cooldown, 2× population cap); works with AI fully
+  disabled (rule-based proposer + local shadow evaluation). Full spec:
+  [docs/AUTOPOIESIS.md](docs/AUTOPOIESIS.md).
 
 ## Deployment
 
