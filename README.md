@@ -46,6 +46,9 @@ FastAPI backend ── Pydantic models ── SQLite (default; Postgres-ready)
         └─ Evolution M1      (reproduction & breeding on the autopoietic lifecycle:
                                compatibility, mate selection, development stages,
                                parental care — depends on Autopoiesis, never parallel)
+        └─ Evolution M2      (genetics & heredity: 8-locus synthetic genome,
+                               Mendelian segregation, tskit pedigree, measured
+                               heritability — depends on Evolution M1, never parallel)
 ```
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
@@ -66,6 +69,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | WorldForge | `POST /api/v1/worldforge/generate`, `/generate-from-image`, `GET /jobs/{id}`, `GET /worlds[/{id}]`, `/analyze`, `/populate`, `/simulate`, `/state`, `/experiments/drought`, `/upload` |
 | Autopoiesis | `GET /api/v1/autopoiesis`, `/stats`, `POST /organisms`, `GET /organisms/{id}[/lifecycle]`, `/tick`, `/mutations/propose`, `/mutations/{id}/evaluate`, `/lineage`, `/lineage/rollback`, `/lineage/fork`, `/reproduce`, `/dormancy`, `/recycle`, `POST /simulations/living-forest` |
 | Evolution M1 | `GET /api/v1/evolution`, `/breeding-rules`, `/seed-data`, `/canonical/{species}[/evolution-chain]`, `POST /compatibility`, `/mate-selection`, `/breed`, `GET /offspring/{id}/development`, `POST /offspring/{id}/advance`, `GET /parental-care/{id}`, `POST /simulations/living-forest` |
+| Evolution M2 | `GET /api/v1/genetics`, `/loci`, `/seed-data`, `POST /genotype`, `/cross`, `/breed`, `GET /pedigree/{lineage_id}`, `/heritability`, `POST /simulations/living-forest` |
 | AI | `GET /api/v1/ai/status`, `POST /api/v1/ai/interpret`, `POST /api/v1/ai/explain/{id}` |
 
 Full reference: [docs/API.md](docs/API.md).
@@ -181,6 +185,50 @@ experiment is in the test suite.
   used; canonical PokéAPI data stays classified `canonical_fictional_data`
   and distinct from biological interpretation; every breeding event
   records its seed. Full spec: [docs/EVOLUTION_M1.md](docs/EVOLUTION_M1.md).
+
+## Evolutionary Intelligence — Milestone 2: Genetics and Heredity
+
+**Inheritance is now explainable.** Milestone 2 replaces M1's
+average-±5% physiology inheritance with a real synthetic genome —
+8 diploid loci, Mendelian segregation, locus mutation at 1e-3 per
+allele per birth, and a quantitative-trait map onto the existing
+physiology engine — so any offspring trait traces to the alleles it
+received, and any allele traces back through a tskit tree-sequence
+pedigree. The M1 average path is deleted, not kept as a fallback.
+IBD is now computed from the pedigree (coancestry: full sibs 0.5,
+parent-offspring 0.5, half sibs 0.25); pairings with IBD > 0.25 are
+blocked, 0.125–0.25 flagged with a reduced score.
+
+- **Genetics Lab** (`/genetics` in the frontend, 18th module): Genetic
+  Lab (genotype locus-by-locus for two organisms, predicted offspring
+  distribution with the 1:2:1 expectation beside observed counts from
+  40 real breed calls, genotype→phenotype trace) and Pedigree Explorer
+  (navigable tskit pedigree tree, IBD highlighting, heritability panel
+  with h² + n + SE). No Speciation Lab, no population panel — M3.
+- **Gates (measured, 3 PASS / 3 FAIL — failures reported, not tuned
+  away):** G-M2-1 segregation χ² PASS (Tt × Tt, 400 births: TT 91 /
+  Tt 198 / tt 111, p = 0.3606); G-M2-5 tskit round-trip PASS (8 inds /
+  16 nodes / 96 edges identical, IBD identical); G-M2-6 performance
+  PASS (100 IBD lookups in 0.8 ms; forest 13.81 s vs 14.25 s
+  evolution-off). G-M2-2 heritability FAIL (mid-parent slopes
+  0.93–1.02 — the trait map has no environmental variance, so the
+  slope is 1.0 by construction; the pre-registration assumed
+  V_E ≈ V_A); G-M2-3 cold test FAIL literal (TT 0.3206 / Tt 0.3130 /
+  tt 0.3069 energy — spread-scaled margins met, literal M1 margins
+  not); G-M2-4 behavior parity FAIL partial (11 pairings, 8 hatchings,
+  106 feedings vs 10 / 9 / 143 — pairings and hatchings in band,
+  feedings −26% outside). **M3 design is blocked until G-M2-2 passes.**
+- **Measured reference run** (Living Forest, 200 steps, seed 42,
+  genetics on): 11 pairings, 8 hatchings, 7 maturations, 106 care
+  feedings, 11 births recorded in a 59-organism tskit pedigree
+  (176 edges), deterministic on re-run.
+- **Safety:** genotype affects physiology only (never behavior rules,
+  utility weights, or behavior-tree nodes); social learning stays
+  non-genetic (a test asserts no learned weight appears in a
+  genotype); no selection inside M2; tskit + tstrait are MIT
+  (verified) — tstrait is tests-only, never in the live sim path;
+  no GPL code or dependencies added. Full spec with measured runs:
+  [docs/EVOLUTION_M2.md](docs/EVOLUTION_M2.md).
 
 ## Deployment
 

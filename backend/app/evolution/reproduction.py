@@ -139,9 +139,25 @@ def check_compatibility(a: OrganismDescriptor, b: OrganismDescriptor,
     if a.shelter_available < 0.2 and b.shelter_available < 0.2:
         reasons.append("low shelter — nesting will be exposed (risk, not a block)")
 
-    # --- genetic compatibility via lineage (M1: policy-genome distance) ---
+    # --- genetic compatibility via lineage + pedigree IBD (M2) ---
+    # IBD is the coancestry from the recorded pedigree (full sibs
+    # 0.5, parent-offspring 0.5, half sibs 0.25, first cousins
+    # 0.125). The pair IBD lives on the CANDIDATE descriptor (b):
+    # the sim's _desc builds ibd(seeker, candidate) on the candidate
+    # and None on the seeker (self-IBD is 1.0, not a pair value).
+    # Fall back to a.ibd for API callers that carry it on the first
+    # descriptor. IBD > 0.25 blocks (direct parent/offspring and
+    # closer); 0.125-0.25 reduces the score and is flagged, never
+    # hidden. The M1 policy-genome distance is the fallback when no
+    # pedigree exists for the pair.
+    pair_ibd = b.ibd if b.ibd is not None else a.ibd
     if a.lineage_id and a.lineage_id == b.lineage_id:
         blocks.append("same lineage — direct parent/offspring pairing blocked")
+    elif pair_ibd is not None:
+        if pair_ibd > 0.25:
+            blocks.append(f"inbreeding: pedigree IBD {pair_ibd:.3f} > 0.25")
+        elif pair_ibd >= 0.125:
+            reasons.append(f"elevated pedigree IBD {pair_ibd:.3f} — inbreeding risk flagged (score reduced)")
     elif a.genome_distance is not None and a.genome_distance < INBREEDING_DISTANCE:
         reasons.append("very low genome distance — inbreeding risk flagged (score reduced)")
 
@@ -149,7 +165,9 @@ def check_compatibility(a: OrganismDescriptor, b: OrganismDescriptor,
     score = 1.0
     if "low shelter" in " ".join(reasons):
         score -= 0.1
-    if a.genome_distance is not None and a.genome_distance < INBREEDING_DISTANCE:
+    if pair_ibd is not None and 0.125 <= pair_ibd <= 0.25:
+        score -= 0.3
+    elif a.genome_distance is not None and a.genome_distance < INBREEDING_DISTANCE:
         score -= 0.3
     if a.sex == "unknown" or b.sex == "unknown":
         score -= 0.1
@@ -210,6 +228,8 @@ def mate_utility(seeker: OrganismDescriptor, candidate: OrganismDescriptor,
     risk = 0.0
     if candidate.genome_distance is not None and candidate.genome_distance < INBREEDING_DISTANCE:
         risk += 0.3
+    if candidate.ibd is not None and candidate.ibd >= 0.125:
+        risk += 0.3
     risk += candidate.injury * 0.2
     utility = round(need * relevance * opportunity * preference * context - cost - risk, 4)
     return MateScore(
@@ -238,30 +258,54 @@ def select_mate(seeker: OrganismDescriptor,
     return top[0] if len(top) == 1 else rng.choice(top)
 
 
-def inherit_params(a: PhysiologyParams, b: PhysiologyParams,
-                   rng: random.Random) -> PhysiologyParams:
-    """Recombined physiology parameters for an offspring.
+def inherit_params(genome_a: "SyntheticGenome", genome_b: "SyntheticGenome",
+                   params_a: PhysiologyParams, params_b: PhysiologyParams,
+                   rng: random.Random, mode: str = "sexual",
+                   personality_a: dict | None = None,
+                   personality_b: dict | None = None
+                   ) -> tuple[PhysiologyParams, "SyntheticGenome",
+                              list[dict], dict, dict]:
+    """Genotype-based inheritance (Milestone 2).
 
-    Each parameter is the parental average plus a small seeded jitter
-    (±5%), clamped to plausible bounds. This is what makes inherited
-    traits load-bearing: a high thermal-tolerance pairing produces an
-    offspring that measurably thermoregulates better in the cold.
-    Labelled speculative — it models inheritance, it does not claim
-    real Pokémon genetics (that is Milestone 2's synthetic genome).
+    REPLACES the M1 average-±5% step (deleted, not kept as a
+    fallback — two inheritance paths is how numbers drift). The
+    synthetic genotype segregates (Mendelian, seeded), the trait
+    map computes the offspring's physiology parameters, and the
+    policy genome continues to be recombined exactly as in v1.1.
+    One inheritance path, not two competing ones.
+
+    Modes: "sexual" (segregation from both parents), "ditto" (the
+    non-Ditto parent supplies both allele sets — genome_b is the
+    partner), "clonal" (asexual / parthenogenesis: parent's
+    genotype + mutation draws only).
+    Returns (child_params, child_genome, mutation_events,
+    personality_overrides, trace). The caller sets
+    child_genome.organism_id and applies the personality overrides
+    to the recombined policy genome (boldness/sociability only —
+    the genotype never writes utility weights or behavior costs).
     """
-    def avg(x: float, y: float, lo: float, hi: float) -> float:
-        return max(lo, min(hi, (x + y) / 2.0 * rng.uniform(0.95, 1.05)))
+    from ..genetics import genome as _genome
+    from ..genetics import traits as _traits
+    from ..genetics.models import SyntheticGenome
 
-    return PhysiologyParams(
-        basal_metabolic_cost=avg(a.basal_metabolic_cost, b.basal_metabolic_cost, 0.005, 0.03),
-        activity_cost=avg(a.activity_cost, b.activity_cost, 0.01, 0.12),
-        specialized_organ_cost=avg(a.specialized_organ_cost, b.specialized_organ_cost, 0.0, 0.06),
-        preferred_temp_c=avg(a.preferred_temp_c, b.preferred_temp_c, 15.0, 50.0),
-        temp_tolerance_c=avg(a.temp_tolerance_c, b.temp_tolerance_c, 4.0, 25.0),
-        water_loss_rate=avg(a.water_loss_rate, b.water_loss_rate, 0.002, 0.03),
-        recovery_rate=avg(a.recovery_rate, b.recovery_rate, 0.02, 0.10),
-        max_speed_ms=avg(a.max_speed_ms, b.max_speed_ms, 0.5, 30.0),
-    )
+    if mode == "clonal":
+        child_genome, events = _genome.clone_genotype(genome_a, rng)
+        pa = pb = genome_a
+        ppa = ppb = params_a
+        pers_a = pers_b = personality_a
+    elif mode == "ditto":
+        child_genome, events = _genome.ditto_genotype(genome_b, rng)
+        pa = pb = genome_b
+        ppa = ppb = params_b
+        pers_a = pers_b = personality_b
+    else:
+        child_genome, events = _genome.segregate(genome_a, genome_b, rng)
+        pa, pb = genome_a, genome_b
+        ppa, ppb = params_a, params_b
+        pers_a, pers_b = personality_a, personality_b
+    child_params, personality, trace = _traits.inherit_from_genomes(
+        child_genome, pa, pb, ppa, ppb, pers_a, pers_b)
+    return child_params, child_genome, events, personality, trace
 
 
 def genome_distance(a: dict[str, float], b: dict[str, float]) -> float:

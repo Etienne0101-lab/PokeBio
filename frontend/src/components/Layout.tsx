@@ -9,7 +9,7 @@ const NAV = [
   ['/ai', 'AI Research Assistant'], ['/analytics', 'Analytics'],
   ['/export', 'Export Center'], ['/projects', 'Project Manager'], ['/settings', 'Settings'],
   ['/worldforge', 'WorldForge Studio'], ['/autopoiesis', 'Autopoiesis Studio'],
-  ['/evolution', 'Evolution Lab'],
+  ['/evolution', 'Evolution Lab'], ['/genetics', 'Genetics Lab'],
 ]
 
 export default function Layout() {

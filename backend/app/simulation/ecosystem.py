@@ -80,6 +80,10 @@ class Agent:
     parents: tuple[str, ...] = ()
     care_from: tuple[str, ...] = ()
     learned_weights: dict[str, float] = field(default_factory=dict)
+    # Genetics M2 (opt-in, only when evolution=True): the synthetic
+    # diploid genome. None unless evolution is on — v1.0/v1.1 runs
+    # never carry one.
+    synth_genome: Any = None
 
     def to_dict(self) -> dict[str, Any]:
         d = {"id": self.id, "species": self.species, "x": round(self.x, 2),
@@ -95,6 +99,8 @@ class Agent:
             d["development_stage"] = self.dev_stage
             d["sex"] = self.sex
             d["parents"] = list(self.parents)
+        if self.synth_genome is not None:
+            d["genotype"] = self.synth_genome.summary()
         return d
 
 
@@ -114,7 +120,11 @@ class EcosystemModel:
         replaces the reproduce step with the full breeding pipeline:
         autonomous mate selection -> compatibility -> fertilization ->
         incubation -> hatching -> stage-scaled juvenile -> maturation.
-        All default False: v1.0 runs are byte-identical."""
+        All default False: v1.0 runs are byte-identical. Milestone 2
+        (genetics) is part of evolution=True: founders draw synthetic
+        genomes and offspring inherit by Mendelian segregation — there
+        is no separate genetics flag, because the genotype IS the
+        inheritance path (the M1 average-±5% step was deleted)."""
         # Normalize first: evolution implies the lifecycle, so every
         # later `if autopoiesis:` in this constructor sees it.
         autopoiesis = autopoiesis or evolution
@@ -145,6 +155,8 @@ class EcosystemModel:
                                 "juveniles": 0}
         self.evolution_events: list[dict[str, Any]] = []
         self._care: dict[str, Any] = {}
+        # Genetics M2 bookkeeping (inert when evolution is off).
+        self.genetics_stats = {"births_recorded": 0, "locus_mutations": 0}
         n = 0
         for species, count in population.items():
             profile = profiles.get(species)
@@ -166,7 +178,40 @@ class EcosystemModel:
                 if evolution:
                     from ..evolution.reproduction import assign_sex
                     agent.sex = assign_sex(species, self.rng)
-                    agent.base_params = profile.physiology_params.model_copy(deep=True)
+                    # Milestone 2: founders draw a synthetic genome
+                    # from the per-species allele-frequency table, and
+                    # their adult physiology IS the genotype's
+                    # phenotype on the species baseline (the baseline
+                    # is the reference, all-recessive genotype's
+                    # phenotype). Founders are recorded in the tskit
+                    # pedigree as generation 0.
+                    from ..genetics import genome as _genome
+                    from ..genetics import pedigree as _pedigree
+                    from ..genetics import traits as _traits
+                    founder = _genome.founder_genotype(
+                        species, self.rng, organism_id=agent_id, seed=seed)
+                    agent.synth_genome = founder
+                    # Personality baseline is the species profile's
+                    # (0.6 boldness/sociability for every benchmark) —
+                    # the genotype effect applies ON TOP of it, it
+                    # does not replace it with the registry's generic
+                    # 0.5 reference. (Using 0.5 shifted every founder
+                    # 0.1 less bold/sociable than M1 and measurably
+                    # changed care counts.)
+                    base_pers = (profile.personality.boldness
+                                 if profile.personality is not None else 0.5)
+                    mapped, personality, _trace = _traits.map_genome_to_params(
+                        founder, profile.physiology_params, base_pers)
+                    agent.base_params = mapped
+                    agent.params = mapped.model_copy(deep=True)
+                    if agent.genome is not None:
+                        agent.genome.personality.update(personality)
+                    _pedigree.PEDIGREE.record_founder(
+                        agent_id, species, founder,
+                        _traits.trait_values(
+                            founder, profile.physiology_params, base_pers),
+                        birth_step=0, seed=seed,
+                        lineage_id=agent.lineage_id or "")
                 self.agents.append(agent)
 
     # -- one tick: spec §13.3 lifecycle ---------------------------------
@@ -421,6 +466,12 @@ class EcosystemModel:
         maturation = row.maturation_ticks if row else 40
 
         def _desc(other: Agent) -> OrganismDescriptor:
+            from ..genetics.pedigree import PEDIGREE
+            # Pair IBD lives on the CANDIDATE descriptor: ibd(seeker,
+            # candidate). The seeker's own descriptor carries None —
+            # ibd(seeker, seeker) is 1.0 (self), which must never be
+            # read as a pair value (it blocked every pairing before
+            # this guard: check_compatibility reads the pair IBD).
             return OrganismDescriptor(
                 id=other.id, species=other.species, sex=other.sex,
                 age_ticks=other.age_ticks, mature=other.age_ticks >= maturation,
@@ -430,6 +481,7 @@ class EcosystemModel:
                 genome_distance=genome_distance(
                     agent.genome.utility_weights, other.genome.utility_weights)
                 if agent.genome is not None and other.genome is not None else None,
+                ibd=None if other is agent else PEDIGREE.ibd(agent.id, other.id),
                 temperature_c=self.habitat.temperature_c,
                 temp_tolerance_c=other.params.temp_tolerance_c,
                 shelter_available=self.habitat.shelter_available)
@@ -474,18 +526,38 @@ class EcosystemModel:
                  "agent": agent.id, "species": agent.species,
                  "mate": mate.id, "blocks": compat.blocks})
             return None
-        # Fertilization: recombined genome + 1-2 seeded mutations
-        # (v1.1 lineage) and recombined physiology parameters, so the
-        # offspring's inherited traits change how it functions.
+        # Fertilization (M2): the synthetic genotype segregates
+        # (Mendelian, seeded) and the trait map computes the
+        # offspring's physiology parameters; the policy genome is
+        # recombined exactly as in v1.1, with the genotype's
+        # boldness/sociability overrides applied afterwards (the
+        # genotype never writes utility weights or behavior costs).
+        # Defensive: a parent without a recorded genome (e.g. a
+        # lineage created outside the sim) gets a founder draw.
+        if agent.synth_genome is None:
+            from ..genetics import genome as _founder_genome
+            agent.synth_genome = _founder_genome.founder_genotype(
+                agent.species, self.rng, organism_id=agent.id, seed=self.seed)
+        if mate.synth_genome is None:
+            from ..genetics import genome as _founder_genome
+            mate.synth_genome = _founder_genome.founder_genotype(
+                mate.species, self.rng, organism_id=mate.id, seed=self.seed)
+        child_params, child_synth, locus_events, pers_overrides, _trace = inherit_params(
+            agent.synth_genome, mate.synth_genome,
+            agent.base_params or agent.params,
+            mate.base_params or mate.params,
+            self.rng, mode="sexual",
+            personality_a=agent.genome.personality if agent.genome else None,
+            personality_b=mate.genome.personality if mate.genome else None)
         child_genome = recombine(agent.genome, mate.genome, self.rng)
         for _ in range(2):
             child_genome = random_mutation(
                 self.rng, reason="inherited variation").apply_to(child_genome)
-        child_params = inherit_params(
-            agent.base_params or agent.params, mate.base_params or mate.params,
-            self.rng)
+        child_genome.personality.update(pers_overrides)
         self._agent_counter += 1
         child_id = f"{agent.species}_{self._agent_counter:03d}"
+        child_synth.organism_id = child_id
+        child_synth.generation = 1
         incubation = row.incubation_ticks if row else 20
         child = Agent(
             id=child_id, species=agent.species, profile=agent.profile,
@@ -500,11 +572,36 @@ class EcosystemModel:
             sex=assign_sex(agent.species, self.rng),
             dev_stage="embryonic", incubation_left=incubation,
             base_params=child_params, parents=(agent.id, mate.id),
-            care_from=(agent.id, mate.id))
+            care_from=(agent.id, mate.id),
+            synth_genome=child_synth)
         rec = create_lineage(child_id, agent.species, child_genome,
                              step=self.step_count,
                              parent_lineage_id=agent.lineage_id, generation=1)
         child.lineage_id = rec.lineage_id
+        # Pedigree: record the birth (genotype, trait values, mutation
+        # events) in the tskit store — the tree sequence is the pedigree.
+        from ..genetics import pedigree as _pedigree
+        from ..genetics import traits as _traits
+        from ..genetics.models import BirthRecord
+        base_pers = (agent.profile.personality.boldness
+                     if agent.profile.personality is not None else 0.5)
+        _pedigree.PEDIGREE.record_birth(BirthRecord(
+            organism_id=child_id, species=agent.species,
+            parents=[agent.id, mate.id], lineage_id=rec.lineage_id,
+            generation=1, birth_step=self.step_count, seed=self.seed,
+            genotype=child_synth,
+            trait_values=_traits.trait_values(
+                child_synth, agent.profile.physiology_params, base_pers),
+            parent_traits={
+                agent.id: _traits.trait_values(
+                    agent.synth_genome, agent.profile.physiology_params,
+                    base_pers),
+                mate.id: _traits.trait_values(
+                    mate.synth_genome, mate.profile.physiology_params,
+                    base_pers)},
+            mutation_events=locus_events, mode="sexual"))
+        self.genetics_stats["births_recorded"] += 1
+        self.genetics_stats["locus_mutations"] += len(locus_events)
         care_level = {"none": 0.0, "low": 0.3, "moderate": 0.6, "high": 0.9}.get(
             row.parental_care if row else "moderate", 0.5)
         self._care[child_id] = new_care_record(
@@ -527,6 +624,8 @@ class EcosystemModel:
              "agent": agent.id, "mate": mate.id, "species": agent.species,
              "offspring": child_id, "lineage_id": child.lineage_id,
              "incubation_ticks": incubation, "sex": child.sex,
+             "genotype": child_synth.summary(),
+             "locus_mutations": len(locus_events),
              "inherited_temp_tolerance_c": round(child_params.temp_tolerance_c, 2),
              "seed": self.seed})
         return child
@@ -712,5 +811,15 @@ class EcosystemModel:
                     a.id: {"species": a.species, "stage": a.dev_stage,
                            "sex": a.sex, "parents": list(a.parents)}
                     for a in self.agents if a.parents or a.dev_stage != "adult"},
+            }
+            # Genetics M2: births recorded in the tskit pedigree,
+            # locus mutations, and the final genotypes.
+            from ..genetics.pedigree import PEDIGREE
+            out["genetics"] = {
+                "stats": dict(self.genetics_stats),
+                "pedigree": PEDIGREE.stats(),
+                "final_genotypes": {
+                    a.id: a.synth_genome.summary()
+                    for a in self.agents if a.synth_genome is not None},
             }
         return out

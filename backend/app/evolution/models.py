@@ -13,6 +13,13 @@ Provenance discipline (spec §5): every datum carries a
 classification — "canonical_fictional_data" for PokéAPI facts,
 "direct" / "functional" / "speculative" for biological
 interpretation. Nothing here is a claim about real Pokémon biology.
+
+Milestone 2 note: inheritance is now the synthetic genotype
+(reproduction.inherit_params, genotype path). The M1 average-±5%
+physiology step was deleted in M2; OrganismDescriptor gained an
+optional `ibd` field (pedigree IBD, coancestry = 2x kinship, on the
+candidate descriptor) used by the compatibility engine alongside
+the M1 policy-genome distance fallback.
 """
 from __future__ import annotations
 
@@ -37,6 +44,7 @@ class OrganismDescriptor(BaseModel):
     injury: float = 0.0
     reproductive_drive: float = 0.1
     genome_distance: Optional[float] = None  # policy-genome distance to the other parent
+    ibd: Optional[float] = None  # pedigree IBD (coancestry, 2x kinship) to the other parent (M2)
     lineage_id: Optional[str] = None
     parent_lineage_ids: list[str] = Field(default_factory=list)
     temperature_c: float = 20.0

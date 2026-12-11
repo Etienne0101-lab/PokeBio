@@ -7,3 +7,11 @@ pydantic>=2.6
 # engine falls back to a deterministic pure-Python scheduler if absent.
 mesa>=3.0
 pytest>=8.0
+# Milestone 2 (Genetics): tskit + tstrait, both MIT (verified from
+# installed package metadata: tskit License-Expression MIT, tstrait
+# License MIT). tskit is the pedigree store; tstrait is used ONLY in
+# tests as a cross-check, never in the live sim path. No GPL code or
+# dependencies: SLiM / fwdpy11 / msprime / simuPOP stay
+# external-service-only behind the provider boundary.
+tskit>=0.6
+tstrait>=0.2

@@ -44,7 +44,13 @@ def recombine(a: PolicyGenome, b: PolicyGenome, rng: random.Random) -> PolicyGen
     def avg(table_a: dict[str, float], table_b: dict[str, float],
             lo: float, hi: float) -> dict[str, float]:
         out: dict[str, float] = {}
-        for key in set(table_a) | set(table_b):
+        # Sorted key order is load-bearing: iterating the raw set would
+        # make the rng.uniform draws land on different keys per process
+        # (PYTHONHASHSEED randomises set order for strings), so the same
+        # seed+config produced different offspring genomes — and different
+        # forest trajectories — across processes. Sorting pins the draw
+        # order, restoring cross-process determinism (G-M2-2/G-M2-4 fix).
+        for key in sorted(set(table_a) | set(table_b)):
             v = (table_a.get(key, 1.0 if lo == 0.5 else 0.0)
                  + table_b.get(key, 1.0 if lo == 0.5 else 0.0)) / 2.0
             out[key] = max(lo, min(hi, v + rng.uniform(-0.05, 0.05)))
@@ -111,7 +117,16 @@ def fork(lineage_id: str, organism_id: str, step: int) -> LineageRecord:
 
 
 def graph(lineage_id: str) -> dict[str, Any]:
-    """Lineage graph: the chain from the founder to this lineage, plus children."""
+    """Lineage graph: the chain from the founder to this lineage, plus children.
+
+    Milestone 2: when the lineage is recorded in the tskit pedigree
+    store (backend/app/genetics/pedigree.py), the graph is backed by
+    the tree sequence — node/edge counts and IBD come from the
+    durable store, not from a parallel table. The tree sequence is
+    append-only; rollback never rewrites it. Lineages with no
+    pedigree record fall back to the v1.1 chain implementation.
+    LineageRecord API is unchanged.
+    """
     rec = LINEAGES.get(lineage_id)
     if rec is None:
         raise KeyError(f"unknown lineage {lineage_id}")
@@ -124,8 +139,16 @@ def graph(lineage_id: str) -> dict[str, Any]:
                       "genome": cur.genome.model_dump()})
         cur = LINEAGES.get(cur.parent_lineage_id) if cur.parent_lineage_id else None
     chain.reverse()
-    return {"lineage_id": lineage_id, "species": rec.species,
-            "generation": rec.generation, "chain": chain,
-            "children": list(rec.children),
-            "mutation_count": len(rec.mutation_ids),
-            "snapshots": len(rec.genome_snapshots)}
+    out: dict[str, Any] = {"lineage_id": lineage_id, "species": rec.species,
+                           "generation": rec.generation, "chain": chain,
+                           "children": list(rec.children),
+                           "mutation_count": len(rec.mutation_ids),
+                           "snapshots": len(rec.genome_snapshots)}
+    try:
+        from ..genetics.pedigree import PEDIGREE
+        ped = PEDIGREE.graph(lineage_id)
+        out["pedigree"] = ped
+        out["tskit_backed"] = True
+    except (ImportError, KeyError):
+        out["tskit_backed"] = False
+    return out

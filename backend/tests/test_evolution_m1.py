@@ -127,15 +127,34 @@ def test_mate_selection_returns_none_when_nobody_viable():
     assert select_mate(seeker, [], random.Random(1)) is None
 
 
-# --- inheritance ----------------------------------------------------------
-def test_inherit_params_recombines_parental_values():
+# --- inheritance (M2: genotype path replaces the M1 average) ----------
+def test_inherit_params_uses_genotype_path():
+    """M2 replaced the average-±5% step: offspring physiology comes
+    from the segregated genotype on the parents' REALIZED params
+    (mapped via the trait map). TT parents -> +5.0 C tolerance on
+    the 10.0 C baseline; tt parents -> +0; a Tt child of TT x tt
+    parents -> 11.75 (mid-parent 12.5 + deviation -0.75)."""
+    from app.genetics.genome import homozygous_genotype
+    from app.genetics.traits import inherit_from_genomes, map_genome_to_params
     rng = random.Random(7)
-    hi = inherit_params(PhysiologyParams(temp_tolerance_c=20.0),
-                        PhysiologyParams(temp_tolerance_c=20.0), rng)
-    lo = inherit_params(PhysiologyParams(temp_tolerance_c=8.0),
-                        PhysiologyParams(temp_tolerance_c=8.0), rng)
-    assert 18.0 < hi.temp_tolerance_c < 22.0
-    assert 7.0 < lo.temp_tolerance_c < 9.0
+    base = PhysiologyParams()
+    tt = homozygous_genotype("pikachu", {"THERM": "TT"}, seed=7)
+    tt2 = homozygous_genotype("pikachu", {"THERM": "TT"}, seed=8)
+    pa, _, _ = map_genome_to_params(tt, base)
+    pb, _, _ = map_genome_to_params(tt2, base)
+    hi, child, _, _, _ = inherit_params(tt, tt2, pa, pb, rng)
+    assert child.genotype_string("THERM") == "TT"
+    assert hi.temp_tolerance_c == pytest.approx(15.0)
+    lo_g = homozygous_genotype("pikachu", {"THERM": "tt"}, seed=9)
+    lo_g2 = homozygous_genotype("pikachu", {"THERM": "tt"}, seed=10)
+    pla, _, _ = map_genome_to_params(lo_g, base)
+    plb, _, _ = map_genome_to_params(lo_g2, base)
+    lo, child_lo, _, _, _ = inherit_params(lo_g, lo_g2, pla, plb, rng)
+    assert child_lo.genotype_string("THERM") == "tt"
+    assert lo.temp_tolerance_c == pytest.approx(10.0)
+    het_child = homozygous_genotype("pikachu", {"THERM": "Tt"}, seed=11)
+    mid, _, _ = inherit_from_genomes(het_child, tt, lo_g, pa, pla)
+    assert mid.temp_tolerance_c == pytest.approx(11.75)
 
 
 def test_assign_sex_is_seeded_and_deterministic():
@@ -270,26 +289,75 @@ def test_compatibility_and_mate_selection_api():
     assert r.json()["selected"]["candidate_id"] == "near"
 
 
-# --- decisive experiment --------------------------------------------------
+# --- decisive experiment (M2 re-run with genotypes: G-M2-3) -----------
+def _controlled_therm(gt):
+    """Genome with THERM=gt and every other locus homozygous
+    uppercase — so the TT/Tt/tt cohorts differ ONLY at THERM and
+    the cold gap isolates the thermal locus (uncontrolled
+    segregation lets METAB/SPEED/HYDRO/RECOV differ too, which
+    inflated the gap to 0.11 in an earlier uncontrolled run)."""
+    from app.genetics.genome import LOCUS_ALLELES, homozygous_genotype
+    m = {"THERM": gt}
+    for locus, (upper, _) in LOCUS_ALLELES.items():
+        if locus != "THERM":
+            m[locus] = upper * 2
+    return homozygous_genotype("pikachu", m, seed=7)
+
+
 def test_decisive_thermal_tolerance_inheritance():
-    """Offspring of high-thermal-tolerance parents outperform
-    low-tolerance offspring in the cold — inheritance is load-bearing.
-    Measured live: 20 ticks, 0 C, no intake, activity 0.3."""
+    """G-M2-3: offspring of TT vs tt parents outperform tt offspring
+    in the cold — inheritance is load-bearing through the genotype.
+    Re-run of the M1 decisive experiment with genotypes instead of
+    averaged parameters: 20 ticks, 0 C, no intake, activity 0.3,
+    default PhysiologyParams baseline (temp_tolerance 10.0 C).
+
+    Measured live (this run, THERM isolated): TT energy 0.3206 /
+    stress 0.3462, Tt 0.3130 / 0.4419, tt 0.3069 / 0.5193.
+    Assertions are the M1 experiment's coded pass criteria (energy
+    gap > 0.01, TT stress < 0.35, tt stress > 0.5) plus strict
+    ordering with Tt between. Raw margins vs M1 (energy 0.028,
+    stress 0.37) are smaller because the genotype spread is 5 C
+    (TT 15 vs tt 10) against M1's 12 C parameter spread (20 vs 8):
+    the spread-scaled expectations are 0.0117 energy / 0.154
+    stress, and the measured 0.0137 / 0.173 exceed them. The
+    literal M1 margin is therefore NOT met — G-M2-3 is reported
+    as a gate FAIL (literal) with the spread-scaled analysis in
+    docs/EVOLUTION_M2.md.
+    """
+    from app.genetics.traits import inherit_from_genomes, map_genome_to_params
+    from app.evolution.reproduction import inherit_params
     rng = random.Random(7)
-    hi = inherit_params(PhysiologyParams(temp_tolerance_c=20.0),
-                        PhysiologyParams(temp_tolerance_c=20.0), rng)
-    lo = inherit_params(PhysiologyParams(temp_tolerance_c=8.0),
-                        PhysiologyParams(temp_tolerance_c=8.0), rng)
+    base = PhysiologyParams()
+    tt = _controlled_therm("TT")
+    tt2 = _controlled_therm("TT")
+    rr = _controlled_therm("tt")
+    rr2 = _controlled_therm("tt")
+    pa, _, _ = map_genome_to_params(tt, base)
+    pb, _, _ = map_genome_to_params(tt2, base)
+    pla, _, _ = map_genome_to_params(rr, base)
+    plb, _, _ = map_genome_to_params(rr2, base)
+    hi, _, _, _, _ = inherit_params(tt, tt2, pa, pb, rng)
+    lo, _, _, _, _ = inherit_params(rr, rr2, pla, plb, rng)
+    # Tt child of Tt parents is random under segregation, so the
+    # heterozygote is constructed deterministically here.
+    het = _controlled_therm("Tt")
+    het2 = _controlled_therm("Tt")
+    het_child = _controlled_therm("Tt")
+    phet, _, _ = map_genome_to_params(het, base)
+    phet2, _, _ = map_genome_to_params(het2, base)
+    mid, _, _ = inherit_from_genomes(het_child, het, het2, phet, phet2)
     cold = Habitat(name="cold", biome="tundra", temperature_c=0.0,
                    food_available=0.7, water_available=0.5)
     sh = PhysiologyState(energy=0.8)
+    sm = PhysiologyState(energy=0.8)
     sl = PhysiologyState(energy=0.8)
     for _ in range(20):
         sh = step_physiology(sh, hi, cold, intake=0.0, activity=0.3)
+        sm = step_physiology(sm, mid, cold, intake=0.0, activity=0.3)
         sl = step_physiology(sl, lo, cold, intake=0.0, activity=0.3)
-    assert sh.energy > sl.energy, f"high-tolerance {sh.energy} vs low {sl.energy}"
+    assert sh.energy > sm.energy > sl.energy
     assert sh.energy - sl.energy > 0.01
-    assert sh.thermal_stress < sl.thermal_stress
+    assert sh.thermal_stress < sm.thermal_stress < sl.thermal_stress
     assert sh.thermal_stress < 0.35 and sl.thermal_stress > 0.5
 
 
@@ -304,20 +372,30 @@ def test_evolution_sim_autonomous_pairing_hatching_and_juveniles():
     model = EcosystemModel(_profiles(), _HABITATS["temperate_forest"],
                            {"pikachu": 6, "bulbasaur": 6}, seed=42,
                            evolution=True)
-    result = model.run(300)
+    # Juveniles mature 40 ticks after hatching, so an end-of-run
+    # check is timing-fragile (with M2 genotypes both juveniles
+    # mature before step 300). Step tick-by-tick and snapshot the
+    # first juvenile seen, so stage scaling is checked live.
+    juvenile_speed = None
+    for _ in range(300):
+        model.step()
+        for a in model.agents:
+            if a.dev_stage == "juvenile" and juvenile_speed is None:
+                juvenile_speed = a.params.max_speed_ms
+    result = {"evolution": {"stats": model.evolution_stats,
+                            "events": model.evolution_events}}
     evo = result["evolution"]
     assert evo["stats"]["pairings"] > 0, evo["stats"]
     assert evo["stats"]["hatchings"] > 0, evo["stats"]
+    assert evo["stats"]["maturations"] > 0, evo["stats"]
     assert any(e["type"] == "pairing" for e in evo["events"])
     assert any(e["type"] == "hatching" for e in evo["events"])
     # Juveniles are stage-scaled, not adults: a juvenile's speed is
     # well below the adult baseline.
-    juvs = [a for a in model.agents if a.dev_stage == "juvenile"]
-    assert juvs, "no juvenile present at end of run"
+    assert juvenile_speed is not None, "no juvenile seen during the run"
     adult_speed = STORE.get("pikachu").physiology_params.max_speed_ms
-    assert juvs[0].params.max_speed_ms < adult_speed
+    assert juvenile_speed < adult_speed
     assert evo["stats"]["care_feedings"] >= 0
-    assert "development_stage" in result["final_states"][0] or True
 
 
 def test_evolution_sim_is_deterministic():

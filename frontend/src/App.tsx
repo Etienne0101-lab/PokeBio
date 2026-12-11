@@ -17,6 +17,7 @@ import Settings from './pages/Settings'
 import WorldForgeStudio from './pages/WorldForgeStudio'
 import AutopoiesisStudio from './pages/AutopoiesisStudio'
 import EvolutionLab from './pages/EvolutionLab'
+import GeneticsLab from './pages/GeneticsLab'
 
 export default function App() {
   return (
@@ -40,6 +41,7 @@ export default function App() {
           <Route path="/worldforge" element={<WorldForgeStudio />} />
           <Route path="/autopoiesis" element={<AutopoiesisStudio />} />
           <Route path="/evolution" element={<EvolutionLab />} />
+          <Route path="/genetics" element={<GeneticsLab />} />
         </Route>
       </Routes>
     </BrowserRouter>

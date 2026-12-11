@@ -156,6 +156,34 @@ export const api = {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ steps, seed }),
     }).then(async (r) => { if (!r.ok) throw new Error(await r.text()); return r.json() }),
+  // Evolutionary Intelligence M2 — genetics and heredity.
+  // Synthetic diploid genome, Mendelian segregation, tskit pedigree,
+  // measured heritability. No selection inside M2.
+  geneticsInfo: () => fetchJson(`${API_BASE}/genetics`),
+  geneticsLoci: () => fetchJson(`${API_BASE}/genetics/loci`),
+  geneticsGenotype: (payload: Record<string, unknown>) =>
+    fetch(`${API_BASE}/genetics/genotype`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }).then(async (r) => { if (!r.ok) throw new Error(await r.text()); return r.json() }),
+  geneticsCross: (payload: Record<string, unknown>) =>
+    fetch(`${API_BASE}/genetics/cross`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }).then(async (r) => { if (!r.ok) throw new Error(await r.text()); return r.json() }),
+  geneticsBreed: (species: string, seed = 42, parentA: Record<string, unknown>, parentB?: Record<string, unknown>) =>
+    fetch(`${API_BASE}/genetics/breed`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ species, seed, parent_a: parentA, ...(parentB ? { parent_b: parentB } : {}) }),
+    }).then(async (r) => { if (!r.ok) throw new Error(await r.text()); return r.json() }),
+  geneticsPedigree: (lineageId: string) => fetchJson(`${API_BASE}/genetics/pedigree/${lineageId}`),
+  geneticsHeritability: () => fetchJson(`${API_BASE}/genetics/heritability`),
+  geneticsSeedData: () => fetchJson(`${API_BASE}/genetics/seed-data`),
+  runGeneticsForest: (steps = 200, seed = 42) =>
+    fetch(`${API_BASE}/genetics/simulations/living-forest`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ steps, seed }),
+    }).then(async (r) => { if (!r.ok) throw new Error(await r.text()); return r.json() }),
   // Direct PokéAPI fallback (canonical data only).
   pokeapiSpecies: (name: string) => fetchJson(`${POKEAPI}/pokemon/${name}`),
   pokeapiList: (limit = 151) => fetchJson(`${POKEAPI}/pokemon?limit=${limit}`),
