@@ -43,6 +43,9 @@ FastAPI backend ── Pydantic models ── SQLite (default; Postgres-ready)
         ├─ AI assistant      (structured local reasoning; Ollama/OpenAI-compatible opt-in)
         └─ Autopoiesis v1.1  (lifecycle phases from physiology guards, policy-genome
                                mutation as validated data, shadow-sim selection, lineage)
+        └─ Evolution M1      (reproduction & breeding on the autopoietic lifecycle:
+                               compatibility, mate selection, development stages,
+                               parental care — depends on Autopoiesis, never parallel)
 ```
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
@@ -62,6 +65,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | Exports | `POST /api/v1/exports/organism|behavior|physiology|simulation`, `GET /exports/{id}` |
 | WorldForge | `POST /api/v1/worldforge/generate`, `/generate-from-image`, `GET /jobs/{id}`, `GET /worlds[/{id}]`, `/analyze`, `/populate`, `/simulate`, `/state`, `/experiments/drought`, `/upload` |
 | Autopoiesis | `GET /api/v1/autopoiesis`, `/stats`, `POST /organisms`, `GET /organisms/{id}[/lifecycle]`, `/tick`, `/mutations/propose`, `/mutations/{id}/evaluate`, `/lineage`, `/lineage/rollback`, `/lineage/fork`, `/reproduce`, `/dormancy`, `/recycle`, `POST /simulations/living-forest` |
+| Evolution M1 | `GET /api/v1/evolution`, `/breeding-rules`, `/seed-data`, `/canonical/{species}[/evolution-chain]`, `POST /compatibility`, `/mate-selection`, `/breed`, `GET /offspring/{id}/development`, `POST /offspring/{id}/advance`, `GET /parental-care/{id}`, `POST /simulations/living-forest` |
 | AI | `GET /api/v1/ai/status`, `POST /api/v1/ai/interpret`, `POST /api/v1/ai/explain/{id}` |
 
 Full reference: [docs/API.md](docs/API.md).
@@ -147,6 +151,36 @@ fork supported).
   50-tick reproduction cooldown, 2× population cap); works with AI fully
   disabled (rule-based proposer + local shadow evaluation). Full spec:
   [docs/AUTOPOIESIS.md](docs/AUTOPOIESIS.md).
+
+## Evolutionary Intelligence — Milestone 1: Reproduction and Breeding
+
+**Breeding is not scripted.** Milestone 1 builds the Reproductive
+Compatibility Engine, Development Engine, and Parental Care Engine on
+top of the v1.1 autopoietic lifecycle — as a sibling module
+(`backend/app/evolution/`) that depends on autopoiesis, never a
+parallel system. Reproduction fires only from the lifecycle's
+reproduce guard; adults autonomously seek and choose mates by utility;
+offspring hatch as stage-scaled juveniles (the v1.1 limit that
+juveniles spawned at adult physiology is fixed — stage scaling is a
+multiplier on the physiology engine, not a special case); parents feed,
+protect, and teach, with learned weights kept strictly separate from
+inherited traits. Inherited physiology parameters (e.g. thermal
+tolerance) measurably change how offspring function — the decisive
+experiment is in the test suite.
+
+- **Evolution Lab** (`/evolution` in the frontend, 17th module): Breeding
+  Laboratory and Offspring Development only. No genetics lab, pedigree
+  explorer, evolutionary simulation, or speciation lab — those are
+  Milestones 2/3 and are not stubbed.
+- **Measured reference run** (Living Forest population, 200 steps, seed 42):
+  10 autonomous pairings, 9 hatchings, 5 maturations, 143 care feedings,
+  deterministic on re-run. WorldForge run (200 steps, seed 42): 17
+  pairings, 17 juveniles in the render state.
+- **Safety:** no exec/eval; no GPL code or dependencies added (SLiM /
+  fwdpy11 / msprime / simuPOP are not integrated); NestWatch data not
+  used; canonical PokéAPI data stays classified `canonical_fictional_data`
+  and distinct from biological interpretation; every breeding event
+  records its seed. Full spec: [docs/EVOLUTION_M1.md](docs/EVOLUTION_M1.md).
 
 ## Deployment
 
