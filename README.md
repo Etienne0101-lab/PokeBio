@@ -58,6 +58,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | Habitats | `GET/POST /api/v1/habitats`, `GET/PATCH/DELETE /habitats/{id}` (10 presets) |
 | Simulations | `POST/GET /api/v1/simulations`, `/{id}/start|pause|stop|step`, `/metrics`, `/events` |
 | Exports | `POST /api/v1/exports/organism|behavior|physiology|simulation`, `GET /exports/{id}` |
+| WorldForge | `POST /api/v1/worldforge/generate`, `/generate-from-image`, `GET /jobs/{id}`, `GET /worlds[/{id}]`, `/analyze`, `/populate`, `/simulate`, `/state`, `/experiments/drought`, `/upload` |
 | AI | `GET /api/v1/ai/status`, `POST /api/v1/ai/interpret`, `POST /api/v1/ai/explain/{id}` |
 
 Full reference: [docs/API.md](docs/API.md).
@@ -88,6 +89,38 @@ Pikachu · Bulbasaur · Charmander · Squirtle · Pidgeotto · Caterpie · Gyara
 | 10 Deployment | ✅ | `docker-compose.yml` + Dockerfiles (compose config validated where Docker is available; see BUILD_REPORT.md) |
 
 Backend tests: **33 passed** — see [backend/tests/TEST_RESULTS.md](backend/tests/TEST_RESULTS.md).
+
+## WorldForge — AI-generated 3D habitats (v1.0 expansion)
+
+**HunyuanWorld generates the world. POKÉBIO makes it alive.** WorldForge adds
+a provider-independent world-generation layer on top of v1.0: generate an
+entire habitat, populate it with biologically modelled organisms, and watch
+an ecosystem emerge in an immersive 3D world.
+
+- **WorldForge Studio** (`/worldforge` in the frontend): World Generator,
+  Habitat Editor, Population Manager, Live Simulation, Ecological Analytics.
+- **Living Forest quickstart:** open WorldForge Studio — the Living Forest
+  demo loads by default (local procedural provider, no GPU): dense deciduous
+  forest, river + waterfall + pond, burrows, fallen logs, canopy nesting
+  sites; Pikachu, Bulbasaur, Caterpie, Pidgeotto, Squirtle and Oddish
+  inhabiting it. Run the simulation, then the **drought experiment** —
+  measured at seed 42 / 120 steps: hydration 0.436 → 0.086, competition
+  5,463 → 8,187, alive 32 → 25.
+- **Providers:** `local` (seeded procedural, works now) · `manual` (upload a
+  GLB/GLTF world) · `runpod` · `modal` · `huggingface` (HunyuanWorld-1.0 on a
+  GPU elsewhere — see [docs/RUNPOD_DEPLOYMENT.md](docs/RUNPOD_DEPLOYMENT.md)).
+  The browser never runs HunyuanWorld inference.
+- **API:** `/api/v1/worldforge` — generate, jobs, worlds, analyze, populate,
+  simulate, state, drought experiment, upload. Full spec:
+  [docs/WORLDFORGE.md](docs/WORLDFORGE.md).
+- **Dual geometry:** render geometry (visual meshes, LOD, instancing) is
+  stored separate from simulation geometry (terrain, collision, nav, resource
+  zones) — the renderer never decides behaviour.
+- **Licensing:** HunyuanWorld-1.0 is under the **Tencent HunyuanWorld-1.0
+  Community License**, not MIT — EU/UK/South Korea exclusion, commercial
+  licensing above 1M MAU, hosted-service provider identification, outputs
+  not usable to improve unrelated AI models. Details:
+  [docs/WORLDFORGE_LICENSE.md](docs/WORLDFORGE_LICENSE.md). POKÉBIO core stays MIT.
 
 ## Deployment
 
