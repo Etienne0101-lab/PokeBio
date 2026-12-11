@@ -1,0 +1,39 @@
+import { Link, Outlet, useLocation } from 'react-router-dom'
+import { useStore } from '../store/useStore'
+
+const NAV = [
+  ['/', 'Dashboard'], ['/pokemon', 'Pokémon Database'], ['/biology', 'Biological Knowledge'],
+  ['/analogues', 'Analogue Explorer'], ['/architect', 'Organism Architect'],
+  ['/physiology', 'Physiology Studio'], ['/behavior', 'Behavior Studio'],
+  ['/habitats', 'Habitat Builder'], ['/ecosystem', 'Ecosystem Simulator'],
+  ['/ai', 'AI Research Assistant'], ['/analytics', 'Analytics'],
+  ['/export', 'Export Center'], ['/projects', 'Project Manager'], ['/settings', 'Settings'],
+]
+
+export default function Layout() {
+  const { pathname } = useLocation()
+  const { backendOnline } = useStore()
+  return (
+    <div className="flex min-h-screen bg-graphite-900">
+      <aside className="w-64 shrink-0 border-r border-graphite-700 bg-graphite-800 p-4">
+        <div className="text-xl font-bold">
+          <span className="text-forest-400">POKÉ</span><span className="text-electric-400">BIO</span>
+          <span className="ml-2 text-xs text-gray-500">v1.0</span>
+        </div>
+        <p className="mt-1 text-xs text-gray-500">Physiology drives behavior. Behavior drives interactions.</p>
+        <nav className="mt-6 space-y-1">
+          {NAV.map(([to, label]) => (
+            <Link key={to} to={to}
+              className={`block rounded px-3 py-2 text-sm ${pathname === to ? 'bg-graphite-700 text-forest-300' : 'text-gray-300 hover:bg-graphite-700'}`}>
+              {label}
+            </Link>
+          ))}
+        </nav>
+        <p className="mt-6 text-xs text-gray-500">
+          Backend: {backendOnline === null ? 'checking…' : backendOnline ? 'online' : 'offline (PokéAPI fallback)'}
+        </p>
+      </aside>
+      <main className="flex-1 overflow-auto"><Outlet /></main>
+    </div>
+  )
+}
