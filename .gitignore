@@ -15,3 +15,12 @@ backend/data/organisms_user.json
 *.egg-info/
 
 *.tsbuildinfo
+# WorldForge: generated worlds + model weights are never committed.
+worldforge-service/generated_worlds/*
+!worldforge-service/generated_worlds/.gitkeep
+world_assets/worlds/*
+!world_assets/worlds/.gitkeep
+.cache/
+*.pt
+*.bin
+*.safetensors
