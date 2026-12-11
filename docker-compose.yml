@@ -49,6 +49,31 @@ services:
     profiles: ["ai"]
     ports: ["11434:11434"]
     volumes: [ollama-data:/root/.ollama]
+  # WorldForge generation service (HunyuanWorld-1.0, GPU). Optional profile:
+  # the main app runs fully without it (local procedural Living Forest).
+  # Needs the upstream HunyuanWorld demo code mounted into hunyuanworld/
+  # and a GPU host; see docs/RUNPOD_DEPLOYMENT.md. For hosted GPU use,
+  # prefer RunPod Serverless / Modal / HF Space over this local service.
+  worldforge-service:
+    build:
+      context: .
+      dockerfile: worldforge-service/Dockerfile
+    profiles: ["gpu"]
+    environment:
+      - HUNYUANWORLD_MODEL_ID=${HUNYUANWORLD_MODEL_ID:-tencent/HunyuanWorld-1}
+      - HUNYUANWORLD_CACHE_DIR=/cache/hunyuanworld
+      - S3_BUCKET=${S3_BUCKET:-}
+      - S3_ENDPOINT_URL=${S3_ENDPOINT_URL:-}
+    volumes:
+      - worldforge-cache:/cache/hunyuanworld
+      - ./worldforge-service/generated_worlds:/app/worldforge-service/generated_worlds
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
   # Reverse proxy: terminate TLS here in production (e.g. Caddy/Nginx with a
   # certificate). The compose file intentionally ships no TLS by default for
   # local development; see docs/DEPLOYMENT.md.
@@ -57,3 +82,4 @@ volumes:
   pgdata:
   pokebio-data:
   ollama-data:
+  worldforge-cache:
