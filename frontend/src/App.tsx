@@ -16,6 +16,7 @@ import ProjectManager from './pages/ProjectManager'
 import Settings from './pages/Settings'
 import WorldForgeStudio from './pages/WorldForgeStudio'
 import AutopoiesisStudio from './pages/AutopoiesisStudio'
+import EvolutionLab from './pages/EvolutionLab'
 
 export default function App() {
   return (
@@ -38,6 +39,7 @@ export default function App() {
           <Route path="/settings" element={<Settings />} />
           <Route path="/worldforge" element={<WorldForgeStudio />} />
           <Route path="/autopoiesis" element={<AutopoiesisStudio />} />
+          <Route path="/evolution" element={<EvolutionLab />} />
         </Route>
       </Routes>
     </BrowserRouter>
