@@ -1,0 +1,41 @@
+import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import Layout from './components/Layout'
+import Dashboard from './pages/Dashboard'
+import PokemonDatabase from './pages/PokemonDatabase'
+import BiologicalKnowledge from './pages/BiologicalKnowledge'
+import AnalogueExplorer from './pages/AnalogueExplorer'
+import OrganismArchitect from './pages/OrganismArchitect'
+import PhysiologyStudio from './pages/PhysiologyStudio'
+import BehaviorStudio from './pages/BehaviorStudio'
+import HabitatBuilder from './pages/HabitatBuilder'
+import EcosystemSimulator from './pages/EcosystemSimulator'
+import AIResearchAssistant from './pages/AIResearchAssistant'
+import Analytics from './pages/Analytics'
+import ExportCenter from './pages/ExportCenter'
+import ProjectManager from './pages/ProjectManager'
+import Settings from './pages/Settings'
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route element={<Layout />}>
+          <Route path="/" element={<Dashboard />} />
+          <Route path="/pokemon" element={<PokemonDatabase />} />
+          <Route path="/biology" element={<BiologicalKnowledge />} />
+          <Route path="/analogues" element={<AnalogueExplorer />} />
+          <Route path="/architect" element={<OrganismArchitect />} />
+          <Route path="/physiology" element={<PhysiologyStudio />} />
+          <Route path="/behavior" element={<BehaviorStudio />} />
+          <Route path="/habitats" element={<HabitatBuilder />} />
+          <Route path="/ecosystem" element={<EcosystemSimulator />} />
+          <Route path="/ai" element={<AIResearchAssistant />} />
+          <Route path="/analytics" element={<Analytics />} />
+          <Route path="/export" element={<ExportCenter />} />
+          <Route path="/projects" element={<ProjectManager />} />
+          <Route path="/settings" element={<Settings />} />
+        </Route>
+      </Routes>
+    </BrowserRouter>
+  )
+}
