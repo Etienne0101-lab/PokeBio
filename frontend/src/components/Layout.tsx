@@ -8,6 +8,7 @@ const NAV = [
   ['/habitats', 'Habitat Builder'], ['/ecosystem', 'Ecosystem Simulator'],
   ['/ai', 'AI Research Assistant'], ['/analytics', 'Analytics'],
   ['/export', 'Export Center'], ['/projects', 'Project Manager'], ['/settings', 'Settings'],
+  ['/worldforge', 'WorldForge Studio'],
 ]
 
 export default function Layout() {
