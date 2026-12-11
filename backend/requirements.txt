@@ -1,6 +1,7 @@
 fastapi>=0.110
 uvicorn[standard]>=0.29
 httpx>=0.27
+python-multipart>=0.0.9  # FormData / file upload endpoints (WorldForge manual upload)
 pydantic>=2.6
 # Optional: agent-based simulation foundation (Mesa 3). The simulation
 # engine falls back to a deterministic pure-Python scheduler if absent.
