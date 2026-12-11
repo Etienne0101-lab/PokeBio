@@ -82,6 +82,52 @@ export const api = {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ pokemon }),
     }).then((r) => r.json()),
+  // Autopoiesis v1.1 — native autonomous behavioral manifestation.
+  // Lifecycle phases emerge from physiology guards; mutations are
+  // validated data evaluated in shadow sims; lineage is versioned.
+  autopoiesisInfo: () => fetchJson(`${API_BASE}/autopoiesis`),
+  autopoiesisStats: () => fetchJson(`${API_BASE}/autopoiesis/stats`),
+  createAutopoieticOrganism: (species: string, seed = 42) =>
+    fetch(`${API_BASE}/autopoiesis/organisms`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ species, seed }),
+    }).then(async (r) => { if (!r.ok) throw new Error(await r.text()); return r.json() }),
+  getAutopoieticOrganism: (id: string) => fetchJson(`${API_BASE}/autopoiesis/organisms/${id}`),
+  tickAutopoieticOrganism: (id: string, steps = 1, physiology?: Record<string, number>) =>
+    fetch(`${API_BASE}/autopoiesis/organisms/${id}/tick`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ steps, ...(physiology ? { physiology } : {}) }),
+    }).then((r) => r.json()),
+  proposeMutation: (id: string, source: 'rule_based' | 'ai' = 'rule_based') =>
+    fetch(`${API_BASE}/autopoiesis/organisms/${id}/mutations/propose`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ source }),
+    }).then(async (r) => { if (!r.ok) throw new Error(await r.text()); return r.json() }),
+  evaluateMutation: (id: string, mutationId: string, steps = 60, seed = 42) =>
+    fetch(`${API_BASE}/autopoiesis/organisms/${id}/mutations/${mutationId}/evaluate`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ steps, seed }),
+    }).then((r) => r.json()),
+  getLineage: (id: string) => fetchJson(`${API_BASE}/autopoiesis/organisms/${id}/lineage`),
+  reproduceOrganism: (id: string) =>
+    fetch(`${API_BASE}/autopoiesis/organisms/${id}/reproduce`, { method: 'POST' }).then((r) => r.json()),
+  setDormancy: (id: string, action: 'enter' | 'exit') =>
+    fetch(`${API_BASE}/autopoiesis/organisms/${id}/dormancy`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action }),
+    }).then((r) => r.json()),
+  recycleOrganism: (id: string) =>
+    fetch(`${API_BASE}/autopoiesis/organisms/${id}/recycle`, { method: 'POST' }).then((r) => r.json()),
+  rollbackMutation: (id: string, mutationId: string) =>
+    fetch(`${API_BASE}/autopoiesis/organisms/${id}/lineage/rollback`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mutation_id: mutationId }),
+    }).then((r) => r.json()),
+  runAutopoieticForest: (steps = 120, seed = 42) =>
+    fetch(`${API_BASE}/autopoiesis/simulations/living-forest`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ steps, seed }),
+    }).then(async (r) => { if (!r.ok) throw new Error(await r.text()); return r.json() }),
   // Direct PokéAPI fallback (canonical data only).
   pokeapiSpecies: (name: string) => fetchJson(`${POKEAPI}/pokemon/${name}`),
   pokeapiList: (limit = 151) => fetchJson(`${POKEAPI}/pokemon?limit=${limit}`),
