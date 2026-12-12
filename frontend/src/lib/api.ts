@@ -218,6 +218,27 @@ export const api = {
       body: JSON.stringify({ organism, context }),
     }).then(async (r) => { if (!r.ok) throw new Error(await r.text()); return r.json() }),
   canonicalEvents: (organismId?: string) => fetchJson(`${API_BASE}/canonical-evolution/events${organismId ? `?organism_id=${organismId}` : ''}`),
+  // PPIL 1.0 — Personality Intelligence Layer. Kernel values are
+  // evidence-derived model parameters, not canon; interpret results
+  // carry an honest source label (hosted provider vs local fallback).
+  personalityInfo: () => fetchJson(`${API_BASE}/personality`),
+  personalitySpecies: (species: string) => fetchJson(`${API_BASE}/personality/${species}`),
+  personalityKernel: (species: string) => fetchJson(`${API_BASE}/personality/${species}/kernel`),
+  personalityGenerate: (species: string, seed = 42, count = 5) =>
+    fetch(`${API_BASE}/personality/generate`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ species, seed, count }),
+    }).then(async (r) => { if (!r.ok) throw new Error(await r.text()); return r.json() }),
+  personalityEncounter: (payload: Record<string, unknown>) =>
+    fetch(`${API_BASE}/personality/encounter`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }).then(async (r) => { if (!r.ok) throw new Error(await r.text()); return r.json() }),
+  personalityInterpret: (payload: Record<string, unknown>) =>
+    fetch(`${API_BASE}/personality/interpret`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }).then(async (r) => { if (!r.ok) throw new Error(await r.text()); return r.json() }),
   canonicalSyncChains: (limit = 10, offset = 0) =>
     fetch(`${API_BASE}/canonical-evolution/chains/sync`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },

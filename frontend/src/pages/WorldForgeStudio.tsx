@@ -13,6 +13,7 @@ import { HabitatEditor } from '../components/worldforge/HabitatEditor'
 import { PopulationManager, LIVING_FOREST_DEFAULTS } from '../components/worldforge/PopulationManager'
 import { LiveSimulation } from '../components/worldforge/LiveSimulation'
 import { EcologicalAnalytics } from '../components/worldforge/EcologicalAnalytics'
+import { GlbWorldViewer } from '../components/worldforge/GlbWorldViewer'
 
 const DEFAULT_POPULATION: Record<string, number> = Object.fromEntries(
   Object.entries(LIVING_FOREST_DEFAULTS).map(([s, m]) => [s, m.count]))
@@ -44,7 +45,7 @@ export default function WorldForgeStudio() {
   }
 
   return (
-    <div className="p-6">
+    <div className="p-4 sm:p-6">
       <h1 className="text-2xl font-bold">WorldForge Studio</h1>
       <p className="text-sm text-gray-400">
         AI-generated, biologically interactive 3D habitats. HunyuanWorld generates the world;
@@ -73,6 +74,9 @@ export default function WorldForgeStudio() {
       </div>
       <div className="mt-4">
         <EcologicalAnalytics agents={agents} metrics={metrics} drought={drought} />
+      </div>
+      <div className="mt-4">
+        <GlbWorldViewer />
       </div>
     </div>
   )

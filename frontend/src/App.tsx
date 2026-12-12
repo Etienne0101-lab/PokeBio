@@ -19,6 +19,7 @@ import AutopoiesisStudio from './pages/AutopoiesisStudio'
 import EvolutionLab from './pages/EvolutionLab'
 import GeneticsLab from './pages/GeneticsLab'
 import PopulationLab from './pages/PopulationLab'
+import PersonalityLab from './pages/PersonalityLab'
 
 export default function App() {
   return (
@@ -44,6 +45,7 @@ export default function App() {
           <Route path="/evolution" element={<EvolutionLab />} />
           <Route path="/genetics" element={<GeneticsLab />} />
           <Route path="/population" element={<PopulationLab />} />
+          <Route path="/personality" element={<PersonalityLab />} />
         </Route>
       </Routes>
     </BrowserRouter>
