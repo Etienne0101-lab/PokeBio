@@ -1,22 +1,73 @@
-import { useEffect, useState } from 'react'
+// Pokémon Database — searchable browser over the benchmark species
+// served by the backend (the original 151 at full coverage). Species
+// come from /api/v1/organisms; the local Gen 1 dex list is only a
+// labelled fallback when the backend is unreachable. Canonical data
+// (PokéAPI) stays separate from PokeBio interpretation.
+import { useMemo, useState } from 'react'
 import { api } from '../lib/api'
 import { useStore } from '../store/useStore'
+import { dexOf, useSpeciesList } from '../lib/species'
 
 export default function PokemonDatabase() {
-  const { selectedPokemon } = useStore()
-  const [data, setData] = useState<unknown>(null)
-  const [error, setError] = useState<string | null>(null)
-  useEffect(() => {
-    api.listOrganisms().then(setData).catch((e) => setError(String(e)))
-  }, [])
+  const { selectedPokemon, setSelectedPokemon } = useStore()
+  const { species, source, loading } = useSpeciesList(() => api.listOrganisms())
+  const [query, setQuery] = useState('')
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    if (!q) return species
+    return species.filter((s) =>
+      s.includes(q) || String(dexOf(s) ?? '').padStart(3, '0') === q.padStart(3, '0'))
+  }, [species, query])
+
   return (
-    <div className="p-6">
+    <div className="p-4 sm:p-6">
       <h1 className="text-2xl font-bold text-forest-300">Pokémon Database</h1>
-      <p className="mt-2 text-gray-400">Search and filter canonical species records from PokéAPI, with source provenance.</p>
-      <p className="mt-4 text-sm text-gray-500">Selected organism: <span className="text-electric-400">{selectedPokemon}</span></p>
-      {error ? <p className="mt-4 text-sm text-red-400">Backend unreachable. The studio falls back to live PokéAPI for canonical data.</p>
-       : data ? <pre className="mt-4 overflow-auto rounded bg-graphite-800 p-4 text-xs">{JSON.stringify(data, null, 2).slice(0, 2000)}</pre>
-       : <p className="mt-4 text-sm text-gray-500">Loading from backend…</p>}
+      <p className="mt-2 break-words text-gray-400">
+        Benchmark species records from the backend, with source provenance.
+        Canonical species data originates from PokéAPI and is kept separate
+        from biological interpretation.
+      </p>
+      <p className="mt-4 break-words text-sm text-gray-500">
+        Selected organism: <span className="capitalize text-electric-400">{selectedPokemon}</span>
+        {dexOf(selectedPokemon) !== null
+          ? ` (#${String(dexOf(selectedPokemon)).padStart(3, '0')})` : ''}
+      </p>
+      <p className="mt-1 text-xs text-gray-500">
+        {loading
+          ? 'Loading species from backend…'
+          : source === 'api'
+            ? `${species.length} benchmark species from the backend.`
+            : 'Backend unreachable — showing the original 151 from the local dex map; records load when the backend is back.'}
+      </p>
+      <input
+        type="search"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder="Search by name or dex #…"
+        aria-label="Search species"
+        className="mt-3 block w-full min-w-0 rounded bg-graphite-700 px-2 py-1.5 text-sm text-gray-200 sm:max-w-sm"
+      />
+      <div className="mt-3 grid max-h-[32rem] gap-2 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-3">
+        {filtered.map((s) => (
+          <button
+            key={s}
+            onClick={() => setSelectedPokemon(s)}
+            className={`flex min-w-0 items-center gap-2 rounded border px-3 py-2 text-left text-sm capitalize ${
+              s === selectedPokemon
+                ? 'border-forest-500 bg-forest-600 font-semibold text-white'
+                : 'border-graphite-700 bg-graphite-800 text-gray-300 hover:bg-graphite-700'
+            }`}
+          >
+            <span className="w-12 shrink-0 text-xs text-gray-500">
+              {dexOf(s) !== null ? `#${String(dexOf(s)).padStart(3, '0')}` : '—'}
+            </span>
+            <span className="min-w-0 flex-1 truncate">{s.replace(/-/g, ' ')}</span>
+          </button>
+        ))}
+        {filtered.length === 0 && (
+          <p className="text-sm text-gray-500">No species match “{query}”.</p>
+        )}
+      </div>
     </div>
   )
 }

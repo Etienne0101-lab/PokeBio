@@ -22,8 +22,8 @@ acquired adaptation first, hereditary assimilation via selection in
 later generations (Baldwin-effect framing).
 
 All values remain evidence-derived model parameters, not canon.
-The registry is in-memory and serializable (to_dict/from_dict);
-persistence is a later milestone, like the rest of PPIL memory.
+The registry is serializable (to_dict/from_dict) and persists to disk
+when PPIL_DATA_DIR is set (personality/persistence.py, PPIL 1.2).
 """
 from __future__ import annotations
 
@@ -101,6 +101,10 @@ class TraitRegistry:
 
     def __init__(self, promotion_threshold: int = PROMOTION_THRESHOLD):
         self.promotion_threshold = promotion_threshold
+        # Optional persistence hook (see personality/persistence.py):
+        # called after every mutation; failures inside the hook are
+        # the hook's problem — it must never raise into callers.
+        self.on_change = None
         self._traits: dict[str, TraitDefinition] = {}
         for name in TRAITS:
             self._traits[name] = TraitDefinition(
@@ -111,6 +115,13 @@ class TraitRegistry:
                             "first_seen": "PPIL 1.0 core trait vocabulary"},
                 evidence_count=0,
                 promotion_reason="core trait (PPIL 1.0)")
+
+    def _notify(self) -> None:
+        if self.on_change is not None:
+            try:
+                self.on_change()
+            except Exception:  # noqa: BLE001 - persistence never breaks callers
+                pass
 
     # -- queries ---------------------------------------------------------
     def get(self, name: str) -> TraitDefinition | None:
@@ -163,6 +174,7 @@ class TraitRegistry:
                     and existing.species_scope:
                 existing.species_scope.append(species.lower())
             self._maybe_promote(existing)
+            self._notify()
             return existing
         definition = TraitDefinition(
             name=normalized, kind="emergent", status="candidate",
@@ -174,6 +186,7 @@ class TraitRegistry:
             species_scope=[species.lower()] if species else [])
         self._traits[normalized] = definition
         self._maybe_promote(definition)
+        self._notify()
         return definition
 
     def _maybe_promote(self, definition: TraitDefinition) -> bool:
@@ -196,6 +209,7 @@ class TraitRegistry:
         if definition.status != "accepted":
             definition.status = "accepted"
             definition.promotion_reason = reason
+            self._notify()
         return definition
 
     # -- serialization ---------------------------------------------------
@@ -204,6 +218,20 @@ class TraitRegistry:
                 "traits": [d.to_dict() for d in self.all_traits()],
                 "classification":
                     "evidence_derived_model_parameters_not_canon"}
+
+    def load_dict(self, data: dict[str, Any]) -> None:
+        """Restore emergent traits from a to_dict() payload in place
+        (core traits are reseeded, never imported). Used by
+        persistence to restore the process-wide REGISTRY singleton."""
+        self.promotion_threshold = int(
+            data.get("promotion_threshold", self.promotion_threshold))
+        for name in [n for n, d in self._traits.items()
+                     if d.kind == "emergent"]:
+            del self._traits[name]
+        for raw in data.get("traits", []):
+            definition = TraitDefinition.from_dict(raw)
+            if definition.kind != "core":
+                self._traits[definition.name] = definition
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "TraitRegistry":
@@ -218,6 +246,7 @@ class TraitRegistry:
 
 
 # Process-wide registry used by the API, validator, and engines when no
-# explicit registry is passed. In-memory: resets on restart (PPIL 1.2
-# persistence follow-up). Tests should pass their own TraitRegistry.
+# explicit registry is passed. Persisted when PPIL_DATA_DIR is set
+# (see personality/persistence.py). Tests should pass their own
+# TraitRegistry.
 REGISTRY = TraitRegistry()

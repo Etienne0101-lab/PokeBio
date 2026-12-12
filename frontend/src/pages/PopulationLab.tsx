@@ -11,8 +11,9 @@
 // gated follow-on (2D demes only in M3).
 import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
+import SpeciesPicker from '../components/SpeciesPicker'
+import { useSpeciesList } from '../lib/species'
 
-const SPECIES = ['caterpie', 'pikachu', 'bulbasaur', 'squirtle', 'oddish', 'pidgeotto']
 const LOCI = ['THERM', 'SIZE', 'METAB', 'SPEED', 'HYDRO', 'RECOV', 'BOLD', 'SOC']
 
 type AnyObj = Record<string, any>
@@ -28,6 +29,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 export default function PopulationLab() {
   const [species, setSpecies] = useState('caterpie')
+  const { species: speciesList, source: speciesSource } = useSpeciesList(() => api.listOrganisms())
   const [steps, setSteps] = useState(600)
   const [seed, setSeed] = useState(42)
   const [coldTemp, setColdTemp] = useState(0)
@@ -113,12 +115,14 @@ export default function PopulationLab() {
       </header>
 
       <Section title="Run a population experiment">
-        <div className="flex flex-wrap items-end gap-3">
-          <label className="text-xs text-gray-400">Species
-            <select value={species} onChange={(e) => setSpecies(e.target.value)} className="ml-2 rounded bg-graphite-700 px-2 py-1 text-sm text-gray-200">
-              {SPECIES.map((s) => <option key={s} value={s}>{s}</option>)}
-            </select>
-          </label>
+        <div className="grid gap-3 sm:grid-cols-[minmax(0,20rem)_1fr] sm:items-start">
+          <div className="min-w-0">
+            <SpeciesPicker species={speciesList} value={species} onChange={setSpecies} />
+            {speciesSource === 'fallback' && (
+              <p className="mt-1 text-xs text-gray-500">Backend unreachable — showing the original 151 from the local dex map.</p>
+            )}
+          </div>
+          <div className="flex flex-wrap items-end gap-3">
           <label className="text-xs text-gray-400">Steps
             <input type="number" value={steps} onChange={(e) => setSteps(Number(e.target.value))} className="ml-2 w-20 rounded bg-graphite-700 px-2 py-1 text-sm text-gray-200" />
           </label>
@@ -143,6 +147,7 @@ export default function PopulationLab() {
           <button onClick={runOpen} disabled={busy} className="rounded bg-graphite-600 px-3 py-1 text-sm text-white disabled:opacity-50">
             Run open forest (single deme)
           </button>
+          </div>
         </div>
         {busy && <p className="mt-2 text-xs text-gray-400">Running… long splits take a minute or two. Deterministic per seed.</p>}
         {run && (

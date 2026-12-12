@@ -8,9 +8,10 @@
 // phase-controls + vitals panels (design only, not its numbers).
 import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
+import SpeciesPicker from '../components/SpeciesPicker'
+import { useSpeciesList } from '../lib/species'
 
 const PHASES = ['initialize', 'grow', 'mature', 'mutate', 'reproduce', 'dormancy', 'recycle']
-const SPECIES = ['pikachu', 'bulbasaur', 'charmander', 'squirtle', 'pidgeotto', 'caterpie', 'gyarados', 'machop', 'oddish', 'abra']
 
 type Org = {
   id: string; species: string; lineage_id: string; phase: string; age_ticks: number
@@ -37,6 +38,7 @@ function Bar({ label, value }: { label: string; value: number | null }) {
 
 export default function AutopoiesisStudio() {
   const [species, setSpecies] = useState('pikachu')
+  const { species: speciesList, source: speciesSource } = useSpeciesList(() => api.listOrganisms())
   const [org, setOrg] = useState<Org | null>(null)
   const [stats, setStats] = useState<Record<string, number> | null>(null)
   const [proposal, setProposal] = useState<Record<string, unknown> | null>(null)
@@ -122,11 +124,13 @@ export default function AutopoiesisStudio() {
         {/* Lifecycle panel */}
         <section className="rounded border border-graphite-700 bg-graphite-800 p-4">
           <h2 className="text-lg font-semibold text-electric-300">Lifecycle</h2>
-          <div className="mt-3 flex items-center gap-2">
-            <select value={species} onChange={(e) => setSpecies(e.target.value)}
-              className="rounded border border-graphite-600 bg-graphite-900 px-2 py-1 text-sm">
-              {SPECIES.map((s) => <option key={s} value={s}>{s}</option>)}
-            </select>
+          <div className="mt-3 min-w-0">
+            <SpeciesPicker species={speciesList} value={species} onChange={setSpecies} />
+            {speciesSource === 'fallback' && (
+              <p className="mt-1 text-xs text-gray-500">Backend unreachable — showing the original 151 from the local dex map.</p>
+            )}
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
             <button onClick={create} disabled={busy}
               className="rounded bg-forest-600 px-3 py-1 text-sm hover:bg-forest-500 disabled:opacity-50">
               {org ? 'New organism' : 'Create organism'}

@@ -87,6 +87,12 @@ class AnalogueMapping(BaseModel):
     score: Optional[float] = None
     evidence: str = ""
     source: str = ""
+    # Honest-labelling fields for generated analogues (Gen 1 scale-up).
+    # None on the original hand-seeded rows. provenance is "curated" or
+    # "rule_based_inference"; confidence is "low" or "moderate".
+    provenance: Optional[str] = None
+    confidence: Optional[str] = None
+    rationale: Optional[str] = None
 
 
 class PhysiologyState(BaseModel):

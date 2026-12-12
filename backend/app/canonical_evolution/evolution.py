@@ -139,6 +139,24 @@ def _record_event(event: dict[str, Any]) -> dict[str, Any]:
     return event
 
 
+def _carry_personality(personality: Any, target_species: str):
+    """PPIL 1.2 hook (additive): carry an attached IndividualPersonality
+    (model or dict) across canonical evolution. Returns (carried_model,
+    summary) or (None, None) when no personality is attached — in
+    which case evolution behaviour is byte-identical to before."""
+    if personality is None:
+        return None, None
+    from ..personality.engines.evolution_carry import (
+        carry_personality_through_evolution)
+    from ..personality.models.traits import IndividualPersonality
+    individual = (personality if isinstance(personality,
+                                           IndividualPersonality)
+                  else IndividualPersonality(**personality))
+    result = carry_personality_through_evolution(individual,
+                                                 target_species)
+    return result["individual"], result["summary"]
+
+
 def apply_to_agent(agent: Any, target_species: str,
                    context: dict[str, Any], step: int = 0) -> dict[str, Any]:
     """Transform a live EcosystemModel Agent to a new species
@@ -153,6 +171,10 @@ def apply_to_agent(agent: Any, target_species: str,
     from ..genetics import traits as _traits
 
     from_species = agent.species
+    # PPIL 1.2: personality identity carries across evolution when an
+    # individual personality is attached (no-op otherwise).
+    carried_personality, personality_summary = _carry_personality(
+        getattr(agent, "personality", None), target_species)
     canonical = PokeApiClient().get_species(target_species)
     profile = STORE.generate(target_species, canonical)
     if agent.synth_genome is not None:
@@ -170,6 +192,8 @@ def apply_to_agent(agent: Any, target_species: str,
         agent.params = profile.physiology_params.model_copy(deep=True)
     agent.species = target_species
     agent.profile = profile
+    if carried_personality is not None:
+        agent.personality = carried_personality
     event = {
         "step": step, "type": "canonical_evolution",
         "organism_id": agent.id,
@@ -179,6 +203,8 @@ def apply_to_agent(agent: Any, target_species: str,
         "chain_id": (get_chain(from_species) or {}).get("chain_id"),
         "classification": "canonical_fictional_data",
         "identity_preserved": True}
+    if personality_summary is not None:
+        event["personality_carry"] = personality_summary
     return _record_event(event)
 
 
@@ -195,12 +221,23 @@ def evolve_organism_record(facts: dict[str, Any],
     organism_id = str(facts.get("id", facts.get("species", "")))
     from_species = str(facts.get("species", "")).lower()
     target = result["target_species"]
+    # PPIL 1.2: personality identity carries across evolution when the
+    # caller supplies facts["personality"] (no-op otherwise). Computed
+    # before any registry mutation so a malformed personality payload
+    # cannot half-apply an evolution.
+    try:
+        carried_personality, personality_summary = _carry_personality(
+            facts.get("personality"), target)
+    except Exception as exc:  # noqa: BLE001 - surfaced as 422 by the API
+        raise ValueError(f"invalid personality payload: {exc}") from exc
     record = _ORGANISMS.get(organism_id, {
         "organism_id": organism_id,
         "lineage_id": facts.get("lineage_id", ""),
         "species": from_species})
     record["species"] = target
     record["previous_species"] = from_species
+    if carried_personality is not None:
+        record["personality"] = carried_personality.model_dump()
     _ORGANISMS[organism_id] = record
     event = {
         "step": int(context.get("step", 0)), "type": "canonical_evolution",
@@ -211,6 +248,8 @@ def evolve_organism_record(facts: dict[str, Any],
         "chain_id": result["chain_id"],
         "classification": "canonical_fictional_data",
         "identity_preserved": True}
+    if personality_summary is not None:
+        event["personality_carry"] = personality_summary
     return _record_event(event)
 
 

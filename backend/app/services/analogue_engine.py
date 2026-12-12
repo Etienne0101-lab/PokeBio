@@ -7,6 +7,8 @@ per whole Pokémon. Scores are ranking aids, not scientific certainty.
 """
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import Any
 
 from ..models import AnalogueMapping, Confidence
@@ -132,6 +134,44 @@ SEEDED_ANALOGUES: list[dict[str, Any]] = [
 ]
 
 
+def _load_generated() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Generated analogues for the 141 non-seeded Gen 1 species
+    (curated + rule-based, honestly labelled; see analogue_rules.py).
+    Materialised by backend/scripts/generate_analogues.py. Missing
+    file -> seeded-only behaviour, never an error."""
+    path = (Path(__file__).resolve().parent.parent.parent
+            / "data" / "generated_analogues.json")
+    try:
+        raw = json.loads(path.read_text())
+        return raw.get("analogues", []), raw.get("no_analogue", [])
+    except Exception:
+        return [], []
+
+
+GENERATED_ANALOGUES, NO_ANALOGUE_RECORDS = _load_generated()
+
+
+def all_analogues() -> list[dict[str, Any]]:
+    """Seeded originals + generated Gen 1 rows."""
+    return SEEDED_ANALOGUES + GENERATED_ANALOGUES
+
+
+def analogue_coverage() -> dict[str, Any]:
+    """Coverage counts: seeded vs generated vs explicit no-analogue."""
+    seeded = {r["pokemon"] for r in SEEDED_ANALOGUES}
+    generated = {r["pokemon"] for r in GENERATED_ANALOGUES}
+    return {"seeded_species": len(seeded),
+            "generated_species": len(generated),
+            "species_with_analogues": len(seeded | generated),
+            "no_analogue_species": [r["pokemon"]
+                                    for r in NO_ANALOGUE_RECORDS],
+            "total_rows": len(SEEDED_ANALOGUES) + len(GENERATED_ANALOGUES),
+            "note": ("Generated rows are curated/rule-based inference "
+                     "with low-moderate confidence, not established "
+                     "science. No-analogue species are recorded "
+                     "explicitly rather than forced into a mapping.")}
+
+
 def analogue_score(scores: dict[str, float],
                    weights: dict[str, float] | None = None) -> float:
     """Spec §7.3 ranking function. Weights must sum to ~1; normalised if not."""
@@ -168,15 +208,19 @@ def _to_mapping(row: dict[str, Any],
         score=analogue_score(row["scores"], weights),
         evidence=row["evidence"],
         source=row["source"],
+        provenance=row.get("provenance"),
+        confidence=row.get("confidence"),
+        rationale=row.get("rationale"),
     )
 
 
 def discover_analogues(pokemon: str, min_score: float = 0.0,
                        weights: dict[str, float] | None = None,
                        limit: int = 20) -> list[AnalogueMapping]:
-    """Rank seeded analogues for a species by AnalogueScore (descending)."""
+    """Rank analogues for a species by AnalogueScore (descending).
+    Covers the seeded originals plus generated Gen 1 rows."""
     name = pokemon.lower()
-    results = [_to_mapping(r, weights) for r in SEEDED_ANALOGUES
+    results = [_to_mapping(r, weights) for r in all_analogues()
                if r["pokemon"] == name]
     results = [r for r in results if (r.score or 0) >= min_score]
     results.sort(key=lambda m: m.score or 0, reverse=True)
@@ -188,7 +232,7 @@ def discover_for_characteristics(pokemon: str, characteristics: list[str],
                                  ) -> list[AnalogueMapping]:
     """Concept-extraction style lookup: match by characteristic keywords."""
     wanted = {c.lower() for c in characteristics}
-    rows = [r for r in SEEDED_ANALOGUES
+    rows = [r for r in all_analogues()
             if r["pokemon"] == pokemon.lower()
             and (r["characteristic"] in wanted
                  or any(w in r["characteristic"] for w in wanted))]

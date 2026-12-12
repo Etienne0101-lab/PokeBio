@@ -9,13 +9,10 @@
 // configured, is an occasional interpreter; the interpret panel
 // surfaces the backend's source label honestly (live provider vs
 // LOCAL FALLBACK).
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { api } from '../lib/api'
-
-const FALLBACK_SPECIES = [
-  'pikachu', 'bulbasaur', 'charmander', 'squirtle', 'pidgeotto',
-  'caterpie', 'gyarados', 'machop', 'oddish', 'abra',
-]
+import SpeciesPicker from '../components/SpeciesPicker'
+import { GEN1_SPECIES, normalizeSpeciesList } from '../lib/species'
 const TRAITS = [
   'sociability', 'curiosity', 'courage', 'aggression', 'playfulness',
   'independence', 'empathy', 'adaptability', 'persistence',
@@ -57,7 +54,6 @@ function topMood(individual: AnyObj): string {
 }
 
 export default function PersonalityLab() {
-  const [speciesList, setSpeciesList] = useState<string[]>(FALLBACK_SPECIES)
   const [species, setSpecies] = useState('pikachu')
   const [info, setInfo] = useState<AnyObj | null>(null)
   const [profile, setProfile] = useState<AnyObj | null>(null)
@@ -73,15 +69,31 @@ export default function PersonalityLab() {
   const [interpretation, setInterpretation] = useState<AnyObj | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState('')
+  const [infoLoaded, setInfoLoaded] = useState(false)
+  const [registry, setRegistry] = useState<AnyObj | null>(null)
+  const [registryError, setRegistryError] = useState<string | null>(null)
 
   useEffect(() => {
     api.personalityInfo()
-      .then((d: AnyObj) => {
-        setInfo(d)
-        if (Array.isArray(d.species) && d.species.length) setSpeciesList(d.species)
-      })
-      .catch(() => { /* species picker falls back to the 10 benchmark species */ })
+      .then((d: AnyObj) => setInfo(d))
+      .catch(() => { /* picker falls back to the Gen 1 dex list, labelled */ })
+      .finally(() => setInfoLoaded(true))
   }, [])
+
+  const loadRegistry = useCallback(() => {
+    api.personalityTraits()
+      .then((d: AnyObj) => { setRegistry(d); setRegistryError(null) })
+      .catch((e) => setRegistryError(String(e)))
+  }, [])
+  useEffect(() => { loadRegistry() }, [loadRegistry])
+
+  async function acceptTrait(name: string) {
+    setBusy(`accept:${name}`); setError(null)
+    try {
+      await api.personalityAcceptTrait(name)
+      loadRegistry()
+    } catch (e) { setError(String(e)) } finally { setBusy('') }
+  }
 
   useEffect(() => {
     setProfile(null)
@@ -136,9 +148,12 @@ export default function PersonalityLab() {
         ...(individuals[0] ? { individual: individuals[0] } : {}),
       })
       setInterpretation(res)
+      loadRegistry()
     } catch (e) { setError(String(e)) } finally { setBusy('') }
   }
 
+  const apiSpecies = normalizeSpeciesList(info?.species)
+  const speciesList = apiSpecies.length ? apiSpecies : GEN1_SPECIES
   const kernel: AnyObj | null = profile?.kernel || null
   const evidence: AnyObj[] = profile?.evidence || []
   const providers: AnyObj[] = info?.providers || []
@@ -148,7 +163,7 @@ export default function PersonalityLab() {
       <header>
         <h1 className="text-2xl font-bold text-forest-300">Personality Lab</h1>
         <p className="text-sm text-gray-400">
-          PPIL 1.0 — Personality Intelligence Layer. Each Pokémon is an individual organism
+          PPIL 1.1 — Personality Intelligence Layer (adaptive & hereditary behaviour). Each Pokémon is an individual organism
           with temperament, disposition, mood, preferences and attachments — not a chatbot.
           Personality modulates behaviour; physiology and instinct remain hard constraints.
         </p>
@@ -169,18 +184,17 @@ export default function PersonalityLab() {
       </header>
 
       <Section title="Species personality kernel">
-        <div className="flex flex-wrap items-end gap-3">
-          <label className="text-xs text-gray-400">Species
-            <select
-              value={species}
-              onChange={(e) => setSpecies(e.target.value)}
-              className="ml-2 rounded bg-graphite-700 px-2 py-1.5 text-sm capitalize text-gray-200"
-            >
-              {speciesList.map((s) => (
-                <option key={s} value={s}>{s}</option>
-              ))}
-            </select>
-          </label>
+        <div className="grid gap-3 sm:grid-cols-[minmax(0,20rem)_1fr] sm:items-start">
+          <div className="min-w-0">
+            <SpeciesPicker species={speciesList} value={species} onChange={setSpecies} />
+            <p className="mt-1 break-words text-xs text-gray-500">
+              {apiSpecies.length
+                ? `${speciesList.length} species with personality kernels, from the backend.`
+                : infoLoaded
+                  ? 'Backend unreachable — showing the original 151 from the local dex map; kernels will load when the backend is back.'
+                  : 'Loading species list…'}
+            </p>
+          </div>
           {kernel && (
             <span className="text-xs text-gray-500">
               confidence {Number(kernel.confidence).toFixed(2)} · evidence coverage{' '}
@@ -351,6 +365,16 @@ export default function PersonalityLab() {
                         <TraitBar key={t} label={t} value={ind.traits?.[t] ?? 0} />
                       ))}
                     </div>
+                    {ind.emergent_traits && Object.keys(ind.emergent_traits).length > 0 && (
+                      <div className="mt-2 space-y-1">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+                          Emergent traits (adaptive, governed — not canon)
+                        </p>
+                        {Object.entries(ind.emergent_traits).map(([t, v]) => (
+                          <TraitBar key={t} label={t.replace(/_/g, ' ')} value={Number(v)} />
+                        ))}
+                      </div>
+                    )}
                     <p className="mt-2 break-words text-xs text-gray-400">
                       approach tendency{' '}
                       {Number(ind.disposition?.approach_tendency ?? 0).toFixed(3)}
@@ -368,8 +392,11 @@ export default function PersonalityLab() {
                           <p className="mt-0.5 break-words text-xs text-gray-400">
                             experience recorded (valence{' '}
                             {Number(enc.experience.outcome_valence).toFixed(2)}); disposition
-                            updated, traits unchanged:{' '}
+                            updated, core traits unchanged:{' '}
                             {String(enc.experience.traits_unchanged)}
+                            {enc.experience.adaptation
+                              ? ` · adaptation: ${JSON.stringify(enc.experience.adaptation)}`
+                              : ''}
                           </p>
                         )}
                       </div>
@@ -433,6 +460,25 @@ export default function PersonalityLab() {
                 ? ` · rationale traits: ${interpretation.rationale_traits.join(', ')}`
                 : ''}
             </p>
+            {Array.isArray(interpretation.emergent_candidates) &&
+              interpretation.emergent_candidates.length > 0 && (
+              <div className="mt-2 rounded bg-graphite-700 p-2">
+                <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                  Emergent trait candidates recorded
+                </p>
+                <ul className="mt-1 space-y-1 text-xs text-gray-300">
+                  {interpretation.emergent_candidates.map((c: AnyObj) => (
+                    <li key={String(c.name)} className="break-words">
+                      <span className="capitalize">{String(c.name).replace(/_/g, ' ')}</span>
+                      {' — recorded as candidate trait (status: '}{String(c.status)}
+                      {', evidence '}{String(c.evidence_count)}
+                      {c.locus_link ? `, locus link ${String(c.locus_link)}` : ''}
+                      {'). Governed model parameter, not canon; see the trait registry below.'}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {interpretation.fallback_reason && (
               <p className="mt-1 break-words text-xs text-gray-500">
                 Fallback reason: {String(interpretation.fallback_reason)}
@@ -440,6 +486,105 @@ export default function PersonalityLab() {
             )}
           </div>
         )}
+      </Section>
+
+      <Section title="Trait registry — open but governed (PPIL 1.1)">
+        <p className="mb-3 break-words text-sm text-gray-400">
+          The 9 core traits are accepted and immutable. New behavioural labels proposed by
+          inference, crystallized from experience, transmitted socially, or arising by
+          mutation are recorded as <strong>candidates</strong> with provenance and an
+          evidence count — never silently discarded, never silently canonized. A candidate
+          is promoted to <strong>accepted</strong> at the evidence threshold
+          {registry?.promotion_threshold ? ` (${String(registry.promotion_threshold)})` : ''}
+          {' '}or by explicit acceptance below. Emergent traits are governed model
+          parameters, not canon; accepted ones can be expressed, inherited, and spread socially.
+        </p>
+        <button
+          onClick={loadRegistry}
+          className="rounded bg-graphite-600 px-3 py-1.5 text-sm text-gray-200 hover:bg-graphite-500"
+        >
+          Refresh registry
+        </button>
+        {registryError && (
+          <p className="mt-2 break-words text-sm text-red-400">
+            Trait registry unavailable (backend unreachable?): {registryError}
+          </p>
+        )}
+        {!registry && !registryError && (
+          <p className="mt-2 text-sm text-gray-500">Loading trait registry…</p>
+        )}
+        {registry && (() => {
+          const traits: AnyObj[] = Array.isArray(registry.traits) ? registry.traits : []
+          const core = traits.filter((t) => t.kind === 'core')
+          const emergent = traits.filter((t) => t.kind !== 'core')
+          const renderTrait = (t: AnyObj) => (
+            <li key={String(t.name)} className="min-w-0 rounded border border-graphite-700 bg-graphite-900 p-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="break-words text-sm font-semibold capitalize text-gray-200">
+                  {String(t.name).replace(/_/g, ' ')}
+                </span>
+                <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                  t.status === 'accepted' ? 'bg-forest-500 text-white' : 'bg-amber-900 text-amber-100'}`}>
+                  {String(t.status)}
+                </span>
+                <span className="rounded bg-graphite-700 px-1.5 py-0.5 text-[10px] text-gray-300">
+                  {String(t.kind)}
+                </span>
+                {t.locus_link && (
+                  <span className="rounded bg-graphite-700 px-1.5 py-0.5 text-[10px] text-gray-300">
+                    locus {String(t.locus_link)}
+                  </span>
+                )}
+                <span className="text-xs text-gray-500">evidence {String(t.evidence_count ?? 0)}</span>
+                {t.kind !== 'core' && t.status !== 'accepted' && (
+                  <button
+                    onClick={() => acceptTrait(String(t.name))}
+                    disabled={busy !== ''}
+                    className="rounded bg-forest-500 px-2 py-0.5 text-xs font-semibold text-white disabled:opacity-50"
+                  >
+                    {busy === `accept:${String(t.name)}` ? 'Accepting…' : 'Accept trait'}
+                  </button>
+                )}
+              </div>
+              {t.description ? (
+                <p className="mt-1 break-words text-xs text-gray-400">{String(t.description)}</p>
+              ) : null}
+              <p className="mt-1 break-words text-xs text-gray-500">
+                heritable: {String(Boolean(t.heritable))}
+                {Array.isArray(t.species_scope) && t.species_scope.length
+                  ? ` · species scope: ${t.species_scope.join(', ')}`
+                  : ' · species scope: general'}
+                {t.provenance?.source ? ` · source: ${String(t.provenance.source)}` : ''}
+                {t.provenance?.first_seen ? ` · first seen: ${String(t.provenance.first_seen)}` : ''}
+                {t.promotion_reason ? ` · promotion: ${String(t.promotion_reason)}` : ''}
+              </p>
+            </li>
+          )
+          return (
+            <div className="mt-3 space-y-4">
+              <div>
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+                  Core traits ({core.length})
+                </h3>
+                <ul className="mt-2 grid gap-2 sm:grid-cols-2">{core.map(renderTrait)}</ul>
+              </div>
+              <div>
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+                  Emergent traits ({emergent.length})
+                </h3>
+                {emergent.length === 0 ? (
+                  <p className="mt-2 break-words text-sm text-gray-500">
+                    No emergent traits yet — the registry holds only the 9 core traits.
+                    Candidates appear here when inference proposes a new label, experience
+                    crystallizes one, or heredity mutates one.
+                  </p>
+                ) : (
+                  <ul className="mt-2 grid gap-2 sm:grid-cols-2">{emergent.map(renderTrait)}</ul>
+                )}
+              </div>
+            </div>
+          )
+        })()}
       </Section>
     </div>
   )

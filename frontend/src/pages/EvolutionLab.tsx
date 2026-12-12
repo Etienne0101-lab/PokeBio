@@ -12,8 +12,9 @@
 // simulation and can never force an incompatible or ineligible event.
 import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
+import SpeciesPicker from '../components/SpeciesPicker'
+import { isLaterGeneration, normalizeSpeciesList, useSpeciesList } from '../lib/species'
 
-const SPECIES = ['pikachu', 'bulbasaur', 'charmander', 'squirtle', 'pidgeotto', 'caterpie', 'gyarados', 'machop', 'oddish', 'abra']
 const STAGES = ['fertilization', 'embryonic', 'incubation', 'hatching', 'juvenile', 'subadult', 'adult', 'senescent']
 
 function Bar({ label, value }: { label: string; value: number | null }) {
@@ -59,6 +60,15 @@ export default function EvolutionLab() {
   useEffect(() => {
     api.evolutionSeedData().then((d) => setSeedRows(d.species)).catch(() => {})
   }, [])
+  // Breeding species from evolution seed-data rows, else benchmarks.
+  const seedSpecies = normalizeSpeciesList(seedRows)
+  const { species: benchmarkSpecies, source: benchmarkSource } =
+    useSpeciesList(() => api.listOrganisms())
+  const breedingSpecies = seedSpecies.length ? seedSpecies : benchmarkSpecies
+  // Chain species from the canonical chain store (includes
+  // later-generation members, flagged in the picker).
+  const { species: chainSpeciesList, source: chainSource } =
+    useSpeciesList(() => api.canonicalChains())
 
   const parentDesc = (species: string, sex: string, id: string) => ({
     id, species, sex, age_ticks: 80, mature: true, energy: 0.9, injury: 0.0, reproductive_drive: 0.8,
@@ -159,8 +169,8 @@ export default function EvolutionLab() {
   const evoStats = (forest as Record<string, unknown> | null)?.evolution as Record<string, unknown> | undefined
 
   return (
-    <div className="p-6">
-      <h1 className="text-2xl font-bold text-forest-300">Evolution Lab — Milestone 1: Reproduction &amp; Breeding</h1>
+    <div className="p-4 sm:p-6">
+      <h1 className="break-words text-2xl font-bold text-forest-300">Evolution Lab — Milestone 1: Reproduction &amp; Breeding</h1>
       <p className="mt-2 text-gray-400">
         Breeding is not scripted: in the simulation, organisms choose mates by utility and breed only
         when the lifecycle&apos;s reproduce guard fires. The controls below run the same compatibility
@@ -173,17 +183,14 @@ export default function EvolutionLab() {
         <section className="rounded border border-graphite-700 bg-graphite-800 p-4">
           <h2 className="text-lg font-semibold text-electric-300">Breeding Laboratory</h2>
           <p className="mt-1 text-sm text-gray-400">Pick two organisms and examine compatibility, then breed through the guards.</p>
-          <div className="mt-4 flex flex-wrap gap-3">
-            <label className="text-sm text-gray-300">Parent A (male)
-              <select value={speciesA} onChange={(e) => setSpeciesA(e.target.value)} className="ml-2 rounded border border-graphite-600 bg-graphite-900 px-2 py-1 text-sm">
-                {SPECIES.map((s) => <option key={s} value={s}>{s}</option>)}
-              </select>
-            </label>
-            <label className="text-sm text-gray-300">Parent B (female)
-              <select value={speciesB} onChange={(e) => setSpeciesB(e.target.value)} className="ml-2 rounded border border-graphite-600 bg-graphite-900 px-2 py-1 text-sm">
-                {SPECIES.map((s) => <option key={s} value={s}>{s}</option>)}
-              </select>
-            </label>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <SpeciesPicker species={breedingSpecies} value={speciesA} onChange={setSpeciesA} label="Parent A (male)" />
+            <SpeciesPicker species={breedingSpecies} value={speciesB} onChange={setSpeciesB} label="Parent B (female)" />
+          </div>
+          {!seedSpecies.length && benchmarkSource === 'fallback' && (
+            <p className="mt-1 text-xs text-gray-500">Backend unreachable — showing the original 151 from the local dex map.</p>
+          )}
+          <div className="mt-3 flex flex-wrap gap-3">
             <button onClick={checkCompat} disabled={busy} className="rounded bg-forest-600 px-3 py-1 text-sm hover:bg-forest-500 disabled:opacity-50">Check compatibility</button>
             <button onClick={breed} disabled={busy} className="rounded bg-electric-600 px-3 py-1 text-sm hover:bg-electric-500 disabled:opacity-50">Breed (via guards)</button>
           </div>
@@ -271,12 +278,20 @@ export default function EvolutionLab() {
           creates a Darwinian species. Eligibility guards cannot be bypassed: an ineligible evolve call returns 422
           with reasons. Pre-evolutions (babies) may evolve forward; they may not breed.
         </p>
-        <div className="mt-4 flex flex-wrap items-end gap-3">
-          <label className="text-sm text-gray-300">Species
-            <select value={chainSpecies} onChange={(e) => setChainSpecies(e.target.value)} className="ml-2 rounded border border-graphite-600 bg-graphite-900 px-2 py-1 text-sm">
-              {[...SPECIES, 'eevee', 'magikarp', 'pidgey', 'raichu'].map((s) => <option key={s} value={s}>{s}</option>)}
-            </select>
-          </label>
+        <div className="mt-4 grid gap-3 sm:grid-cols-[minmax(0,20rem)_1fr] sm:items-start">
+          <div className="min-w-0">
+            <SpeciesPicker
+              species={chainSpeciesList}
+              value={chainSpecies}
+              onChange={setChainSpecies}
+              label="Chain species"
+              flagLaterGeneration
+            />
+            {chainSource === 'fallback' && (
+              <p className="mt-1 text-xs text-gray-500">Backend unreachable — showing the original 151 from the local dex map.</p>
+            )}
+          </div>
+          <div className="flex flex-wrap items-end gap-3">
           <button onClick={loadChain} disabled={busy} className="rounded bg-forest-600 px-3 py-1 text-sm hover:bg-forest-500 disabled:opacity-50">Load chain</button>
           <label className="text-sm text-gray-300">Organism ID
             <input value={evoOrganismId} onChange={(e) => setEvoOrganismId(e.target.value)} className="ml-2 w-36 rounded border border-graphite-600 bg-graphite-900 px-2 py-1 text-sm" />
@@ -311,6 +326,7 @@ export default function EvolutionLab() {
           <button onClick={checkEligibility} disabled={busy} className="rounded bg-graphite-600 px-3 py-1 text-sm hover:bg-graphite-500 disabled:opacity-50">Check eligibility</button>
           <button onClick={evolve} disabled={busy} className="rounded bg-electric-600 px-3 py-1 text-sm hover:bg-electric-500 disabled:opacity-50">Evolve (guarded)</button>
           <button onClick={loadEvoEvents} disabled={busy} className="rounded bg-graphite-600 px-3 py-1 text-sm hover:bg-graphite-500 disabled:opacity-50">Load event history</button>
+          </div>
         </div>
         {chainStages && (
           <div className="mt-4 text-sm text-gray-300">
@@ -318,7 +334,7 @@ export default function EvolutionLab() {
             <div className="mt-2 flex flex-wrap gap-1">
               {((chainStages.chain_stages as Record<string, unknown>[]) || []).map((s) => (
                 <span key={String(s.species)} className={`rounded px-2 py-1 text-xs ${String(s.species) === chainSpecies ? 'bg-forest-600 text-white' : 'bg-graphite-700 text-gray-400'}`}>
-                  {String(s.species)} · {String(s.stage_label)}{(s as Record<string, unknown>).is_baby ? ' (baby)' : ''}{String(s.pre_evolution || '') ? ` ← ${String(s.pre_evolution)}` : ''}
+                  {String(s.species)} · {String(s.stage_label)}{(s as Record<string, unknown>).is_baby ? ' (baby)' : ''}{isLaterGeneration(String(s.species)) ? ' · later gen' : ''}{String(s.pre_evolution || '') ? ` ← ${String(s.pre_evolution)}` : ''}
                 </span>
               ))}
             </div>
@@ -373,7 +389,7 @@ function ChainTree({ node, depth }: { node: Record<string, unknown>; depth: numb
   const edges = (node.evolves_to as Record<string, unknown>[]) || []
   return (
     <div style={{ marginLeft: depth * 16 }}>
-      <p className="font-mono text-gray-300">{String(node.species)}{(node as Record<string, unknown>).is_baby ? ' (baby)' : ''}</p>
+      <p className="break-words font-mono text-gray-300">{String(node.species)}{(node as Record<string, unknown>).is_baby ? ' (baby)' : ''}{isLaterGeneration(String(node.species)) ? ' (later generation — canonical chain data)' : ''}</p>
       {edges.map((e, i) => (
         <div key={i}>
           <p className="text-gray-400">→ {String(e.to_species)}: {((e.details as Record<string, unknown>[]) || []).map((d) => `${String(d.trigger)}${d.min_level ? ` ≥ ${String(d.min_level)}` : ''}${d.item ? ` (${String(d.item)})` : ''}${d.min_happiness ? ` happiness ≥ ${String(d.min_happiness)}` : ''}${d.time_of_day ? ` ${String(d.time_of_day)}` : ''}`).join(' | ') || 'no details'}</p>

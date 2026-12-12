@@ -1,9 +1,15 @@
 """Analogue APIs — spec §19.3."""
 from fastapi import APIRouter
-from ..services.analogue_engine import discover_analogues, discover_for_characteristics
+from ..services.analogue_engine import (analogue_coverage, discover_analogues,
+                                        discover_for_characteristics)
 
 router = APIRouter(prefix="/analogues", tags=["analogues"])
 _CUSTOM: list[dict] = []
+
+@router.get("/coverage")
+def get_coverage():
+    """Seeded vs generated vs explicit no-analogue coverage (Gen 1)."""
+    return analogue_coverage()
 
 @router.post("/discover")
 def discover(payload: dict):

@@ -1,4 +1,4 @@
-# PPIL 1.0 — POKÉBIO Personality Intelligence Layer (local core)
+# PPIL — POKÉBIO Personality Intelligence Layer (1.2: 151 species)
 
 Each Pokémon is an individual organism with a personality, temperament,
 disposition, preferences, emotional responses, and social tendencies —
@@ -52,11 +52,22 @@ called per simulation tick and never decides behavior directly.
 
 ## Evidence integrity
 
-Kernels cover the 10 benchmark species (pikachu, bulbasaur, charmander,
-squirtle, pidgeotto, caterpie, gyarados, machop, oddish, abra) and are
+Kernels cover **all 151 Gen 1 species** (PPIL 1.2 scale-up): the 10
+benchmark species (pikachu, bulbasaur, charmander, squirtle,
+pidgeotto, caterpie, gyarados, machop, oddish, abra) are hand-curated
+and unchanged; the other 141 are machine-synthesised by
+`backend/scripts/generate_ppil_profiles.py` using the same method,
+into `backend/data/ppil_species_profiles.json` (deterministic,
+repeatable; PokéAPI responses cached). All values are
 **evidence-derived model parameters, not established canon**.
+Generated-kernel confidence runs 0.37–0.58 and coverage 0.21–0.50 —
+deliberately below the hand-curated 10 (0.45–0.65 / 0.40–0.55),
+because a theme lexicon reading flavor text is thinner evidence than
+a human reading it. The benchmark social-model/personality fields are
+engine placeholders for the 141 and are recorded as such, never used
+as evidence.
 
-Sources actually used for 1.0 (accessed 2026-12-11):
+Sources actually used (accessed 2026-12-11):
 
 - Live PokéAPI `pokemon-species/{species}`: English Pokédex flavor-text
   entries across game versions, genus, habitat, capture_rate,
@@ -75,8 +86,7 @@ gyarados/abra) — never averaged into fake canon. Model inferences from
 evidence or its absence are flagged `inference` with low confidence.
 Anime/manga/movies/spin-offs/community sources are registered in
 `research/source_registry.py` for future licence-reviewed ingestion;
-nothing is ingested from them in 1.0. Kernel confidence runs
-0.45–0.65 and evidence coverage 0.40–0.55 — honest, thin evidence.
+nothing is ingested from them. See "Evidence-source honesty" below.
 
 ## Inference providers (optional, env-configured)
 
@@ -207,31 +217,82 @@ offspring inherit it, social learning spreads it to a companion,
 repeated evidence promotes it to accepted, and the population report
 shows it selection-visible.
 
-Known follow-ups: registry persistence across restarts (in-memory,
-like the rest of PPIL memory); personality identity preservation
-across canonical evolution (M3's `evolve_organism_record` has no
-personality hook and M3 code is out of scope here — the
-`IndividualPersonality` record itself is evolution-agnostic and can
-be carried across by a caller); wiring emergent traits into encounter
-scoring/utility (currently expressed and transmitted, not yet
-behaviour-modulating).
+## PPIL 1.2 — scale-up and honest-limits closure
+
+Stephen's directive (2026-12-11): address all PPIL honest limits and
+scale PPIL to the original 151.
+
+- **151 species.** Kernels + evidence for every Gen 1 species (775
+  evidence records: 44 hand-curated + 731 generated). API species list
+  returns all 151; unknown species still 404. Original 10 kernels and
+  evidence verified semantically unchanged.
+- **Persistence.** Trait registry + personality memory persist to
+  disk when `PPIL_DATA_DIR` is set (`personality/persistence.py`):
+  atomic tmp+replace writes on every mutation, load on startup,
+  corrupt file → logged warning + fresh start, never a crash. Unset
+  (default/tests) = process-local, nothing written anywhere.
+- **Emergent traits modulate behaviour.** Encounter scoring and the
+  utility modifier now take expressed emergent traits into account:
+  documented weights for known labels (`defensively_reactive` raises
+  defensive_display/cautious_assess, `affiliative_openness` raises
+  approach/social, `novelty_seeking` raises investigation), generic
+  fallback by M2 locus link (BOLD → defensive/cautious, SOC →
+  social/approach). Bounded (±0.15 score shift, ×0.85–1.15 utility);
+  physiology/instinct still hard-override; individuals without
+  emergent traits score bit-identically to 1.1.
+- **Canonical-evolution personality carry**
+  (`engines/evolution_carry.py` + a minimal additive hook in
+  `canonical_evolution/evolution.py`). When an organism with an
+  attached personality evolves, identity, emergent traits,
+  disposition, preferences, attachments and experience count carry
+  over exactly; core traits shift 35% of the gap toward the evolved
+  species' kernel baseline. No personality attached = evolution
+  byte-identical to before.
+- **Ecosystem wiring (opt-in).** `EcosystemModel(personalities=True)`
+  attaches seeded personalities to agents and routes behaviour choice
+  through the PPIL utility modifier. Default OFF is bit-identical:
+  Living Forest parity 11 pairings / 8 hatchings / 106 care feedings
+  (200 steps, seed 42) verified. ON, the same run diverges honestly
+  (13 / 10 / 95). Demo: `backend/scripts/ppil_ecosystem_demo.py`.
+
+## Evidence-source honesty
+
+Pokédex/game-data/repo evidence now covers all 151 species.
+Anime, manga, movies/specials, spin-off games, mainline-game
+dialogue, and community references remain **registered, not
+ingested**, each behind a licence gate recorded in
+`research/source_registry.py` (`status: registered_not_ingested`).
+The ingestion pipeline is ready — EvidenceRecord already carries
+scope (species vs individual character), species-generalization flag,
+provenance, license_status, and confidence caps, and conflicting
+portrayals are preserved as separate records — but no category is
+ingested until a licence review for it is recorded. No copyrighted
+text (dialogue, scripts, manga, transcripts) is ever stored; future
+ingestion means independently written factual observations with
+source references, under the same paraphrase rule as Pokédex
+evidence. An individual character's portrayal is evidence such
+traits are plausible in the species, never proof every member
+behaves that way.
 
 ## Honest limits / follow-ups
 
-- **10 species only.** The process (evidence → kernel → individuals) is
-  repeatable; expanding across the Pokédex is future work, as is
-  licence-reviewed anime/manga/movie evidence (PPIL 1.2/2.0).
 - **Kernel numbers are model parameters** with stated confidence —
-  not canon, and several traits rest on flagged low-confidence
-  inference where sources are silent.
-- **No live inference without Stephen's own accounts/keys.** Provider
-  clients are implemented and unit-tested for fallback/validation, but
-  no live provider call has been made.
-- **Memory is in-memory** (experiences/relationships/interpretations
-  reset on restart, like other PokeBio registries). Persistent storage
-  is PPIL 1.2. Seeded individuals are reproducible regardless.
-- **Frontend untouched in 1.0** (backend + demo only). A Personality
-  Lab Studio module is the natural follow-up.
-- Personality is **opt-in per individual**: nothing in the existing
-  simulation attaches personalities automatically, so Living Forest
-  behavior is unchanged until a caller wires individuals in.
+  not canon. The 141 generated kernels rest on a flavor-text theme
+  lexicon plus weak game/type/stat signals; several traits per
+  species rest on flagged low-confidence inference where sources are
+  silent. Hand-curation would raise confidence; the generator is the
+  repeatable floor, not the ceiling.
+- **Anime/manga/movie/spin-off/community evidence** remains
+  licence-gated and un-ingested (above).
+- **Persistence is opt-in** via `PPIL_DATA_DIR`; without it, registry
+  and memory reset on restart as before.
+- **Ecosystem personalities are opt-in** and behaviour-tilting only:
+  they do not yet learn from simulation experience tick-by-tick, and
+  offspring personalities are generated fresh rather than inherited
+  from sim parents (heredity exists in PPIL; wiring it into sim
+  breeding is the next integration step).
+- **Live inference** requires Stephen's own provider keys in the
+  backend environment; without them `/interpret` serves the labelled
+  local fallback. (Verified live 2026-12-11 via Cloudflare Workers
+  AI through the vault connector; backend-env wiring is Stephen's
+  step.)

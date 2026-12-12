@@ -24,8 +24,9 @@ ENCOUNTER = Encounter(kind="unfamiliar_organism", target_id="stranger-1",
 
 
 # --- kernels + evidence -------------------------------------------------
-def test_ten_benchmark_kernels_complete_and_valid():
-    assert set(KERNELS) == set(SPECIES) and len(SPECIES) == 10
+def test_all_gen1_kernels_complete_and_valid():
+    # PPIL 1.2 scale-up: 10 hand-curated + 141 generated = 151.
+    assert set(KERNELS) == set(SPECIES) and len(SPECIES) == 151
     for kernel in KERNELS.values():
         assert set(kernel.baseline_traits) == set(TRAITS)
         assert all(0.0 <= v <= 1.0 for v in kernel.baseline_traits.values())
@@ -77,7 +78,7 @@ def test_generation_species_distributions_differ():
     assert mean(gyarados, "aggression") > mean(caterpie, "aggression") + 0.4
     assert mean(caterpie, "courage") < mean(gyarados, "courage")
     with pytest.raises(ValueError):
-        generate_individual("mewtwo", seed=1)
+        generate_individual("missingno", seed=1)  # PPIL 1.2: mewtwo is covered now
 
 
 # --- dynamics -------------------------------------------------------------
@@ -198,7 +199,8 @@ def test_api_smoke():
     kernel = client.get("/api/v1/personality/gyarados/kernel")
     assert kernel.status_code == 200
     assert kernel.json()["baseline_traits"]["aggression"] > 0.9
-    assert client.get("/api/v1/personality/mewtwo").status_code == 404
+    assert client.get("/api/v1/personality/mewtwo").status_code == 200  # 1.2 scale-up
+    assert client.get("/api/v1/personality/missingno").status_code == 404
 
     gen = client.post("/api/v1/personality/generate",
                       json={"species": "pikachu", "seed": 11, "count": 5})

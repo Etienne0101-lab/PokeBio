@@ -52,7 +52,7 @@ def _kernel_or_404(species: str):
     if kernel is None:
         raise HTTPException(
             404, f"no personality kernel for {species!r}; "
-                 f"PPIL 1.0 covers {list(SPECIES)}")
+                 f"PPIL covers the {len(SPECIES)} Gen 1 species")
     return kernel
 
 
@@ -60,8 +60,9 @@ def _kernel_or_404(species: str):
 def personality_info() -> dict[str, Any]:
     return {
         "module": "personality",
-        "milestone": "PPIL 1.1 — Personality Intelligence Layer "
-                     "(adaptive & hereditary behaviour)",
+        "milestone": "PPIL 1.2 — Personality Intelligence Layer "
+                     "(151 species, adaptive & hereditary behaviour, "
+                     "persistence)",
         "classification": "evidence_derived_model_parameters_not_canon",
         "species": list(SPECIES),
         "providers": provider_status(),

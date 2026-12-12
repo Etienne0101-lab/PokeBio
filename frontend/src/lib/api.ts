@@ -239,6 +239,14 @@ export const api = {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     }).then(async (r) => { if (!r.ok) throw new Error(await r.text()); return r.json() }),
+  // PPIL 1.1 — governed emergent-trait registry. Candidates are
+  // recorded with provenance/evidence, never silently canonized.
+  personalityTraits: () => fetchJson(`${API_BASE}/personality/traits`),
+  personalityAcceptTrait: (name: string, reason = 'explicit acceptance via Personality Lab') =>
+    fetch(`${API_BASE}/personality/traits/accept`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, reason }),
+    }).then(async (r) => { if (!r.ok) throw new Error(await r.text()); return r.json() }),
   canonicalSyncChains: (limit = 10, offset = 0) =>
     fetch(`${API_BASE}/canonical-evolution/chains/sync`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },

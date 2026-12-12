@@ -60,6 +60,8 @@ def stage_for(species: str) -> dict[str, Any] | None:
         restrictions.append("final stage — no canonical evolution")
     return {
         "species": species,
+        "national_dex_number": node.get("national_dex_number"),
+        "generation_1": node.get("generation_1", False),
         "chain_id": chain["chain_id"],
         "stage_index": stage,
         "stage_label": label,

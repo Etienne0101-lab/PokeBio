@@ -1,4 +1,5 @@
-"""Personality Evidence Registry (PPIL 1.0, 10 benchmark species).
+"""Personality Evidence Registry (PPIL 1.0 hand-curated 10 species,
+scaled to all 151 Gen 1 species in PPIL 1.2).
 
 Sources actually used (accessed 2026-12-11):
 - Live PokéAPI `pokemon-species/{species}`: English Pokédex flavor-text
@@ -17,8 +18,13 @@ Kernel trait values trace to these records or are flagged low-confidence.
 from __future__ import annotations
 
 import hashlib
+import json
+import logging
+from pathlib import Path
 
 from ..models.traits import EvidenceRecord
+
+logger = logging.getLogger(__name__)
 
 _API = "https://pokeapi.co/api/v2/pokemon-species/"
 
@@ -96,6 +102,36 @@ EVIDENCE: list[EvidenceRecord] = [
     _e("abra", "persistence", "Sleep need is described as absolute: without 18 hours it loses telekinetic ability — low sustained-activity persistence.", _dex("abra", "sapphire"), 0.65),
     _e("abra", "adaptability", "Random teleportation and self-hypnosis to enable escape suggest flexible avoidance strategies.", _dex("abra", "silver, crystal"), 0.55),
 ]
+
+# PPIL 1.2 scale-up: generated profiles for the other 141 Gen 1
+# species, produced by scripts/generate_ppil_profiles.py using the
+# same method (PokéAPI flavor-text theme lexicon, paraphrase-only +
+# game data + repo benchmarks). The 10 hand-curated species above are
+# excluded from the generated file and remain authoritative. A
+# missing/corrupt generated file degrades to the original 10 with a
+# warning — never a crash.
+_GENERATED_FILE = (Path(__file__).resolve().parents[3]
+                   / "data" / "ppil_species_profiles.json")
+
+
+def _load_generated_profiles() -> dict:
+    try:
+        payload = json.loads(_GENERATED_FILE.read_text())
+        profiles = payload.get("profiles", {})
+        if not isinstance(profiles, dict):
+            raise ValueError("profiles is not an object")
+        return profiles
+    except Exception as exc:  # noqa: BLE001 - degrade, never crash import
+        logger.warning("PPIL generated profiles unavailable (%s); "
+                       "serving hand-curated species only", exc)
+        return {}
+
+
+GENERATED_PROFILES: dict = _load_generated_profiles()
+
+for _species, _profile in sorted(GENERATED_PROFILES.items()):
+    for _raw in _profile.get("evidence", []):
+        EVIDENCE.append(EvidenceRecord(**_raw))
 
 _BY_SPECIES: dict[str, list[EvidenceRecord]] = {}
 for _rec in EVIDENCE:

@@ -9,8 +9,9 @@
 // utility weight, or a behavior-tree node.
 import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
+import SpeciesPicker from '../components/SpeciesPicker'
+import { useSpeciesList } from '../lib/species'
 
-const SPECIES = ['pikachu', 'bulbasaur', 'charmander', 'squirtle', 'pidgeotto', 'caterpie', 'gyarados', 'machop', 'oddish', 'abra']
 const LOCI = ['THERM', 'SIZE', 'METAB', 'SPEED', 'HYDRO', 'RECOV', 'BOLD', 'SOC']
 
 type AnyObj = Record<string, any>
@@ -55,6 +56,13 @@ function LocusTable({ title, summary, trace }: { title: string; summary: AnyObj 
 }
 
 export default function GeneticsLab() {
+  // Species from the genetics API (seed-data), falling back to the
+  // benchmark organisms, then the labelled Gen 1 dex list.
+  const { species: speciesList, source: speciesSource } = useSpeciesList(async () => {
+    const seed = await api.geneticsSeedData().catch(() => null)
+    const rows = (seed as AnyObj | null)?.species
+    return Array.isArray(rows) && rows.length ? seed : api.listOrganisms()
+  })
   const [loci, setLoci] = useState<AnyObj[]>([])
   const [speciesA, setSpeciesA] = useState('pikachu')
   const [speciesB, setSpeciesB] = useState('pikachu')
@@ -162,17 +170,14 @@ export default function GeneticsLab() {
       </header>
 
       <Section title="Genetic Lab — founders">
-        <div className="flex flex-wrap items-end gap-3">
-          <label className="text-xs text-gray-400">Parent A
-            <select value={speciesA} onChange={(e) => setSpeciesA(e.target.value)} className="ml-2 rounded bg-graphite-700 px-2 py-1 text-sm text-gray-200">
-              {SPECIES.map((s) => <option key={s} value={s}>{s}</option>)}
-            </select>
-          </label>
-          <label className="text-xs text-gray-400">Parent B
-            <select value={speciesB} onChange={(e) => setSpeciesB(e.target.value)} className="ml-2 rounded bg-graphite-700 px-2 py-1 text-sm text-gray-200">
-              {SPECIES.map((s) => <option key={s} value={s}>{s}</option>)}
-            </select>
-          </label>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <SpeciesPicker species={speciesList} value={speciesA} onChange={setSpeciesA} label="Parent A" />
+          <SpeciesPicker species={speciesList} value={speciesB} onChange={setSpeciesB} label="Parent B" />
+        </div>
+        {speciesSource === 'fallback' && (
+          <p className="mt-1 text-xs text-gray-500">Backend unreachable — showing the original 151 from the local dex map.</p>
+        )}
+        <div className="mt-3 flex flex-wrap items-end gap-3">
           <label className="text-xs text-gray-400">Seed
             <input type="number" value={seed} onChange={(e) => setSeed(Number(e.target.value))} className="ml-2 w-20 rounded bg-graphite-700 px-2 py-1 text-sm text-gray-200" />
           </label>

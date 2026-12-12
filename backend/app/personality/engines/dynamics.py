@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from ..models.trait_registry import infer_locus_link
 from ..models.traits import EMOTIONS, Encounter, EmotionalState, IndividualPersonality
 from ...services.behavior_engine import INSTINCTS
 
@@ -36,6 +37,103 @@ _AFFINITY: dict[str, dict[str, float]] = {
     "cooperate": {"sociability": 0.5, "empathy": 0.5},
 }
 _SOCIAL_BEHAVIORS = {"play", "communicate", "approach", "cooperate"}
+
+# PPIL 1.2 — expressed emergent traits modulate behaviour (closing the
+# 1.1 limit where they were expressed/transmitted but inert). Known
+# labels carry documented response weights; unknown labels fall back
+# generically by their M2 locus link (BOLD-linked -> defensive/cautious,
+# SOC-linked -> social/approach; unlinked -> no effect). Influence is
+# bounded: per-response emergent shift is clamped to +-0.15 and the
+# utility factor to 0.85..1.15, so emergent traits tilt choices but
+# never dominate core traits, mood, or physiology. Individuals with
+# no emergent traits score bit-identically to PPIL 1.1.
+EMERGENT_RESPONSE_WEIGHTS: dict[str, dict[str, float]] = {
+    "defensively_reactive": {"defensive_display": 0.12,
+                             "cautious_assess": 0.06,
+                             "approach": -0.04,
+                             "enthusiastic_investigate": -0.04,
+                             "playful_approach": -0.03},
+    "vigilant": {"cautious_assess": 0.08, "observe_from_distance": 0.06,
+                 "defensive_display": 0.05, "playful_approach": -0.03},
+    "territorial": {"defensive_display": 0.12, "approach": -0.05,
+                    "retreat": -0.05},
+    "affiliative_openness": {"approach": 0.08, "playful_approach": 0.06,
+                             "enthusiastic_investigate": 0.04,
+                             "retreat": -0.05, "defensive_display": -0.05},
+    "social_bonding": {"approach": 0.07, "playful_approach": 0.05,
+                       "retreat": -0.04, "defensive_display": -0.04},
+    "nurturing": {"approach": 0.06, "cautious_assess": 0.03,
+                  "defensive_display": -0.03},
+    "novelty_seeking": {"enthusiastic_investigate": 0.10,
+                        "approach": 0.05, "observe_from_distance": 0.03,
+                        "retreat": -0.04},
+    "playful_disposition": {"playful_approach": 0.10, "approach": 0.04,
+                            "defensive_display": -0.04},
+}
+_EMERGENT_LOCUS_WEIGHTS: dict[str, dict[str, float]] = {
+    "BOLD": {"defensive_display": 0.08, "cautious_assess": 0.05,
+             "approach": -0.03, "playful_approach": -0.02},
+    "SOC": {"approach": 0.07, "playful_approach": 0.05,
+            "retreat": -0.04, "defensive_display": -0.04},
+}
+_EMERGENT_SHIFT_CAP = 0.15
+
+# Emergent label -> behaviour utility weights (existing behaviour names).
+EMERGENT_BEHAVIOR_WEIGHTS: dict[str, dict[str, float]] = {
+    "defensively_reactive": {"defend_territory": 0.14, "approach": -0.08,
+                             "communicate": -0.05, "play": -0.05},
+    "vigilant": {"defend_territory": 0.08, "investigate_environment": 0.05,
+                 "play": -0.04},
+    "territorial": {"defend_territory": 0.14, "explore_territory": 0.05,
+                    "approach": -0.06},
+    "affiliative_openness": {"communicate": 0.10, "cooperate": 0.10,
+                             "play": 0.08, "approach": 0.08},
+    "social_bonding": {"communicate": 0.09, "cooperate": 0.09,
+                       "approach": 0.06},
+    "nurturing": {"cooperate": 0.08, "communicate": 0.05},
+    "novelty_seeking": {"investigate_environment": 0.12,
+                        "explore_territory": 0.10},
+    "playful_disposition": {"play": 0.12, "communicate": 0.05},
+}
+_EMERGENT_LOCUS_BEHAVIOR: dict[str, dict[str, float]] = {
+    "BOLD": {"defend_territory": 0.10, "approach": -0.04},
+    "SOC": {"communicate": 0.08, "cooperate": 0.08, "approach": 0.06,
+            "play": 0.05},
+}
+
+
+def emergent_response_shifts(
+        individual: IndividualPersonality) -> dict[str, float]:
+    """Bounded per-response score shifts from expressed emergent
+    traits. Empty dict when the individual expresses none (parity)."""
+    if not individual.emergent_traits:
+        return {}
+    shifts: dict[str, float] = {}
+    for label, value in individual.emergent_traits.items():
+        weights = EMERGENT_RESPONSE_WEIGHTS.get(label)
+        if weights is None:
+            locus = infer_locus_link(label)
+            weights = _EMERGENT_LOCUS_WEIGHTS.get(locus or "", {})
+        for response, weight in weights.items():
+            shifts[response] = shifts.get(response, 0.0) + weight * value
+    return {r: _clamp(v, -_EMERGENT_SHIFT_CAP, _EMERGENT_SHIFT_CAP)
+            for r, v in shifts.items()}
+
+
+def emergent_utility_factor(individual: IndividualPersonality,
+                            behavior: str) -> float:
+    """Bounded multiplicative utility factor (0.85..1.15) from
+    expressed emergent traits. Exactly 1.0 with none expressed."""
+    if not individual.emergent_traits:
+        return 1.0
+    delta = 0.0
+    for label, value in individual.emergent_traits.items():
+        weights = EMERGENT_BEHAVIOR_WEIGHTS.get(label)
+        if weights is None:
+            locus = infer_locus_link(label)
+            weights = _EMERGENT_LOCUS_BEHAVIOR.get(locus or "", {})
+        delta += weights.get(behavior, 0.0) * value
+    return _clamp(1.0 + delta, 0.85, 1.15)
 
 
 def _clamp(v: float, lo: float, hi: float) -> float:
@@ -111,6 +209,10 @@ def encounter_scores(individual: IndividualPersonality,
         "defensive_display": 0.18 * threat + 0.08 * individual.disposition["defensiveness"],
         "retreat": 0.20 * threat + 0.15 * fear + 0.06 * (inhib - 0.5),
     }
+    # PPIL 1.2: expressed emergent traits tilt response scores
+    # (bounded; empty for individuals without emergent traits).
+    for response, shift in emergent_response_shifts(individual).items():
+        shifts[response] = shifts.get(response, 0.0) + shift
     scores = {}
     for response, proto in _PROTOTYPES.items():
         dist = (sum((t[trait] - proto[i]) ** 2
@@ -149,7 +251,8 @@ def personality_utility_modifier(
     attached or for instinct behaviors (hard constraints win)."""
     neutral = {"modifier": 1.0, "personality_affinity": 1.0,
                "mood_modifier": 1.0, "relationship_modifier": 1.0,
-               "learned_preference_modifier": 1.0, "behavior": behavior,
+               "learned_preference_modifier": 1.0,
+               "emergent_modifier": 1.0, "behavior": behavior,
                "note": "neutral: no personality attached"}
     if individual is None:
         return neutral
@@ -178,7 +281,9 @@ def personality_utility_modifier(
                                       individual.preferences.get("social", 0.0)
                                       if behavior in _SOCIAL_BEHAVIORS else 0.0)
     pref_mod = _clamp(1.0 + 0.25 * pref, 0.75, 1.25)
-    modifier = _clamp(affinity * mood_mod * rel_mod * pref_mod, 0.4, 1.8)
+    emergent_mod = emergent_utility_factor(individual, behavior)
+    modifier = _clamp(affinity * mood_mod * rel_mod * pref_mod
+                      * emergent_mod, 0.4, 1.8)
     note = "personality-adjusted"
     if physiology and behavior in _EXERTION and (
             physiology.get("energy", 1.0) < 0.15
@@ -190,6 +295,7 @@ def personality_utility_modifier(
             "mood_modifier": round(mood_mod, 4),
             "relationship_modifier": round(rel_mod, 4),
             "learned_preference_modifier": round(pref_mod, 4),
+            "emergent_modifier": round(emergent_mod, 4),
             "behavior": behavior, "note": note}
 
 

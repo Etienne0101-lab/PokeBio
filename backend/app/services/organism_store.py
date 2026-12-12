@@ -1,7 +1,7 @@
 """Organism store: seed benchmarks + in-memory project persistence (v1.0).
 
-Persistence: SQLite by default (DATABASE_URL); the store loads the 10
-seeded benchmarks from backend/data/seed_benchmarks.json and keeps
+Persistence: SQLite by default (DATABASE_URL); the store loads the 151
+seeded Gen 1 benchmarks from backend/data/seed_benchmarks.json and keeps
 user-created/edited profiles in a JSON file under backend/data/ so the
 platform works with zero external services. Postgres migration path is
 documented in docs/ARCHITECTURE.md.

@@ -88,6 +88,10 @@ class Agent:
     # deme (habitat zone) this organism currently lives in, derived
     # from x. "" when the run has no demes.
     deme: str = ""
+    # PPIL 1.2 (opt-in, only when EcosystemModel(personalities=True)):
+    # the agent's IndividualPersonality. None by default — behaviour
+    # choice is then bit-identical to before.
+    personality: Any = None
 
     def to_dict(self) -> dict[str, Any]:
         d = {"id": self.id, "species": self.species, "x": round(self.x, 2),
@@ -105,6 +109,11 @@ class Agent:
             d["parents"] = list(self.parents)
         if self.synth_genome is not None:
             d["genotype"] = self.synth_genome.summary()
+        if self.personality is not None:
+            d["personality"] = {
+                "individual_id": self.personality.individual_id,
+                "traits": self.personality.traits,
+                "emergent_traits": self.personality.emergent_traits}
         return d
 
 
@@ -117,7 +126,8 @@ class EcosystemModel:
                  evolution: bool = False,
                  climate_zones: list[dict[str, Any]] | None = None,
                  canonical_evolution: dict[str, dict[str, Any]] | None = None,
-                 senescence: bool = False):
+                 senescence: bool = False,
+                 personalities: bool = False):
         """autopoiesis=True enables the v1.1 lifecycle (phases emerge,
         dormancy throttles, mutations are proposed/evaluated at
         boundaries, reproduction spawns inheriting offspring, deaths
@@ -147,7 +157,11 @@ class EcosystemModel:
         genotype, never selects, never culls by fitness — and it
         is what lets a multi-generation run keep breeding past
         the 2x population cap instead of saturating and freezing.
-        Both default None/False: every earlier run is byte-identical."""
+        Both default None/False: every earlier run is byte-identical.
+        personalities (PPIL 1.2, optional): when True, each agent
+        carries a seeded IndividualPersonality and behaviour choice
+        runs through the PPIL utility modifier (instinct/physiology
+        remain hard constraints). Default False: bit-identical."""
         # Normalize first: evolution implies the lifecycle, so every
         # later `if autopoiesis:` in this constructor sees it.
         autopoiesis = autopoiesis or evolution
@@ -178,6 +192,8 @@ class EcosystemModel:
         # contexts keyed by organism id, consumed one-shot.
         self.canonical_evolution = dict(canonical_evolution) if canonical_evolution else None
         self.canonical_evolution_events: list[dict[str, Any]] = []
+        # PPIL 1.2 personalities (inert when False).
+        self.personalities = personalities
         # Senescence M3 (inert when False): genotype-blind
         # demographic turnover at the M1 seed-data lifespan.
         self.senescence = senescence
@@ -250,6 +266,13 @@ class EcosystemModel:
                         lineage_id=agent.lineage_id or "",
                         deme=agent.deme)
                 self.agents.append(agent)
+        if self.personalities:
+            # PPIL 1.2 opt-in: seeded personalities for founders
+            # (offspring attach lazily at first decision). Lazy import
+            # keeps the default path free of personality machinery.
+            from ..personality.engines.ecosystem_wiring import (
+                attach_personalities)
+            attach_personalities(self)
 
     # -- population M3: climate zones / demes --------------------------
     def _zone_for(self, x: float) -> dict[str, Any] | None:
@@ -445,6 +468,14 @@ class EcosystemModel:
                     agent.state, threat=threat)
             else:
                 rules = agent.profile.behavior_rules
+            if self.personalities:
+                # PPIL 1.2 opt-in: behaviour choice through the
+                # personality utility modifier (exactly 1.0 for
+                # instincts / under physiological constraint).
+                from ..personality.engines.ecosystem_wiring import (
+                    ensure_personality, personality_adjusted_rules)
+                ensure_personality(agent, self.seed)
+                rules = personality_adjusted_rules(rules, agent)
             if self.evolution and agent.learned_weights:
                 # Social learning (M1): learned tendencies nudge the
                 # preference of the observed behavior. Learned weights

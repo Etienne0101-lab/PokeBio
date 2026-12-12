@@ -2,11 +2,14 @@
 
 Chains are built from the PokéAPI evolution-chain endpoint via
 the existing cached client (24 h SQLite cache, seed fallback).
-The seed file carries the 11 chains covering the 10 benchmarks
-plus Eevee / Magikarp / Pidgey, fetched live 2026-12-11 and
-stored verbatim with provenance — so the benchmarks resolve
-offline. Any other species resolves live (cached) on demand;
-a species whose chain cannot be fetched is reported as
+The seed file carries every chain containing a Gen 1 species
+(dex 1-151; 78 chains, 188 species incl. later-generation chain
+members such as Espeon / Steelix / Crobat, flagged by dex
+number at parse time), fetched live 2026-12-11 and stored
+verbatim with provenance — so all 151 resolve offline. Refresh
+with backend/scripts/sync_canonical_evolution.py (merge-only,
+idempotent). Any other species resolves live (cached) on
+demand; a species whose chain cannot be fetched is reported as
 unknown, never invented.
 
 Chains are classified canonical_fictional_data, distinct from
@@ -52,13 +55,25 @@ def _load_seed() -> None:
         _CHAINS[str(chain_id)] = _parse_chain(chain_id, chain_raw)
 
 
+def _dex_from_url(url: str | None) -> int | None:
+    if not url:
+        return None
+    tail = url.rstrip("/").split("/")[-1]
+    return int(tail) if tail.isdigit() else None
+
+
 def _parse_node(node: dict[str, Any], stage: int) -> dict[str, Any]:
     species = (node.get("species") or {}).get("name", "")
     info = _SPECIES_INFO.get(species, {})
+    dex = info.get("id") or _dex_from_url((node.get("species") or {}).get("url"))
     out: dict[str, Any] = {
         "species": species,
+        "national_dex_number": dex,
+        # Chains seeded for Gen 1 coverage include later-generation
+        # members (dex > 151); flag them, never invent benchmarks.
+        "generation_1": bool(dex is not None and dex <= 151),
         "stage_index": stage,
-        "is_baby": bool(info.get("is_baby", False)),
+        "is_baby": bool(info.get("is_baby", node.get("is_baby", False))),
         "classification": "canonical_fictional_data",
         "evolves_to": []}
     for child in node.get("evolves_to", []) or []:
@@ -149,6 +164,8 @@ def list_chains() -> list[dict[str, Any]]:
     _load_seed()
     return [{"chain_id": c["chain_id"],
              "species": chain_species(c),
+             "gen1_species": [n["species"] for n in _flatten(c["root"])
+                              if n.get("generation_1")],
              "root": c["root"]["species"]}
             for c in _CHAINS.values()]
 
@@ -164,12 +181,20 @@ def coverage() -> dict[str, Any]:
         total = PokeApiClient().list_pokemon(limit=1).get("count")
     except Exception:
         total = None
+    gen1_dex = {i["id"] for i in _SPECIES_INFO.values()
+                if isinstance(i.get("id"), int) and i["id"] <= 151}
     return {"seeded_species": len(_SPECIES_INFO),
             "seeded_chains": len(_CHAINS),
             "species_known": len(_SPECIES_TO_CHAIN),
+            "gen1_species_seeded": len(gen1_dex),
+            "gen1_species_total": 151,
+            "later_generation_chain_members": sum(
+                1 for i in _SPECIES_INFO.values()
+                if isinstance(i.get("id"), int) and i["id"] > 151),
             "total_species_in_pokeapi_index": total,
-            "note": ("Seeded chains cover the 10 benchmarks plus "
-                     "Eevee / Magikarp / Pidgey lines. Any other "
+            "note": ("Seeded chains cover every Gen 1 species "
+                     "(dex 1-151) plus later-generation chain "
+                     "members, flagged by dex number. Any other "
                      "species resolves live through the cached client; "
                      "unfetchable chains are reported unknown, never "
                      "invented."),

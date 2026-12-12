@@ -1,18 +1,29 @@
-"""Species Personality Kernels for the 10 benchmark species.
+"""Species Personality Kernels for all 151 Gen 1 species.
 
-Baseline traits are evidence-derived model parameters synthesised from
-the Evidence Registry (research/evidence.py). They are NOT established
-canon: confidence/coverage say how thin the evidence is, and every
-kernel lists the evidence records behind it. Traits with no direct
-evidence sit near neutral and are covered by flagged inference records.
+The 10 benchmark species below are hand-synthesised from the Evidence
+Registry (research/evidence.py). The other 141 are machine-synthesised
+by scripts/generate_ppil_profiles.py with the same method and merged
+in at load; their confidence/coverage are deliberately lower.
+
+Baseline traits are evidence-derived model parameters. They are NOT
+established canon: confidence/coverage say how thin the evidence is,
+and every kernel lists the evidence records behind it. Traits with no
+direct evidence sit near neutral and are covered by flagged inference
+records.
 """
 from __future__ import annotations
 
 from ..models.traits import EmotionalCharacteristics, PersonalityKernel
-from ..research.evidence import evidence_for
+from ..research.evidence import GENERATED_PROFILES, evidence_for
 
-SPECIES = ("pikachu", "bulbasaur", "charmander", "squirtle", "pidgeotto",
-           "caterpie", "gyarados", "machop", "oddish", "abra")
+# Hand-curated PPIL 1.0 benchmark species (authoritative, unchanged).
+BENCHMARK_SPECIES = ("pikachu", "bulbasaur", "charmander", "squirtle",
+                     "pidgeotto", "caterpie", "gyarados", "machop",
+                     "oddish", "abra")
+_BENCHMARK_DEX = {"bulbasaur": 1, "charmander": 4, "squirtle": 7,
+                  "caterpie": 10, "pidgeotto": 17, "pikachu": 25,
+                  "oddish": 43, "abra": 63, "machop": 66,
+                  "gyarados": 130}
 
 
 def _k(species, traits, tendencies, social, emo, confidence, coverage, sd=0.14):
@@ -82,6 +93,19 @@ KERNELS: dict[str, PersonalityKernel] = {k.species: k for k in [
         "group_interaction": "very_low"},
        (0.65, 0.50, 0.30), 0.58, 0.48),
 ]}
+
+# PPIL 1.2 scale-up: merge generated kernels for the remaining Gen 1
+# species. Hand-curated kernels above always win on any overlap.
+for _species, _profile in GENERATED_PROFILES.items():
+    if _species not in KERNELS:
+        KERNELS[_species] = PersonalityKernel(**_profile["kernel"])
+
+# All covered species in National Dex order (151 when the generated
+# profiles file is present; the 10 benchmarks otherwise).
+_DEX = dict(_BENCHMARK_DEX)
+_DEX.update({s: int(p.get("dex") or 10_000)
+             for s, p in GENERATED_PROFILES.items()})
+SPECIES = tuple(sorted(KERNELS, key=lambda s: (_DEX.get(s, 10_000), s)))
 
 
 def get_kernel(species: str) -> PersonalityKernel | None:
