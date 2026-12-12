@@ -1,7 +1,9 @@
 # WorldForge generation service dependencies.
-# Python 3.10, PyTorch 2.5.0+cu124, pinned to the versions in the
-# upstream Tencent-Hunyuan/HunyuanWorld-1.0 conda env
-# (docker/HunyuanWorld.yaml) so the worker reproduces upstream exactly.
+# PyTorch 2.5.0+cu124, pinned to the versions in the upstream
+# Tencent-Hunyuan/HunyuanWorld-1.0 conda env (docker/HunyuanWorld.yaml)
+# so the worker reproduces upstream exactly. Shared by the Modal image
+# (Python 3.11 — Modal's 2026.10 builder dropped 3.10) and the RunPod
+# Dockerfile (Python 3.10); torch 2.5.0 ships wheels for both.
 # Installed ONLY in the worldforge-service image — never in backend/.
 torch==2.5.0+cu124
 --extra-index-url https://download.pytorch.org/whl/cu124
@@ -20,18 +22,31 @@ opencv-python-headless==4.11.0.86
 onnxruntime-gpu==1.21.1
 ultralytics==8.3.74
 segment-anything==1.0
-flash-attn==2.7.4.post1
-xformers==0.0.28.post2
-sageattention==1.0.6
+# flash-attn, xformers and sageattention are NOT listed here: for this
+# torch (2.5.0+cu124) + Python 3.11 combo pip finds no prebuilt wheel
+# for flash-attn (it downloads the sdist) and its setup.py imports torch
+# at build time, so pip's build isolation fails with "No module named
+# 'torch'" — same failure as pytorch3d. All four are installed
+# separately, AFTER torch, with --no-build-isolation, in the Modal image
+# (modal_app.py) and the Dockerfile. xformers/sageattention ride along
+# in that step so the same fix covers them if their wheels ever vanish.
 scikit-image==0.24.0
 scipy==1.15.2
 timm==1.0.13
 sentencepiece==0.2.0
 # MoGe depth model (upstream: pip install from GitHub, no PyPI release).
-moge @ git+https://github.com/microsoft/MoGe.git
-# pytorch3d ships in the upstream conda env; only needed if an upstream
-# util imports it — kept here so a missing import cannot break a run.
-pytorch3d @ git+https://github.com/facebookresearch/pytorch3d.git
+# Pinned to the last V2 commit (b942f00b, 2025-10-16): MoGe V3 (Aug 2026)
+# requires numpy>=2, which conflicts with the upstream-pinned
+# numpy==1.24.1 below. Upstream loads the V1 weights (Ruicheng/moge-vitl),
+# which the V2 code supports. Do NOT unpin to HEAD — it is a moving target
+# and broke the image build on 2026-12-11 with a numpy resolution conflict.
+moge @ git+https://github.com/microsoft/MoGe.git@b942f00b
+# pytorch3d is NOT listed here: its setup.py imports torch at build time,
+# so pip's build isolation (used for requirements installs) fails with
+# "No module named 'torch'". It is installed separately, AFTER torch,
+# with --no-build-isolation, in the Modal image (modal_app.py) and the
+# Dockerfile. It ships in the upstream conda env; only needed if an
+# upstream util imports it — kept so a missing import cannot break a run.
 # ZIM (segmentation) and Real-ESRGAN are installed from their own git
 # checkouts in the Dockerfile, per the upstream README — not from PyPI.
 # Worker runtimes.

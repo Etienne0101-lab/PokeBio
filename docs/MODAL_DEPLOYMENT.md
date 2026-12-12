@@ -40,8 +40,10 @@ modal deploy worldforge-service/workers/modal_app.py
 ```
 
 What happens on deploy: Modal builds the image (CUDA 12.4.1 devel +
-Python 3.10 + the pinned upstream stack, clones HunyuanWorld-1.0,
-installs Real-ESRGAN + ZIM). The **first container start** downloads the
+Python 3.11 + the pinned upstream stack, clones HunyuanWorld-1.0,
+installs Real-ESRGAN + ZIM). Python 3.11 — not 3.10 — because Modal's
+2026.10 image builder dropped 3.10 (even with a `modal<1.7` CLI); the
+upstream code runs on 3.11. The **first container start** downloads the
 ~60–70 GB of weights into the Modal Volume `hunyuanworld-cache` — this
 takes a while (tens of minutes on first cold start) and happens once;
 later starts reuse the cached weights.

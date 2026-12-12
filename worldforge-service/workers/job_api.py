@@ -232,9 +232,23 @@ def make_runner(jobs_dir: str | Path, base_url: str = ""):
 def build_app(store: JobStore,
               run_stage: Callable[[str, dict, Callable[[float, str], None]], dict],
               jobs_dir: str | Path, base_url: str = "",
-              worker_token: str = "") -> FastAPI:
+              worker_token: str = "",
+              sync_write: Optional[Callable[[], None]] = None,
+              sync_read: Optional[Callable[[], None]] = None) -> FastAPI:
     """Build the worker API. ``run_stage`` runs one stage synchronously
-    (blocking — it is executed in a thread)."""
+    (blocking — it is executed in a thread).
+
+    ``sync_write`` / ``sync_read`` are optional shared-store sync hooks
+    for hosts where the job store lives on a snapshot-synced volume
+    (Modal): the API container and the GPU worker container each mount
+    their own snapshot, so writes must be committed to become visible
+    across containers and reads must reload first. Without this the
+    worker's terminal-state updates silently no-op (the job file is
+    absent from its snapshot, so JobStore.update finds nothing) and
+    the API serves stale "queued" forever — diagnosed 2026-12-11
+    after the first successful generation. Hosts with a plain shared
+    filesystem (RunPod/HF) pass neither hook.
+    """
     app = FastAPI(title="POKÉBIO WorldForge worker")
 
     def _auth(authorization: Optional[str] = Header(default=None)):
@@ -257,6 +271,8 @@ def build_app(store: JobStore,
         job = store.create(stage, prompt, payload.get("image_url"),
                            dict(payload.get("settings") or {}),
                            world_id=payload.get("world_id"))
+        if sync_write is not None:
+            sync_write()  # make the job file visible to the worker
 
         def _progress(frac: float, status: str):
             store.update(job["job_id"], progress=frac, status=status)
@@ -268,6 +284,8 @@ def build_app(store: JobStore,
                              world_id=result.get("world_id"), result=result)
             except Exception as exc:  # noqa: BLE001 - surfaced via job status
                 store.update(job["job_id"], status="failed", error=str(exc))
+            if sync_write is not None:
+                sync_write()
 
         asyncio.create_task(_run())
         return {"job_id": job["job_id"], "status": "queued",
@@ -275,6 +293,8 @@ def build_app(store: JobStore,
 
     @app.get("/jobs/{job_id}", dependencies=[Depends(_auth)])
     def job_status(job_id: str):
+        if sync_read is not None:
+            sync_read()
         job = store.get(job_id)
         if job is None:
             raise HTTPException(status_code=404, detail="job not found")
@@ -282,6 +302,8 @@ def build_app(store: JobStore,
 
     @app.get("/worlds/{world_id}", dependencies=[Depends(_auth)])
     def world_payload(world_id: str):
+        if sync_read is not None:
+            sync_read()
         jobs = store.jobs_for_world(world_id)
         if not jobs:
             raise HTTPException(status_code=404, detail="world not found")
@@ -300,6 +322,8 @@ def build_app(store: JobStore,
     def world_asset(world_id: str, filename: str):
         if "/" in filename or filename.startswith("."):
             raise HTTPException(status_code=400, detail="bad filename")
+        if sync_read is not None:
+            sync_read()
         path = Path(jobs_dir) / world_id / filename
         if not path.exists():
             raise HTTPException(status_code=404, detail="asset not found")
