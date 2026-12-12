@@ -1,0 +1,4425 @@
+{
+ "probe": [
+  {
+   "animation_clips": [
+    "model_skeleton|001aidle",
+    "model_skeleton|001fight_b",
+    "model_skeleton|001fight_d",
+    "model_skeleton|001jump_e",
+    "model_skeleton|001jump_l",
+    "model_skeleton|001jump_s",
+    "model_skeleton|001ko",
+    "model_skeleton|001run",
+    "model_skeleton|001walk"
+   ],
+   "bbox_dims": [
+    0.6113,
+    0.7815,
+    0.9334
+   ],
+   "bbox_max": [
+    0.3056,
+    0.7815,
+    0.5247
+   ],
+   "bbox_min": [
+    -0.3056,
+    -0.0001,
+    -0.4087
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 541608,
+   "skeleton_joints": 56,
+   "skins": 1,
+   "species_id": 1
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    1.6547,
+    1.652,
+    1.2695
+   ],
+   "bbox_max": [
+    0.8274,
+    0.9346,
+    1.2695
+   ],
+   "bbox_min": [
+    -0.8274,
+    -0.7174,
+    0
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 75664,
+   "skeleton_joints": 39,
+   "skins": 1,
+   "species_id": 2
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    2.802,
+    2.802,
+    1.9153
+   ],
+   "bbox_max": [
+    1.401,
+    1.2565,
+    1.9152
+   ],
+   "bbox_min": [
+    -1.401,
+    -1.5455,
+    -0.0001
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 81820,
+   "skeleton_joints": 55,
+   "skins": 1,
+   "species_id": 3
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    1.3513,
+    1.5225,
+    2.0262
+   ],
+   "bbox_max": [
+    1.2241,
+    1.4748,
+    0.4847
+   ],
+   "bbox_min": [
+    -0.1272,
+    -0.0477,
+    -1.5415
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 62508,
+   "skeleton_joints": 45,
+   "skins": 1,
+   "species_id": 4
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    2.8146,
+    2.8886,
+    3.4232
+   ],
+   "bbox_max": [
+    1.4396,
+    1.5458,
+    0.7361
+   ],
+   "bbox_min": [
+    -1.3749,
+    -1.3428,
+    -2.687
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 68544,
+   "skeleton_joints": 30,
+   "skins": 1,
+   "species_id": 5
+  },
+  {
+   "animation_clips": [
+    "Chariard_dizzy"
+   ],
+   "bbox_dims": [
+    6.2849,
+    4.4146,
+    8.2813
+   ],
+   "bbox_max": [
+    3.1424,
+    2.8896,
+    2.3028
+   ],
+   "bbox_min": [
+    -3.1424,
+    -1.5249,
+    -5.9784
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 5,
+   "size_bytes": 173672,
+   "skeleton_joints": 72,
+   "skins": 1,
+   "species_id": 6
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    0.3714,
+    0.4749,
+    0.4394
+   ],
+   "bbox_max": [
+    0.1857,
+    0.2581,
+    0.4394
+   ],
+   "bbox_min": [
+    -0.1857,
+    -0.2168,
+    0
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 54720,
+   "skeleton_joints": 26,
+   "skins": 1,
+   "species_id": 7
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    0.7108,
+    1.2394,
+    1.3379
+   ],
+   "bbox_max": [
+    0.3554,
+    0.6609,
+    0.9982
+   ],
+   "bbox_min": [
+    -0.3554,
+    -0.5785,
+    -0.3397
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 60984,
+   "skeleton_joints": 31,
+   "skins": 1,
+   "species_id": 8
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    1.4665,
+    1.5968,
+    1.3786
+   ],
+   "bbox_max": [
+    0.7332,
+    0.7215,
+    1.3786
+   ],
+   "bbox_min": [
+    -0.7332,
+    -0.8752,
+    0
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 3,
+   "size_bytes": 84744,
+   "skeleton_joints": 36,
+   "skins": 3,
+   "species_id": 9
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    0.0992,
+    0.1191,
+    0.3006
+   ],
+   "bbox_max": [
+    0.0496,
+    0.0555,
+    0.1437
+   ],
+   "bbox_min": [
+    -0.0496,
+    -0.0636,
+    -0.1569
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 39612,
+   "skeleton_joints": 14,
+   "skins": 1,
+   "species_id": 10
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    0.2854,
+    0.6994,
+    0.5742
+   ],
+   "bbox_max": [
+    0.1427,
+    0.3801,
+    0.5743
+   ],
+   "bbox_min": [
+    -0.1427,
+    -0.3193,
+    0.0001
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 42028,
+   "skeleton_joints": 6,
+   "skins": 1,
+   "species_id": 11
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    1.2177,
+    0.3181,
+    0.9698
+   ],
+   "bbox_max": [
+    0.6089,
+    0.1035,
+    0.9566
+   ],
+   "bbox_min": [
+    -0.6089,
+    -0.2146,
+    -0.0132
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 52848,
+   "skeleton_joints": 37,
+   "skins": 1,
+   "species_id": 12
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    0.0799,
+    0.0969,
+    0.2949
+   ],
+   "bbox_max": [
+    0.04,
+    0.0528,
+    0.1765
+   ],
+   "bbox_min": [
+    -0.04,
+    -0.0441,
+    -0.1184
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 35916,
+   "skeleton_joints": 25,
+   "skins": 1,
+   "species_id": 13
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    0.3015,
+    0.5843,
+    0.3003
+   ],
+   "bbox_max": [
+    0.1507,
+    0.5915,
+    0.0373
+   ],
+   "bbox_min": [
+    -0.1507,
+    0.0072,
+    -0.263
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 58336,
+   "skeleton_joints": 2,
+   "skins": 1,
+   "species_id": 14
+  },
+  {
+   "animation_clips": [
+    "ArmatureAction.001"
+   ],
+   "bbox_dims": [
+    3.0078,
+    3.1048,
+    2.5603
+   ],
+   "bbox_max": [
+    1.5039,
+    2.8439,
+    1.536
+   ],
+   "bbox_min": [
+    -1.5039,
+    -0.2609,
+    -1.0244
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 5,
+   "size_bytes": 125768,
+   "skeleton_joints": 49,
+   "skins": 1,
+   "species_id": 15
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    0.6924,
+    0.3029,
+    0.3408
+   ],
+   "bbox_max": [
+    0.3462,
+    0.2964,
+    0.1618
+   ],
+   "bbox_min": [
+    -0.3462,
+    -0.0065,
+    -0.179
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 57812,
+   "skeleton_joints": 40,
+   "skins": 1,
+   "species_id": 16
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    2.4695,
+    1.1338,
+    1.4342
+   ],
+   "bbox_max": [
+    1.2347,
+    1.118,
+    0.6493
+   ],
+   "bbox_min": [
+    -1.2347,
+    -0.0158,
+    -0.7849
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 71312,
+   "skeleton_joints": 41,
+   "skins": 1,
+   "species_id": 17
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    3.3077,
+    1.4321,
+    1.6919
+   ],
+   "bbox_max": [
+    1.6539,
+    1.3985,
+    0.7172
+   ],
+   "bbox_min": [
+    -1.6539,
+    -0.0337,
+    -0.9747
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 84624,
+   "skeleton_joints": 70,
+   "skins": 1,
+   "species_id": 18
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    0.2775,
+    0.3076,
+    0.8747
+   ],
+   "bbox_max": [
+    0.1388,
+    0.3001,
+    0.2813
+   ],
+   "bbox_min": [
+    -0.1388,
+    -0.0075,
+    -0.5934
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 51136,
+   "skeleton_joints": 40,
+   "skins": 1,
+   "species_id": 19
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    0.6608,
+    0.7286,
+    1.6436
+   ],
+   "bbox_max": [
+    0.3304,
+    0.7205,
+    0.4314
+   ],
+   "bbox_min": [
+    -0.3304,
+    -0.008,
+    -1.2122
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 58352,
+   "skeleton_joints": 50,
+   "skins": 1,
+   "species_id": 20
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    0.6719,
+    0.3108,
+    0.3926
+   ],
+   "bbox_max": [
+    0.336,
+    0.3099,
+    0.1004
+   ],
+   "bbox_min": [
+    -0.336,
+    -0.0009,
+    -0.2922
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 65196,
+   "skeleton_joints": 39,
+   "skins": 1,
+   "species_id": 21
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    2.7833,
+    0.8135,
+    1.5094
+   ],
+   "bbox_max": [
+    1.3916,
+    0.8135,
+    0.7547
+   ],
+   "bbox_min": [
+    -1.3916,
+    -0.0,
+    -0.7547
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 81004,
+   "skeleton_joints": 66,
+   "skins": 1,
+   "species_id": 22
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    0.1121,
+    0.1855,
+    1.9577
+   ],
+   "bbox_max": [
+    0.056,
+    0.0551,
+    0.8069
+   ],
+   "bbox_min": [
+    -0.056,
+    -0.1304,
+    -1.1508
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 32132,
+   "skeleton_joints": 25,
+   "skins": 1,
+   "species_id": 23
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    1.0379,
+    0.9136,
+    3.4802
+   ],
+   "bbox_max": [
+    0.519,
+    0.2628,
+    1.399
+   ],
+   "bbox_min": [
+    -0.519,
+    -0.6508,
+    -2.0812
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 47728,
+   "skeleton_joints": 26,
+   "skins": 1,
+   "species_id": 24
+  },
+  {
+   "animation_clips": [
+    "Impactrueno"
+   ],
+   "bbox_dims": [
+    1.5428,
+    2.111,
+    2.3233
+   ],
+   "bbox_max": [
+    0.7619,
+    -0.0024,
+    2.453
+   ],
+   "bbox_min": [
+    -0.7808,
+    -2.1134,
+    0.1297
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression",
+    "KHR_materials_specular"
+   ],
+   "meshes": 5,
+   "size_bytes": 146152,
+   "skeleton_joints": 45,
+   "skins": 1,
+   "species_id": 25
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    0.5351,
+    2.2987,
+    0.8439
+   ],
+   "bbox_max": [
+    0.2676,
+    2.0453,
+    0.8439
+   ],
+   "bbox_min": [
+    -0.2676,
+    -0.2534,
+    0
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 68868,
+   "skeleton_joints": 33,
+   "skins": 1,
+   "species_id": 26
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    0.577,
+    0.8255,
+    0.5869
+   ],
+   "bbox_max": [
+    0.2885,
+    0.5218,
+    0.5869
+   ],
+   "bbox_min": [
+    -0.2885,
+    -0.3037,
+    0
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 2,
+   "size_bytes": 86496,
+   "skeleton_joints": 31,
+   "skins": 2,
+   "species_id": 27
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    0.8817,
+    1.0413,
+    1.0262
+   ],
+   "bbox_max": [
+    0.4409,
+    0.6575,
+    1.0262
+   ],
+   "bbox_min": [
+    -0.4409,
+    -0.3838,
+    0.0
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 78744,
+   "skeleton_joints": 57,
+   "skins": 1,
+   "species_id": 28
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    0.4271,
+    0.4663,
+    0.4139
+   ],
+   "bbox_max": [
+    0.2136,
+    0.1985,
+    0.4139
+   ],
+   "bbox_min": [
+    -0.2135,
+    -0.2678,
+    0
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 53640,
+   "skeleton_joints": 32,
+   "skins": 1,
+   "species_id": 29
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    0.6218,
+    0.9204,
+    0.7088
+   ],
+   "bbox_max": [
+    0.3109,
+    0.5205,
+    0.7088
+   ],
+   "bbox_min": [
+    -0.3109,
+    -0.4,
+    -0.0
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 60436,
+   "skeleton_joints": 34,
+   "skins": 1,
+   "species_id": 30
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    1.7632,
+    1.4183,
+    1.2803
+   ],
+   "bbox_max": [
+    0.8816,
+    0.8635,
+    1.2801
+   ],
+   "bbox_min": [
+    -0.8816,
+    -0.5547,
+    -0.0002
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 59552,
+   "skeleton_joints": 37,
+   "skins": 1,
+   "species_id": 31
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    0.7557,
+    0.6862,
+    0.4561
+   ],
+   "bbox_max": [
+    0.3778,
+    0.2719,
+    0.4559
+   ],
+   "bbox_min": [
+    -0.3778,
+    -0.4144,
+    -0.0002
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 57716,
+   "skeleton_joints": 30,
+   "skins": 1,
+   "species_id": 32
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    1.0495,
+    1.3011,
+    0.8906
+   ],
+   "bbox_max": [
+    0.5247,
+    0.4363,
+    0.8906
+   ],
+   "bbox_min": [
+    -0.5247,
+    -0.8649,
+    0
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 56424,
+   "skeleton_joints": 29,
+   "skins": 1,
+   "species_id": 33
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    2.0783,
+    2.4808,
+    1.3872
+   ],
+   "bbox_max": [
+    1.0391,
+    1.2307,
+    1.3872
+   ],
+   "bbox_min": [
+    -1.0391,
+    -1.2501,
+    -0.0
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 75320,
+   "skeleton_joints": 39,
+   "skins": 1,
+   "species_id": 34
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    0.6212,
+    0.6181,
+    0.759
+   ],
+   "bbox_max": [
+    0.3106,
+    0.6165,
+    0.2583
+   ],
+   "bbox_min": [
+    -0.3106,
+    -0.0016,
+    -0.5007
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 3,
+   "size_bytes": 18952,
+   "skeleton_joints": 0,
+   "skins": 0,
+   "species_id": 35
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    1.8653,
+    1.4296,
+    1.531
+   ],
+   "bbox_max": [
+    0.9327,
+    1.4296,
+    0.3955
+   ],
+   "bbox_min": [
+    -0.9327,
+    -0.0,
+    -1.1355
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 45740,
+   "skeleton_joints": 42,
+   "skins": 1,
+   "species_id": 36
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    0.7137,
+    0.5737,
+    0.7887
+   ],
+   "bbox_max": [
+    0.3568,
+    0.5737,
+    0.308
+   ],
+   "bbox_min": [
+    -0.3568,
+    -0.0,
+    -0.4807
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 69720,
+   "skeleton_joints": 53,
+   "skins": 1,
+   "species_id": 37
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    2.2746,
+    1.0994,
+    2.9416
+   ],
+   "bbox_max": [
+    1.1373,
+    1.0994,
+    0.5869
+   ],
+   "bbox_min": [
+    -1.1373,
+    0.0,
+    -2.3546
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 88984,
+   "skeleton_joints": 110,
+   "skins": 1,
+   "species_id": 38
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    0.5956,
+    0.5526,
+    0.5682
+   ],
+   "bbox_max": [
+    0.2978,
+    0.5609,
+    0.2995
+   ],
+   "bbox_min": [
+    -0.2978,
+    0.0083,
+    -0.2687
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 47996,
+   "skeleton_joints": 13,
+   "skins": 1,
+   "species_id": 39
+  },
+  {
+   "animation_clips": [
+    "bd_ev103_taa",
+    "bd_ev107_sleeploop",
+    "bd_landing",
+    "bd_run"
+   ],
+   "bbox_dims": [
+    1.3482,
+    1.2446,
+    0.8803
+   ],
+   "bbox_max": [
+    0.6741,
+    1.2408,
+    0.4312
+   ],
+   "bbox_min": [
+    -0.6741,
+    -0.0038,
+    -0.4491
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 3,
+   "size_bytes": 102804,
+   "skeleton_joints": 25,
+   "skins": 1,
+   "species_id": 40
+  },
+  {
+   "animation_clips": [
+    "Take 001"
+   ],
+   "bbox_dims": [
+    226.8291,
+    138.8839,
+    39.8638
+   ],
+   "bbox_max": [
+    114.3461,
+    61.3381,
+    14.7038
+   ],
+   "bbox_min": [
+    -112.483,
+    -77.5458,
+    -25.16
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 2,
+   "size_bytes": 159936,
+   "skeleton_joints": 22,
+   "skins": 1,
+   "species_id": 41
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    46.2234,
+    6.0164,
+    19.4759
+   ],
+   "bbox_max": [
+    23.1117,
+    2.6761,
+    19.5295
+   ],
+   "bbox_min": [
+    -23.1117,
+    -3.3403,
+    0.0536
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 2,
+   "size_bytes": 16968,
+   "skeleton_joints": 0,
+   "skins": 0,
+   "species_id": 42
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    0.5763,
+    0.4999,
+    0.3075
+   ],
+   "bbox_max": [
+    0.2882,
+    0.4999,
+    0.1142
+   ],
+   "bbox_min": [
+    -0.2882,
+    -0.0,
+    -0.1933
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 36872,
+   "skeleton_joints": 23,
+   "skins": 1,
+   "species_id": 43
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    0.9348,
+    0.8045,
+    0.7505
+   ],
+   "bbox_max": [
+    0.4512,
+    0.8043,
+    0.3002
+   ],
+   "bbox_min": [
+    -0.4836,
+    -0.0002,
+    -0.4503
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 44064,
+   "skeleton_joints": 38,
+   "skins": 1,
+   "species_id": 44
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    2.0195,
+    1.2134,
+    2.0175
+   ],
+   "bbox_max": [
+    1.0208,
+    1.2129,
+    0.9969
+   ],
+   "bbox_min": [
+    -0.9987,
+    -0.0005,
+    -1.0206
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 44132,
+   "skeleton_joints": 25,
+   "skins": 1,
+   "species_id": 45
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    0.4666,
+    0.3172,
+    0.4333
+   ],
+   "bbox_max": [
+    0.2333,
+    0.3076,
+    0.2176
+   ],
+   "bbox_min": [
+    -0.2333,
+    -0.0096,
+    -0.2157
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 43200,
+   "skeleton_joints": 26,
+   "skins": 1,
+   "species_id": 46
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    1.1393,
+    1.2303,
+    1.0532
+   ],
+   "bbox_max": [
+    0.5696,
+    1.0232,
+    0.5409
+   ],
+   "bbox_min": [
+    -0.5696,
+    -0.2071,
+    -0.5123
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 48164,
+   "skeleton_joints": 27,
+   "skins": 1,
+   "species_id": 47
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    1.0953,
+    1.5584,
+    1.0865
+   ],
+   "bbox_max": [
+    0.5476,
+    1.5602,
+    0.5616
+   ],
+   "bbox_min": [
+    -0.5476,
+    0.0018,
+    -0.5249
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 49740,
+   "skeleton_joints": 47,
+   "skins": 1,
+   "species_id": 48
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    2.2111,
+    1.5845,
+    0.9724
+   ],
+   "bbox_max": [
+    1.1055,
+    1.5214,
+    0.2188
+   ],
+   "bbox_min": [
+    -1.1056,
+    -0.0631,
+    -0.7536
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 51516,
+   "skeleton_joints": 31,
+   "skins": 1,
+   "species_id": 49
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    0.2826,
+    0.2001,
+    0.2797
+   ],
+   "bbox_max": [
+    0.1437,
+    0.2001,
+    0.1396
+   ],
+   "bbox_min": [
+    -0.1389,
+    -0.0,
+    -0.1401
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 18208,
+   "skeleton_joints": 6,
+   "skins": 1,
+   "species_id": 50
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    1.0141,
+    0.702,
+    1.0071
+   ],
+   "bbox_max": [
+    0.503,
+    0.7013,
+    0.4772
+   ],
+   "bbox_min": [
+    -0.5111,
+    -0.0007,
+    -0.5299
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 40360,
+   "skeleton_joints": 17,
+   "skins": 1,
+   "species_id": 51
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    0.499,
+    0.4414,
+    0.3349
+   ],
+   "bbox_max": [
+    0.2495,
+    0.4412,
+    0.1184
+   ],
+   "bbox_min": [
+    -0.2495,
+    -0.0002,
+    -0.2166
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 63108,
+   "skeleton_joints": 57,
+   "skins": 1,
+   "species_id": 52
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    0.5301,
+    1.0316,
+    2.3055
+   ],
+   "bbox_max": [
+    0.2651,
+    1.0072,
+    0.9174
+   ],
+   "bbox_min": [
+    -0.2651,
+    -0.0245,
+    -1.388
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 57124,
+   "skeleton_joints": 46,
+   "skins": 1,
+   "species_id": 53
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    1.1287,
+    1.0265,
+    1.0261
+   ],
+   "bbox_max": [
+    0.5644,
+    1.0265,
+    0.543
+   ],
+   "bbox_min": [
+    -0.5644,
+    -0.0,
+    -0.483
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 49680,
+   "skeleton_joints": 33,
+   "skins": 1,
+   "species_id": 54
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    1.8832,
+    1.5473,
+    1.4277
+   ],
+   "bbox_max": [
+    0.9416,
+    1.5442,
+    0.5948
+   ],
+   "bbox_min": [
+    -0.9416,
+    -0.0032,
+    -0.8329
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 57764,
+   "skeleton_joints": 49,
+   "skins": 1,
+   "species_id": 55
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    1.0354,
+    0.5758,
+    0.9292
+   ],
+   "bbox_max": [
+    0.5177,
+    0.5356,
+    0.166
+   ],
+   "bbox_min": [
+    -0.5177,
+    -0.0402,
+    -0.7632
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 42996,
+   "skeleton_joints": 36,
+   "skins": 1,
+   "species_id": 56
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    2.0671,
+    1.2789,
+    0.903
+   ],
+   "bbox_max": [
+    1.0335,
+    1.2789,
+    0.3819
+   ],
+   "bbox_min": [
+    -1.0335,
+    0.0,
+    -0.5211
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 46112,
+   "skeleton_joints": 28,
+   "skins": 1,
+   "species_id": 57
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    0.3825,
+    0.8192,
+    0.9713
+   ],
+   "bbox_max": [
+    0.1913,
+    0.8192,
+    0.2757
+   ],
+   "bbox_min": [
+    -0.1913,
+    -0.0,
+    -0.6956
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 67688,
+   "skeleton_joints": 42,
+   "skins": 1,
+   "species_id": 58
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    1.1562,
+    3.4049,
+    2.0608
+   ],
+   "bbox_max": [
+    0.5781,
+    2.3135,
+    2.0611
+   ],
+   "bbox_min": [
+    -0.5781,
+    -1.0914,
+    0.0003
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 88168,
+   "skeleton_joints": 50,
+   "skins": 1,
+   "species_id": 59
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    0.518,
+    0.5891,
+    1.1513
+   ],
+   "bbox_max": [
+    0.259,
+    0.5921,
+    0.3047
+   ],
+   "bbox_min": [
+    -0.259,
+    0.003,
+    -0.8466
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 3,
+   "size_bytes": 16140,
+   "skeleton_joints": 0,
+   "skins": 0,
+   "species_id": 60
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    2.1553,
+    1.0014,
+    0.7122
+   ],
+   "bbox_max": [
+    1.0777,
+    1.0011,
+    0.3609
+   ],
+   "bbox_min": [
+    -1.0777,
+    -0.0003,
+    -0.3513
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 46892,
+   "skeleton_joints": 25,
+   "skins": 1,
+   "species_id": 61
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    3.4331,
+    1.5111,
+    0.9331
+   ],
+   "bbox_max": [
+    1.7165,
+    1.5111,
+    0.4707
+   ],
+   "bbox_min": [
+    -1.7165,
+    -0.0,
+    -0.4624
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 49468,
+   "skeleton_joints": 30,
+   "skins": 1,
+   "species_id": 62
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    0.7181,
+    1.1226,
+    0.9042
+   ],
+   "bbox_max": [
+    0.3591,
+    0.8846,
+    0.9042
+   ],
+   "bbox_min": [
+    -0.3591,
+    -0.238,
+    -0.0
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 53240,
+   "skeleton_joints": 50,
+   "skins": 1,
+   "species_id": 63
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    1.8036,
+    1.6076,
+    1.2975
+   ],
+   "bbox_max": [
+    0.9018,
+    1.2362,
+    1.297
+   ],
+   "bbox_min": [
+    -0.9018,
+    -0.3714,
+    -0.0005
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 80032,
+   "skeleton_joints": 53,
+   "skins": 1,
+   "species_id": 64
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    1.5086,
+    0.75,
+    1.5004
+   ],
+   "bbox_max": [
+    0.7543,
+    0.2252,
+    1.5004
+   ],
+   "bbox_min": [
+    -0.7543,
+    -0.5248,
+    -0.0
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 69800,
+   "skeleton_joints": 53,
+   "skins": 1,
+   "species_id": 65
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    1.0558,
+    0.4656,
+    0.7891
+   ],
+   "bbox_max": [
+    0.5279,
+    0.2653,
+    0.7918
+   ],
+   "bbox_min": [
+    -0.5279,
+    -0.2003,
+    0.0028
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 59372,
+   "skeleton_joints": 51,
+   "skins": 1,
+   "species_id": 66
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    2.3779,
+    0.5895,
+    1.5041
+   ],
+   "bbox_max": [
+    1.1889,
+    0.2782,
+    1.5041
+   ],
+   "bbox_min": [
+    -1.1889,
+    -0.3114,
+    0
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 67456,
+   "skeleton_joints": 50,
+   "skins": 1,
+   "species_id": 67
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    2.355,
+    0.6708,
+    1.5729
+   ],
+   "bbox_max": [
+    1.1775,
+    0.2948,
+    1.57
+   ],
+   "bbox_min": [
+    -1.1775,
+    -0.376,
+    -0.003
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 88116,
+   "skeleton_joints": 85,
+   "skins": 1,
+   "species_id": 68
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    0.6103,
+    0.6759,
+    0.2578
+   ],
+   "bbox_max": [
+    0.3051,
+    0.6943,
+    0.1503
+   ],
+   "bbox_min": [
+    -0.3051,
+    0.0185,
+    -0.1074
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 45844,
+   "skeleton_joints": 51,
+   "skins": 1,
+   "species_id": 69
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    1.5683,
+    0.6468,
+    1.1811
+   ],
+   "bbox_max": [
+    0.7842,
+    0.2157,
+    1.0408
+   ],
+   "bbox_min": [
+    -0.7842,
+    -0.4311,
+    -0.1403
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 38128,
+   "skeleton_joints": 26,
+   "skins": 1,
+   "species_id": 70
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    2.8349,
+    1.3945,
+    3.8364
+   ],
+   "bbox_max": [
+    1.4174,
+    1.4019,
+    0.4017
+   ],
+   "bbox_min": [
+    -1.4174,
+    0.0074,
+    -3.4347
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 42876,
+   "skeleton_joints": 39,
+   "skins": 1,
+   "species_id": 71
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    0.3939,
+    0.9079,
+    0.386
+   ],
+   "bbox_max": [
+    0.197,
+    0.8978,
+    0.1951
+   ],
+   "bbox_min": [
+    -0.197,
+    -0.0101,
+    -0.1908
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 70540,
+   "skeleton_joints": 13,
+   "skins": 1,
+   "species_id": 72
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    1.2611,
+    1.5812,
+    1.1624
+   ],
+   "bbox_max": [
+    0.6306,
+    1.5948,
+    0.5983
+   ],
+   "bbox_min": [
+    -0.6306,
+    0.0135,
+    -0.5641
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 63256,
+   "skeleton_joints": 53,
+   "skins": 1,
+   "species_id": 73
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    2.0443,
+    0.4168,
+    0.4272
+   ],
+   "bbox_max": [
+    1.0222,
+    0.4483,
+    0.2064
+   ],
+   "bbox_min": [
+    -1.0222,
+    0.0316,
+    -0.2208
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 48056,
+   "skeleton_joints": 37,
+   "skins": 1,
+   "species_id": 74
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    2.5694,
+    0.9811,
+    1.1124
+   ],
+   "bbox_max": [
+    1.2847,
+    0.9811,
+    0.678
+   ],
+   "bbox_min": [
+    -1.2847,
+    -0.0,
+    -0.4344
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 78700,
+   "skeleton_joints": 44,
+   "skins": 1,
+   "species_id": 75
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    2.1323,
+    1.3447,
+    1.465
+   ],
+   "bbox_max": [
+    1.0661,
+    1.3239,
+    0.842
+   ],
+   "bbox_min": [
+    -1.0661,
+    -0.0208,
+    -0.623
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 60512,
+   "skeleton_joints": 32,
+   "skins": 1,
+   "species_id": 76
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    24.6842,
+    6.9335,
+    21.9975
+   ],
+   "bbox_max": [
+    14.073,
+    3.4667,
+    22.1421
+   ],
+   "bbox_min": [
+    -10.6112,
+    -3.4667,
+    0.1446
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 2,
+   "size_bytes": 139532,
+   "skeleton_joints": 0,
+   "skins": 0,
+   "species_id": 77
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    0.8456,
+    3.2032,
+    3.1242
+   ],
+   "bbox_max": [
+    0.4228,
+    2.3703,
+    3.1242
+   ],
+   "bbox_min": [
+    -0.4228,
+    -0.8328,
+    0
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 105044,
+   "skeleton_joints": 84,
+   "skins": 1,
+   "species_id": 78
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    0.779,
+    2.6358,
+    0.8092
+   ],
+   "bbox_max": [
+    0.3895,
+    1.8589,
+    0.8092
+   ],
+   "bbox_min": [
+    -0.3895,
+    -0.7769,
+    -0.0
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 50732,
+   "skeleton_joints": 31,
+   "skins": 1,
+   "species_id": 79
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    1.2699,
+    2.1261,
+    1.4788
+   ],
+   "bbox_max": [
+    0.635,
+    1.3647,
+    1.4788
+   ],
+   "bbox_min": [
+    -0.635,
+    -0.7613,
+    -0.0
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 71216,
+   "skeleton_joints": 32,
+   "skins": 1,
+   "species_id": 80
+  },
+  {
+   "animation_clips": [
+    "Take 001"
+   ],
+   "bbox_dims": [
+    37.1666,
+    17.8642,
+    16.0829
+   ],
+   "bbox_max": [
+    18.5833,
+    10.4396,
+    8.0415
+   ],
+   "bbox_min": [
+    -18.5833,
+    -7.4246,
+    -8.0415
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression",
+    "KHR_materials_specular"
+   ],
+   "meshes": 6,
+   "size_bytes": 228312,
+   "skeleton_joints": 0,
+   "skins": 0,
+   "species_id": 81
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    4.9857,
+    2.5745,
+    4.1588
+   ],
+   "bbox_max": [
+    3.0605,
+    2.2354,
+    2.1205
+   ],
+   "bbox_min": [
+    -1.9252,
+    -0.3391,
+    -2.0384
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 3,
+   "size_bytes": 219500,
+   "skeleton_joints": 0,
+   "skins": 0,
+   "species_id": 82
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    126.137,
+    76.8835,
+    77.7606
+   ],
+   "bbox_max": [
+    63.0685,
+    76.8546,
+    45.1717
+   ],
+   "bbox_min": [
+    -63.0685,
+    -0.0289,
+    -32.5889
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 4,
+   "size_bytes": 67108,
+   "skeleton_joints": 67,
+   "skins": 1,
+   "species_id": 83
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    0.5252,
+    0.7022,
+    1.4605
+   ],
+   "bbox_max": [
+    0.2626,
+    0.2623,
+    1.4489
+   ],
+   "bbox_min": [
+    -0.2626,
+    -0.4399,
+    -0.0116
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 62432,
+   "skeleton_joints": 37,
+   "skins": 1,
+   "species_id": 84
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    0.6088,
+    0.9627,
+    1.9961
+   ],
+   "bbox_max": [
+    0.3044,
+    0.2637,
+    1.9943
+   ],
+   "bbox_min": [
+    -0.3044,
+    -0.699,
+    -0.0018
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 73312,
+   "skeleton_joints": 54,
+   "skins": 1,
+   "species_id": 85
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    0.8934,
+    0.9711,
+    0.5862
+   ],
+   "bbox_max": [
+    0.4467,
+    0.4786,
+    0.5999
+   ],
+   "bbox_min": [
+    -0.4467,
+    -0.4925,
+    0.0137
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 48012,
+   "skeleton_joints": 30,
+   "skins": 1,
+   "species_id": 86
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    1.0243,
+    1.7248,
+    0.6254
+   ],
+   "bbox_max": [
+    0.5122,
+    0.9162,
+    0.6402
+   ],
+   "bbox_min": [
+    -0.5122,
+    -0.8087,
+    0.0148
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 47472,
+   "skeleton_joints": 23,
+   "skins": 1,
+   "species_id": 87
+  },
+  {
+   "animation_clips": [
+    "ArmatureAction"
+   ],
+   "bbox_dims": [
+    1.3038,
+    1.2035,
+    1.268
+   ],
+   "bbox_max": [
+    0.6532,
+    1.2035,
+    0.5303
+   ],
+   "bbox_min": [
+    -0.6506,
+    -0.0,
+    -0.7376
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 7,
+   "size_bytes": 267996,
+   "skeleton_joints": 68,
+   "skins": 1,
+   "species_id": 88
+  },
+  {
+   "animation_clips": [
+    "Armature.001Action"
+   ],
+   "bbox_dims": [
+    2.5637,
+    2.0481,
+    2.1315
+   ],
+   "bbox_max": [
+    1.2871,
+    2.0445,
+    0.808
+   ],
+   "bbox_min": [
+    -1.2766,
+    -0.0036,
+    -1.3235
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 7,
+   "size_bytes": 359212,
+   "skeleton_joints": 57,
+   "skins": 1,
+   "species_id": 89
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    41.0454,
+    30.2247,
+    58.0112
+   ],
+   "bbox_max": [
+    20.5227,
+    29.0618,
+    38.6702
+   ],
+   "bbox_min": [
+    -20.5227,
+    -1.1629,
+    -19.3409
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 2,
+   "size_bytes": 43972,
+   "skeleton_joints": 0,
+   "skins": 0,
+   "species_id": 90
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    172.03,
+    165.0771,
+    150.1395
+   ],
+   "bbox_max": [
+    86.015,
+    82.5734,
+    149.875
+   ],
+   "bbox_min": [
+    -86.015,
+    -82.5037,
+    -0.2645
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression",
+    "KHR_texture_transform"
+   ],
+   "meshes": 4,
+   "size_bytes": 50520,
+   "skeleton_joints": 22,
+   "skins": 1,
+   "species_id": 91
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    2.0619,
+    0.9978,
+    1.6328
+   ],
+   "bbox_max": [
+    0.4615,
+    0.3028,
+    0.8206
+   ],
+   "bbox_min": [
+    -1.6004,
+    -0.695,
+    -0.8123
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 6,
+   "size_bytes": 117288,
+   "skeleton_joints": 0,
+   "skins": 0,
+   "species_id": 92
+  },
+  {
+   "animation_clips": [
+    "Animation"
+   ],
+   "bbox_dims": [
+    13.0718,
+    7.5359,
+    7.9655
+   ],
+   "bbox_max": [
+    9.2734,
+    3.438,
+    4.1954
+   ],
+   "bbox_min": [
+    -3.7985,
+    -4.0978,
+    -3.7701
+   ],
+   "exists": true,
+   "extensions": [
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 5,
+   "size_bytes": 34032,
+   "skeleton_joints": 0,
+   "skins": 0,
+   "species_id": 93
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    2.0361,
+    1.3017,
+    1.561
+   ],
+   "bbox_max": [
+    1.018,
+    0.6709,
+    1.5608
+   ],
+   "bbox_min": [
+    -1.018,
+    -0.6308,
+    -0.0003
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 2,
+   "size_bytes": 47372,
+   "skeleton_joints": 31,
+   "skins": 1,
+   "species_id": 94
+  },
+  {
+   "animation_clips": [
+    "Take 001"
+   ],
+   "bbox_dims": [
+    2.949,
+    4.3746,
+    25.6827
+   ],
+   "bbox_max": [
+    1.5242,
+    2.6457,
+    0.8249
+   ],
+   "bbox_min": [
+    -1.4248,
+    -1.7289,
+    -24.8578
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression",
+    "KHR_materials_specular"
+   ],
+   "meshes": 2,
+   "size_bytes": 322808,
+   "skeleton_joints": 18,
+   "skins": 1,
+   "species_id": 95
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    132.0508,
+    94.8577,
+    66.0424
+   ],
+   "bbox_max": [
+    66.0254,
+    95.6429,
+    24.6674
+   ],
+   "bbox_min": [
+    -66.0254,
+    0.7852,
+    -41.375
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 2,
+   "size_bytes": 60120,
+   "skeleton_joints": 0,
+   "skins": 0,
+   "species_id": 96
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    235.16,
+    212.002,
+    77.3011
+   ],
+   "bbox_max": [
+    117.58,
+    163.0019,
+    54.9285
+   ],
+   "bbox_min": [
+    -117.58,
+    -49.0001,
+    -22.3726
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 2,
+   "size_bytes": 38284,
+   "skeleton_joints": 0,
+   "skins": 0,
+   "species_id": 97
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    107.8507,
+    76.4329,
+    36.7898
+   ],
+   "bbox_max": [
+    53.9253,
+    76.4331,
+    21.3204
+   ],
+   "bbox_min": [
+    -53.9253,
+    0.0002,
+    -15.4693
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 2,
+   "size_bytes": 71136,
+   "skeleton_joints": 0,
+   "skins": 0,
+   "species_id": 98
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    234.0654,
+    188.3336,
+    106.3238
+   ],
+   "bbox_max": [
+    117.0327,
+    187.7913,
+    71.6797
+   ],
+   "bbox_min": [
+    -117.0327,
+    -0.5423,
+    -34.6441
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 3,
+   "size_bytes": 82252,
+   "skeleton_joints": 0,
+   "skins": 0,
+   "species_id": 99
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    49.694,
+    49.8858,
+    49.7041
+   ],
+   "bbox_max": [
+    24.847,
+    49.9429,
+    24.8572
+   ],
+   "bbox_min": [
+    -24.847,
+    0.0571,
+    -24.8469
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 2,
+   "size_bytes": 33216,
+   "skeleton_joints": 14,
+   "skins": 1,
+   "species_id": 100
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    119.8302,
+    119.9996,
+    119.8881
+   ],
+   "bbox_max": [
+    59.9151,
+    119.9996,
+    59.944
+   ],
+   "bbox_min": [
+    -59.9151,
+    0,
+    -59.944
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression",
+    "KHR_texture_transform"
+   ],
+   "meshes": 3,
+   "size_bytes": 34132,
+   "skeleton_joints": 0,
+   "skins": 0,
+   "species_id": 101
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    93.4038,
+    37.5184,
+    97.2341
+   ],
+   "bbox_max": [
+    42.1987,
+    37.5184,
+    49.5855
+   ],
+   "bbox_min": [
+    -51.2051,
+    -0.0,
+    -47.6486
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 6,
+   "size_bytes": 85680,
+   "skeleton_joints": 0,
+   "skins": 0,
+   "species_id": 102
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    31.5259,
+    30.5631,
+    32.8052
+   ],
+   "bbox_max": [
+    16.6822,
+    22.4844,
+    17.5168
+   ],
+   "bbox_min": [
+    -14.8437,
+    -8.0787,
+    -15.2884
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression",
+    "KHR_materials_specular"
+   ],
+   "meshes": 8,
+   "size_bytes": 139084,
+   "skeleton_joints": 15,
+   "skins": 1,
+   "species_id": 103
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    0.3849,
+    0.36,
+    0.4001
+   ],
+   "bbox_max": [
+    0.1923,
+    0.1744,
+    0.4001
+   ],
+   "bbox_min": [
+    -0.1926,
+    -0.1856,
+    0
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 49768,
+   "skeleton_joints": 31,
+   "skins": 1,
+   "species_id": 104
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    0.9404,
+    0.8843,
+    1.0136
+   ],
+   "bbox_max": [
+    0.465,
+    0.5187,
+    1.0136
+   ],
+   "bbox_min": [
+    -0.4754,
+    -0.3656,
+    0.0
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 55872,
+   "skeleton_joints": 33,
+   "skins": 1,
+   "species_id": 105
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    249.2292,
+    155.6557,
+    64.3502
+   ],
+   "bbox_max": [
+    124.6146,
+    154.7323,
+    34.3132
+   ],
+   "bbox_min": [
+    -124.6146,
+    -0.9234,
+    -30.037
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 2,
+   "size_bytes": 55148,
+   "skeleton_joints": 0,
+   "skins": 0,
+   "species_id": 106
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    1.6296,
+    0.3973,
+    1.2493
+   ],
+   "bbox_max": [
+    0.8148,
+    0.1647,
+    1.2493
+   ],
+   "bbox_min": [
+    -0.8148,
+    -0.2326,
+    -0.0
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 59776,
+   "skeleton_joints": 27,
+   "skins": 1,
+   "species_id": 107
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    138.787,
+    119.7036,
+    246.9874
+   ],
+   "bbox_max": [
+    69.3935,
+    119.7036,
+    125.3933
+   ],
+   "bbox_min": [
+    -69.3935,
+    -0.0,
+    -121.5941
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 2,
+   "size_bytes": 60760,
+   "skeleton_joints": 0,
+   "skins": 0,
+   "species_id": 108
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    9.8945,
+    4.9401,
+    12.0447
+   ],
+   "bbox_max": [
+    2.9287,
+    2.9948,
+    1.2824
+   ],
+   "bbox_min": [
+    -6.9658,
+    -1.9454,
+    -10.7623
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 2,
+   "size_bytes": 112252,
+   "skeleton_joints": 0,
+   "skins": 0,
+   "species_id": 109
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    3.7901,
+    2.1823,
+    3.5535
+   ],
+   "bbox_max": [
+    2.238,
+    0.998,
+    1.5749
+   ],
+   "bbox_min": [
+    -1.5521,
+    -1.1843,
+    -1.9786
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 4,
+   "size_bytes": 1523484,
+   "skeleton_joints": 0,
+   "skins": 0,
+   "species_id": 110
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    102.383,
+    102.5857,
+    158.3595
+   ],
+   "bbox_max": [
+    51.1915,
+    102.5106,
+    96.0192
+   ],
+   "bbox_min": [
+    -51.1915,
+    -0.0751,
+    -62.3403
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 3,
+   "size_bytes": 87688,
+   "skeleton_joints": 0,
+   "skins": 0,
+   "species_id": 111
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    2.3996,
+    2.9999,
+    1.9934
+   ],
+   "bbox_max": [
+    1.1998,
+    1.825,
+    1.8855
+   ],
+   "bbox_min": [
+    -1.1998,
+    -1.175,
+    -0.1078
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 70476,
+   "skeleton_joints": 41,
+   "skins": 1,
+   "species_id": 112
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    132.1546,
+    109.1638,
+    151.248
+   ],
+   "bbox_max": [
+    66.0773,
+    108.8911,
+    67.3992
+   ],
+   "bbox_min": [
+    -66.0773,
+    -0.2727,
+    -83.8487
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 3,
+   "size_bytes": 51752,
+   "skeleton_joints": 0,
+   "skins": 0,
+   "species_id": 113
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    104.1423,
+    100.0506,
+    97.2589
+   ],
+   "bbox_max": [
+    53.5095,
+    100.0506,
+    45.4553
+   ],
+   "bbox_min": [
+    -50.6329,
+    0.0,
+    -51.8036
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 3,
+   "size_bytes": 71628,
+   "skeleton_joints": 0,
+   "skins": 0,
+   "species_id": 114
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    2.8907,
+    3.5052,
+    2.1966
+   ],
+   "bbox_max": [
+    1.4454,
+    2.0785,
+    2.1952
+   ],
+   "bbox_min": [
+    -1.4454,
+    -1.4268,
+    -0.0014
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 2,
+   "size_bytes": 88288,
+   "skeleton_joints": 47,
+   "skins": 2,
+   "species_id": 115
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    29.9206,
+    39.6252,
+    35.1954
+   ],
+   "bbox_max": [
+    14.9603,
+    39.6252,
+    16.4346
+   ],
+   "bbox_min": [
+    -14.9603,
+    -0.0,
+    -18.7608
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 2,
+   "size_bytes": 52592,
+   "skeleton_joints": 0,
+   "skins": 0,
+   "species_id": 116
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    127.8581,
+    122.4762,
+    112.7933
+   ],
+   "bbox_max": [
+    63.9291,
+    121.9968,
+    60.4938
+   ],
+   "bbox_min": [
+    -63.9291,
+    -0.4794,
+    -52.2995
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 2,
+   "size_bytes": 74292,
+   "skeleton_joints": 0,
+   "skins": 0,
+   "species_id": 117
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    46.031,
+    22.8263,
+    55.2199
+   ],
+   "bbox_max": [
+    23.0155,
+    22.8209,
+    13.9712
+   ],
+   "bbox_min": [
+    -23.0155,
+    -0.0053,
+    -41.2487
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 3,
+   "size_bytes": 63032,
+   "skeleton_joints": 0,
+   "skins": 0,
+   "species_id": 118
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    83.1151,
+    86.8233,
+    120.645
+   ],
+   "bbox_max": [
+    41.5575,
+    73.1488,
+    45.3096
+   ],
+   "bbox_min": [
+    -41.5576,
+    -13.6745,
+    -75.3354
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 2,
+   "size_bytes": 69512,
+   "skeleton_joints": 0,
+   "skins": 0,
+   "species_id": 119
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    84.1956,
+    31.2594,
+    80.6768
+   ],
+   "bbox_max": [
+    42.0978,
+    12.8038,
+    80.0419
+   ],
+   "bbox_min": [
+    -42.0978,
+    -18.4556,
+    -0.6349
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 4,
+   "size_bytes": 35556,
+   "skeleton_joints": 25,
+   "skins": 1,
+   "species_id": 120
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    113.2623,
+    55.5355,
+    113.1392
+   ],
+   "bbox_max": [
+    56.6312,
+    29.9997,
+    108.16
+   ],
+   "bbox_min": [
+    -56.6311,
+    -25.5358,
+    -4.9792
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 7,
+   "size_bytes": 57476,
+   "skeleton_joints": 36,
+   "skins": 1,
+   "species_id": 121
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    2.1923,
+    0.4502,
+    1.2924
+   ],
+   "bbox_max": [
+    1.0962,
+    0.1954,
+    1.2924
+   ],
+   "bbox_min": [
+    -1.0962,
+    -0.2548,
+    -0.0
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 64148,
+   "skeleton_joints": 40,
+   "skins": 1,
+   "species_id": 122
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    3.2143,
+    1.7748,
+    1.6052
+   ],
+   "bbox_max": [
+    1.6072,
+    1.3654,
+    1.6052
+   ],
+   "bbox_min": [
+    -1.6072,
+    -0.4094,
+    -0.0
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 58204,
+   "skeleton_joints": 24,
+   "skins": 1,
+   "species_id": 123
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    239.1041,
+    138.1252,
+    130.7148
+   ],
+   "bbox_max": [
+    119.552,
+    138.1227,
+    63.0638
+   ],
+   "bbox_min": [
+    -119.552,
+    -0.0025,
+    -67.651
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 2,
+   "size_bytes": 71020,
+   "skeleton_joints": 0,
+   "skins": 0,
+   "species_id": 124
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    225.4931,
+    126.8734,
+    124.0297
+   ],
+   "bbox_max": [
+    112.7466,
+    126.8734,
+    32.8003
+   ],
+   "bbox_min": [
+    -112.7465,
+    0.0,
+    -91.2294
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 2,
+   "size_bytes": 71424,
+   "skeleton_joints": 0,
+   "skins": 0,
+   "species_id": 125
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    193.061,
+    188.1228,
+    152.1367
+   ],
+   "bbox_max": [
+    96.5306,
+    151.3028,
+    28.0954
+   ],
+   "bbox_min": [
+    -96.5304,
+    -36.8201,
+    -124.0413
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 6,
+   "size_bytes": 96052,
+   "skeleton_joints": 0,
+   "skins": 0,
+   "species_id": 126
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    2.3551,
+    0.5889,
+    1.4143
+   ],
+   "bbox_max": [
+    1.1776,
+    0.2988,
+    1.4155
+   ],
+   "bbox_min": [
+    -1.1776,
+    -0.2901,
+    0.0012
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 56412,
+   "skeleton_joints": 45,
+   "skins": 1,
+   "species_id": 127
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    0.8849,
+    1.7546,
+    2.392
+   ],
+   "bbox_max": [
+    0.4424,
+    1.7544,
+    1.0198
+   ],
+   "bbox_min": [
+    -0.4424,
+    -0.0002,
+    -1.3722
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 2,
+   "size_bytes": 17956,
+   "skeleton_joints": 0,
+   "skins": 0,
+   "species_id": 128
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    1.3327,
+    0.899,
+    0.8567
+   ],
+   "bbox_max": [
+    0.6663,
+    0.5036,
+    0.8466
+   ],
+   "bbox_min": [
+    -0.6663,
+    -0.3954,
+    -0.01
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 51632,
+   "skeleton_joints": 23,
+   "skins": 1,
+   "species_id": 129
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    2.2156,
+    5.6241,
+    2.9442
+   ],
+   "bbox_max": [
+    1.1078,
+    3.7906,
+    3.0792
+   ],
+   "bbox_min": [
+    -1.1078,
+    -1.8334,
+    0.135
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 76920,
+   "skeleton_joints": 40,
+   "skins": 1,
+   "species_id": 130
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    8.8021,
+    8.4198,
+    6.8008
+   ],
+   "bbox_max": [
+    4.401,
+    4.0639,
+    6.555
+   ],
+   "bbox_min": [
+    -4.401,
+    -4.3559,
+    -0.2459
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 211424,
+   "skeleton_joints": 0,
+   "skins": 0,
+   "species_id": 131
+  },
+  {
+   "animation_clips": [
+    "Dancing"
+   ],
+   "bbox_dims": [
+    2.898,
+    2.3058,
+    2.1018
+   ],
+   "bbox_max": [
+    1.449,
+    2.2798,
+    0.9875
+   ],
+   "bbox_min": [
+    -1.449,
+    -0.026,
+    -1.1144
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression",
+    "KHR_materials_unlit"
+   ],
+   "meshes": 1,
+   "size_bytes": 45348,
+   "skeleton_joints": 18,
+   "skins": 1,
+   "species_id": 132
+  },
+  {
+   "animation_clips": [
+    "Armature|ArmatureAction"
+   ],
+   "bbox_dims": [
+    0.4311,
+    0.3492,
+    0.4766
+   ],
+   "bbox_max": [
+    0.2156,
+    0.3492,
+    0.1717
+   ],
+   "bbox_min": [
+    -0.2156,
+    -0.0,
+    -0.3049
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 4,
+   "size_bytes": 168400,
+   "skeleton_joints": 69,
+   "skins": 1,
+   "species_id": 133
+  },
+  {
+   "animation_clips": [
+    "Armature|ArmatureAction"
+   ],
+   "bbox_dims": [
+    0.6908,
+    0.8803,
+    1.8183
+   ],
+   "bbox_max": [
+    0.3454,
+    0.8803,
+    0.5705
+   ],
+   "bbox_min": [
+    -0.3454,
+    -0.0,
+    -1.2478
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 7,
+   "size_bytes": 212264,
+   "skeleton_joints": 69,
+   "skins": 1,
+   "species_id": 134
+  },
+  {
+   "animation_clips": [
+    "Armature|ArmatureAction"
+   ],
+   "bbox_dims": [
+    0.4688,
+    0.7627,
+    0.7916
+   ],
+   "bbox_max": [
+    0.2344,
+    0.7627,
+    0.4581
+   ],
+   "bbox_min": [
+    -0.2344,
+    -0.0,
+    -0.3334
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 4,
+   "size_bytes": 221300,
+   "skeleton_joints": 81,
+   "skins": 1,
+   "species_id": 135
+  },
+  {
+   "animation_clips": [
+    "Armature|ArmatureAction"
+   ],
+   "bbox_dims": [
+    0.6701,
+    0.796,
+    1.7827
+   ],
+   "bbox_max": [
+    0.335,
+    0.796,
+    0.4998
+   ],
+   "bbox_min": [
+    -0.335,
+    0.0,
+    -1.283
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 5,
+   "size_bytes": 207916,
+   "skeleton_joints": 73,
+   "skins": 1,
+   "species_id": 136
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    0.7928,
+    1.2937,
+    0.8
+   ],
+   "bbox_max": [
+    0.3964,
+    0.7846,
+    0.8
+   ],
+   "bbox_min": [
+    -0.3964,
+    -0.5091,
+    -0.0
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 20480,
+   "skeleton_joints": 5,
+   "skins": 1,
+   "species_id": 137
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    0.4204,
+    0.4735,
+    0.436
+   ],
+   "bbox_max": [
+    0.2102,
+    0.1802,
+    0.4007
+   ],
+   "bbox_min": [
+    -0.2102,
+    -0.2934,
+    -0.0352
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 49404,
+   "skeleton_joints": 24,
+   "skins": 1,
+   "species_id": 138
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    1.2482,
+    1.0258,
+    0.9985
+   ],
+   "bbox_max": [
+    0.6241,
+    0.418,
+    0.9986
+   ],
+   "bbox_min": [
+    -0.6241,
+    -0.6079,
+    0.0001
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 55312,
+   "skeleton_joints": 42,
+   "skins": 1,
+   "species_id": 139
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    49.7479,
+    35.248,
+    52.446
+   ],
+   "bbox_max": [
+    24.874,
+    34.9797,
+    25.6143
+   ],
+   "bbox_min": [
+    -24.874,
+    -0.2683,
+    -26.8318
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 2,
+   "size_bytes": 33524,
+   "skeleton_joints": 0,
+   "skins": 0,
+   "species_id": 140
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    171.1208,
+    125.1978,
+    74.0098
+   ],
+   "bbox_max": [
+    85.5604,
+    124.8734,
+    34.8329
+   ],
+   "bbox_min": [
+    -85.5604,
+    -0.3244,
+    -39.1769
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 2,
+   "size_bytes": 76316,
+   "skeleton_joints": 0,
+   "skins": 0,
+   "species_id": 141
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    5.2854,
+    3.5491,
+    2.0508
+   ],
+   "bbox_max": [
+    2.6427,
+    1.9062,
+    1.7283
+   ],
+   "bbox_min": [
+    -2.6427,
+    -1.6429,
+    -0.3225
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 73884,
+   "skeleton_joints": 44,
+   "skins": 1,
+   "species_id": 142
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    25.9008,
+    14.0483,
+    20.2891
+   ],
+   "bbox_max": [
+    12.9504,
+    6.9634,
+    20.2891
+   ],
+   "bbox_min": [
+    -12.9504,
+    -7.0848,
+    0
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 8292,
+   "skeleton_joints": 0,
+   "skins": 0,
+   "species_id": 143
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    3.7064,
+    4.0185,
+    3.8309
+   ],
+   "bbox_max": [
+    1.8532,
+    3.3535,
+    1.7278
+   ],
+   "bbox_min": [
+    -1.8532,
+    -0.665,
+    -2.103
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 86756,
+   "skeleton_joints": 68,
+   "skins": 1,
+   "species_id": 144
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    3.1193,
+    1.7081,
+    2.0175
+   ],
+   "bbox_max": [
+    1.5597,
+    0.5414,
+    1.856
+   ],
+   "bbox_min": [
+    -1.5597,
+    -1.1666,
+    -0.1615
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 81696,
+   "skeleton_joints": 54,
+   "skins": 1,
+   "species_id": 145
+  },
+  {
+   "animation_clips": [
+    "faiyaa_10|bd_appear|Base Layer",
+    "PT_head|bd_appearloop|Base Layer"
+   ],
+   "bbox_dims": [
+    10.2004,
+    3.3629,
+    5.2442
+   ],
+   "bbox_max": [
+    5.0997,
+    3.3544,
+    2.1489
+   ],
+   "bbox_min": [
+    -5.1008,
+    -0.0084,
+    -3.0953
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression",
+    "KHR_materials_specular",
+    "KHR_texture_transform"
+   ],
+   "meshes": 3,
+   "size_bytes": 141340,
+   "skeleton_joints": 22,
+   "skins": 1,
+   "species_id": 146
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    0.3057,
+    0.3114,
+    1.7931
+   ],
+   "bbox_max": [
+    0.1529,
+    0.1425,
+    1.7957
+   ],
+   "bbox_min": [
+    -0.1529,
+    -0.1689,
+    0.0026
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 38528,
+   "skeleton_joints": 16,
+   "skins": 1,
+   "species_id": 147
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    0.4198,
+    0.5422,
+    4.2965
+   ],
+   "bbox_max": [
+    0.2099,
+    0.2126,
+    3.9877
+   ],
+   "bbox_min": [
+    -0.2099,
+    -0.3296,
+    -0.3089
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 49040,
+   "skeleton_joints": 24,
+   "skins": 1,
+   "species_id": 148
+  },
+  {
+   "animation_clips": [
+    "pm0149_00_00_00000_defaultwait01_loop",
+    "pm0149_00_00_00010_defaultidle01",
+    "pm0149_00_00_00021_turn_r090",
+    "pm0149_00_00_00024_turn_l090",
+    "pm0149_00_00_00030_walk01_loop",
+    "pm0149_00_00_00100_run01_loop",
+    "pm0149_00_00_00150_jumpup01_start",
+    "pm0149_00_00_00151_jumpup01_loop",
+    "pm0149_00_00_00152_jumpdown01_start",
+    "pm0149_00_00_00153_jumpdown01_loop",
+    "pm0149_00_00_00155_land02",
+    "pm0149_00_00_00270_rest01_start",
+    "pm0149_00_00_00271_rest01_loop",
+    "pm0149_00_00_00272_rest01_end",
+    "pm0149_00_00_00280_sleep01_start",
+    "pm0149_00_00_00281_sleep01_loop",
+    "pm0149_00_00_00282_sleep01_end",
+    "pm0149_00_00_00290_eat01_start",
+    "pm0149_00_00_00291_eat01_loop",
+    "pm0149_00_00_00292_eat01_end",
+    "pm0149_00_00_00293_eat02_start",
+    "pm0149_00_00_00294_eat02_loop",
+    "pm0149_00_00_00295_eat02_end",
+    "pm0149_00_00_00300_roar01",
+    "pm0149_00_00_00320_refresh01",
+    "pm0149_00_00_00550_glad01",
+    "pm0149_00_00_00560_notice01",
+    "pm0149_00_00_00563_hate01",
+    "pm0149_00_00_20000_defaultwait01_loop",
+    "pm0149_00_00_20001_battlewait01_loop",
+    "pm0149_00_00_20010_defaultidle01",
+    "pm0149_00_00_20011_defaultidle02",
+    "pm0149_00_00_20021_turn_r090",
+    "pm0149_00_00_20024_turn_l090",
+    "pm0149_00_00_20030_walk01_loop",
+    "pm0149_00_00_20100_run01_loop",
+    "pm0149_00_00_20145_stepout01_start",
+    "pm0149_00_00_20146_stepout01",
+    "pm0149_00_00_20147_stepout01_end",
+    "pm0149_00_00_20150_jumpup01_start",
+    "pm0149_00_00_20151_jumpup01_loop",
+    "pm0149_00_00_20152_jumpdown01_start",
+    "pm0149_00_00_20153_jumpdown01_loop",
+    "pm0149_00_00_20155_land02",
+    "pm0149_00_00_20300_roar01",
+    "pm0149_00_00_20400_attack01",
+    "pm0149_00_00_20410_attack02",
+    "pm0149_00_00_20450_rangeattack01",
+    "pm0149_00_00_20460_rangeattack02_start",
+    "pm0149_00_00_20461_rangeattack02_loop",
+    "pm0149_00_00_20462_rangeattack02_end",
+    "pm0149_00_00_20500_damage01",
+    "pm0149_00_00_20501_damage02",
+    "pm0149_00_00_20510_stun01_start",
+    "pm0149_00_00_20511_stun01_loop",
+    "pm0149_00_00_20512_stun01_end",
+    "pm0149_00_00_20520_down01_start",
+    "pm0149_00_00_20521_down01_loop",
+    "pm0149_00_00_20522_down01_end",
+    "pm0149_00_00_20560_notice01",
+    "pm0149_00_00_28000_eye01",
+    "pm0149_00_00_28100_mouth01"
+   ],
+   "bbox_dims": [
+    1.9263,
+    2.2772,
+    2.7682
+   ],
+   "bbox_max": [
+    0.9631,
+    2.2772,
+    0.5256
+   ],
+   "bbox_min": [
+    -0.9631,
+    0.0,
+    -2.2425
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression",
+    "KHR_materials_unlit"
+   ],
+   "meshes": 4,
+   "size_bytes": 5675848,
+   "skeleton_joints": 80,
+   "skins": 1,
+   "species_id": 149
+  },
+  {
+   "animation_clips": [
+    "pm0150_00_00_00000_defaultwait01_loop",
+    "pm0150_00_00_00001_battlewait01_loop",
+    "pm0150_00_00_00010_defaultidle01",
+    "pm0150_00_00_00011_defaultidle02",
+    "pm0150_00_00_00021_turn_r090",
+    "pm0150_00_00_00024_turn_l090",
+    "pm0150_00_00_00030_walk01_loop",
+    "pm0150_00_00_00100_run01_loop",
+    "pm0150_00_00_00145_stepout01_start",
+    "pm0150_00_00_00146_stepout01",
+    "pm0150_00_00_00147_stepout01_end",
+    "pm0150_00_00_00150_jumpup01_start",
+    "pm0150_00_00_00151_jumpup01_loop",
+    "pm0150_00_00_00152_jumpdown01_start",
+    "pm0150_00_00_00153_jumpdown01_loop",
+    "pm0150_00_00_00155_land02",
+    "pm0150_00_00_00280_sleep01_start",
+    "pm0150_00_00_00281_sleep01_loop",
+    "pm0150_00_00_00282_sleep01_end",
+    "pm0150_00_00_00290_eat01_start",
+    "pm0150_00_00_00291_eat01_loop",
+    "pm0150_00_00_00292_eat01_end",
+    "pm0150_00_00_00300_roar01",
+    "pm0150_00_00_00320_refresh01",
+    "pm0150_00_00_00400_attack01",
+    "pm0150_00_00_00410_attack02",
+    "pm0150_00_00_00450_rangeattack01",
+    "pm0150_00_00_00460_rangeattack02_start",
+    "pm0150_00_00_00461_rangeattack02_loop",
+    "pm0150_00_00_00462_rangeattack02_end",
+    "pm0150_00_00_00500_damage01",
+    "pm0150_00_00_00501_damage02",
+    "pm0150_00_00_00510_stun01_start",
+    "pm0150_00_00_00511_stun01_loop",
+    "pm0150_00_00_00512_stun01_end",
+    "pm0150_00_00_00520_down01_start",
+    "pm0150_00_00_00521_down01_loop",
+    "pm0150_00_00_00522_down01_end",
+    "pm0150_00_00_00550_glad01",
+    "pm0150_00_00_00560_notice01",
+    "pm0150_00_00_00563_hate01",
+    "pm0150_00_00_08000_eye01",
+    "pm0150_00_00_08100_mouth01",
+    "pm0150_00_00_20000_defaultwait01_loop",
+    "pm0150_00_00_20010_defaultidle01",
+    "pm0150_00_00_20021_turn_r090",
+    "pm0150_00_00_20024_turn_l090",
+    "pm0150_00_00_20030_walk01_loop",
+    "pm0150_00_00_20100_run01_loop",
+    "pm0150_00_00_20145_stepout01_start",
+    "pm0150_00_00_20146_stepout01",
+    "pm0150_00_00_20147_stepout01_end",
+    "pm0150_00_00_20150_jumpup01_start",
+    "pm0150_00_00_20151_jumpup01_loop",
+    "pm0150_00_00_20152_jumpdown01_start",
+    "pm0150_00_00_20153_jumpdown01_loop",
+    "pm0150_00_00_20155_land02",
+    "pm0150_00_00_20300_roar01",
+    "pm0150_00_00_20400_attack01",
+    "pm0150_00_00_20460_rangeattack02_start",
+    "pm0150_00_00_20461_rangeattack02_loop",
+    "pm0150_00_00_20462_rangeattack02_end",
+    "pm0150_00_00_20500_damage01",
+    "pm0150_00_00_20501_damage02",
+    "pm0150_00_00_20510_stun01_start",
+    "pm0150_00_00_20511_stun01_loop",
+    "pm0150_00_00_20512_stun01_end",
+    "pm0150_00_00_20520_down01_start",
+    "pm0150_00_00_20521_down01_loop",
+    "pm0150_00_00_20522_down01_end",
+    "pm0150_00_00_20560_notice01"
+   ],
+   "bbox_dims": [
+    1.7317,
+    2.9173,
+    3.1225
+   ],
+   "bbox_max": [
+    0.8659,
+    2.0447,
+    0.2247
+   ],
+   "bbox_min": [
+    -0.8659,
+    -0.8726,
+    -2.8979
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression",
+    "KHR_materials_unlit",
+    "KHR_texture_transform"
+   ],
+   "meshes": 4,
+   "size_bytes": 7600268,
+   "skeleton_joints": 88,
+   "skins": 1,
+   "species_id": 150
+  },
+  {
+   "animation_clips": [],
+   "bbox_dims": [
+    0.2123,
+    0.8324,
+    0.4273
+   ],
+   "bbox_max": [
+    0.1062,
+    0.6844,
+    0.4123
+   ],
+   "bbox_min": [
+    -0.1062,
+    -0.148,
+    -0.015
+   ],
+   "exists": true,
+   "extensions": [
+    "EXT_texture_webp",
+    "KHR_draco_mesh_compression"
+   ],
+   "meshes": 1,
+   "size_bytes": 52600,
+   "skeleton_joints": 28,
+   "skins": 1,
+   "species_id": 151
+  }
+ ],
+ "schema": "pokebio.model_probe/v1"
+}

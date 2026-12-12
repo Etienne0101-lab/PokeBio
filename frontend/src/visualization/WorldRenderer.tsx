@@ -2,7 +2,7 @@
 // Displays the world's RENDER geometry (terrain, water, habitat objects)
 // and the simulation-authoritative agent state. The renderer never
 // decides behaviour: positions come from the sim's render-state DTO.
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { HabitatObjects } from './HabitatObjects'
@@ -11,6 +11,7 @@ import { NavigationOverlay } from './NavigationOverlay'
 import { EnvironmentalEffects } from './EnvironmentalEffects'
 import { DayNightSky } from './DayNightSky'
 import { livePalette, useDayNight } from '../lib/daynight'
+import { AutonomousOrganisms } from '../organism3d/bridge/AutonomousOrganisms'
 import type { WorldAgentState, WorldData } from './worldTypes'
 
 function Terrain({ world }: { world: WorldData }) {
@@ -43,15 +44,19 @@ function Terrain({ world }: { world: WorldData }) {
   )
 }
 
-export function WorldRenderer({ world, agents, showNav = false, selectedId, onSelectAgent }: {
+export function WorldRenderer({ world, agents, showNav = false, selectedId, onSelectAgent, autonomous = false }: {
   world: WorldData
   agents: WorldAgentState[]
   showNav?: boolean
   selectedId?: string | null
   onSelectAgent?: (id: string) => void
+  /** Autonomous client-side movement between sim ticks (organism3d).
+   *  Off = previous static billboard behaviour, unchanged. */
+  autonomous?: boolean
 }) {
   const waterLevel = world.sim_geometry.water_level_m
   const precip = Number(world.weather?.precipitation ?? 0.2)
+  const [modelsEnabled, setModelsEnabled] = useState(true)
   const setBackendDayNight = useDayNight((s) => s.setBackendDayNight)
   // Backend day/night state, when supplied, drives the shared engine;
   // otherwise the labelled local preview cycle runs.
@@ -59,17 +64,41 @@ export function WorldRenderer({ world, agents, showNav = false, selectedId, onSe
     if (world.daynight) setBackendDayNight(world)
   }, [world, setBackendDayNight])
   return (
-    <Canvas camera={{ position: [90, 70, 110], fov: 50 }} style={{ height: 480 }}>
-      <DayNightSky radius={170} />
-      <Terrain world={world} />
-      <mesh position={[0, waterLevel, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[240, 240]} />
-        <meshStandardMaterial color="#1e88e5" transparent opacity={0.55} />
-      </mesh>
-      <HabitatObjects entities={world.entities} />
-      <OrganismRenderer agents={agents} selectedId={selectedId} onSelect={onSelectAgent} />
-      <NavigationOverlay world={world} visible={showNav} />
-      <EnvironmentalEffects precipitation={precip} drought={world.drought_factor} />
-    </Canvas>
+    <div style={{ position: 'relative' }}>
+      <button
+        type="button"
+        onClick={() => setModelsEnabled((v) => !v)}
+        aria-pressed={modelsEnabled}
+        title="Toggle 3D organism models (artwork billboards when off or unreachable)"
+        style={{
+          position: 'absolute', top: 8, right: 8, zIndex: 2,
+          padding: '4px 10px', borderRadius: 999, fontSize: 12,
+          border: '1px solid rgba(255,255,255,0.35)',
+          background: modelsEnabled ? 'rgba(46,93,51,0.85)' : 'rgba(20,24,32,0.75)',
+          color: '#fff', cursor: 'pointer',
+        }}
+      >
+        3D models {modelsEnabled ? 'on' : 'off'}
+      </button>
+      <Canvas camera={{ position: [90, 70, 110], fov: 50 }} style={{ height: 480 }}>
+        <DayNightSky radius={170} />
+        <Terrain world={world} />
+        <mesh position={[0, waterLevel, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[240, 240]} />
+          <meshStandardMaterial color="#1e88e5" transparent opacity={0.55} />
+        </mesh>
+        <HabitatObjects entities={world.entities} />
+        {autonomous
+          ? <AutonomousOrganisms world={world} agents={agents} selectedId={selectedId} onSelect={onSelectAgent} modelsEnabled={modelsEnabled} />
+          : (
+            <OrganismRenderer
+              agents={agents} selectedId={selectedId} onSelect={onSelectAgent}
+              modelsEnabled={modelsEnabled}
+            />
+          )}
+        <NavigationOverlay world={world} visible={showNav} />
+        <EnvironmentalEffects precipitation={precip} drought={world.drought_factor} />
+      </Canvas>
+    </div>
   )
 }

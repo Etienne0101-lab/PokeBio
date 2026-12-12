@@ -3,7 +3,7 @@ import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .routers import ai, analogues, behavior, biology, exports, habitats, organisms, physiology, pokemon, simulations
+from .routers import ai, analogues, behavior, biology, exports, habitats, models, organisms, physiology, pokemon, simulations
 from .autopoiesis import autopoiesis_api
 from .canonical_evolution import canonical_evolution_api
 from .evolution import evolution_api
@@ -24,7 +24,7 @@ app.add_middleware(
     allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 
 for r in (pokemon, biology, analogues, organisms, physiology, behavior,
-          habitats, simulations, exports, ai):
+          habitats, simulations, exports, ai, models):
     app.include_router(r.router, prefix="/api/v1")
 app.include_router(autopoiesis_api.router, prefix="/api/v1")
 app.include_router(evolution_api.router, prefix="/api/v1")

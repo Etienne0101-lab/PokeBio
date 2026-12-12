@@ -26,6 +26,7 @@ export default function WorldForgeStudio() {
   const [metrics, setMetrics] = useState<Record<string, unknown> | null>(null)
   const [population, setPopulation] = useState<Record<string, number>>(DEFAULT_POPULATION)
   const [showNav, setShowNav] = useState(false)
+  const [autonomous, setAutonomous] = useState(true)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [drought, setDrought] = useState<{ baseline: Record<string, unknown>; drought: Record<string, unknown>; shifts: Record<string, unknown> } | null>(null)
   const [loadError, setLoadError] = useState('')
@@ -62,9 +63,12 @@ export default function WorldForgeStudio() {
         <div className="mt-4 rounded border border-graphite-700 bg-graphite-800 p-2">
           <div className="mb-2 flex items-center justify-between">
             <h2 className="font-semibold">{world.name} <span className="text-xs text-gray-400">· {world.biome} · {world.entities.length} entities · {world.zones.length} zones · provider: local (procedural demo)</span></h2>
-            <label className="text-xs"><input type="checkbox" checked={showNav} onChange={(e) => setShowNav(e.target.checked)} /> Show nav / resource overlay</label>
+            <span className="flex flex-wrap gap-3">
+              <label className="text-xs"><input type="checkbox" checked={autonomous} onChange={(e) => setAutonomous(e.target.checked)} /> Autonomous movement</label>
+              <label className="text-xs"><input type="checkbox" checked={showNav} onChange={(e) => setShowNav(e.target.checked)} /> Show nav / resource overlay</label>
+            </span>
           </div>
-          <WorldRenderer world={world} agents={agents} showNav={showNav} selectedId={selectedId} onSelectAgent={setSelectedId} />
+          <WorldRenderer world={world} agents={agents} showNav={showNav} selectedId={selectedId} onSelectAgent={setSelectedId} autonomous={autonomous} />
           <div className="mt-2 flex gap-2">
             <button onClick={runDrought} className="rounded bg-amber-700 px-4 py-1 text-sm font-semibold">Run drought experiment</button>
             <span className="text-xs text-gray-400 self-center">Drought: water and food decline, organisms shift to remaining water and shelter, competition rises — measured, not asserted.</span>
