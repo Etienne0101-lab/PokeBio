@@ -1,0 +1,131 @@
+"""Prompt building, response validation, and the inference router.
+
+The hosted model is an occasional interpreter: it receives the compact
+species kernel + current context (not a rediscovery of the species) and
+must return structured JSON. Malformed output is rejected, never
+patched up and presented as valid.
+"""
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from ..models.traits import RESPONSES, TRAITS, IndividualPersonality
+from ..synthesis.kernels import get_kernel
+from .provider_interface import PROVIDERS, InferenceError, provider_status
+
+
+def build_messages(species: str, context: str,
+                   individual: IndividualPersonality | None = None
+                   ) -> list[dict[str, str]]:
+    kernel = get_kernel(species)
+    kernel_summary = ({"baseline_traits": kernel.baseline_traits,
+                       "behavioral_tendencies": kernel.behavioral_tendencies,
+                       "confidence": kernel.confidence}
+                      if kernel else {})
+    individual_summary = ({"traits": individual.traits,
+                           "disposition": individual.disposition,
+                           "mood": {k: v for k, v in
+                                    individual.mood.intensities.items() if v > 0.05}}
+                          if individual else None)
+    system = (
+        "You are the interpretation consultant for POKÉBIO's Personality "
+        "Intelligence Layer. The organism is not a chatbot; interpret how "
+        "its personality would tend to respond. Personality never overrides "
+        "physiology. Kernel values are model parameters, not canon — do "
+        "not claim otherwise. Reply with ONLY a JSON object: "
+        '{"interpretation": str, "suggested_response": one of '
+        f"{list(RESPONSES)}, \"confidence\": 0..1, "
+        '"rationale_traits": [trait names]}.')
+    user = json.dumps({"species": species, "kernel": kernel_summary,
+                       "individual": individual_summary, "context": context})
+    return [{"role": "system", "content": system},
+            {"role": "user", "content": user}]
+
+
+def validate_interpretation(raw: str) -> dict[str, Any]:
+    """Parse + validate structured provider output. Raises ValueError on
+    anything malformed — callers must not present it as an interpretation."""
+    text = raw.strip()
+    if text.startswith("```"):
+        text = text.strip("`")
+        if text.startswith("json"):
+            text = text[4:]
+    try:
+        data = json.loads(text)
+    except (json.JSONDecodeError, TypeError) as exc:
+        raise ValueError(f"provider output is not JSON: {exc}") from exc
+    if not isinstance(data, dict):
+        raise ValueError("provider output is not a JSON object")
+    interpretation = data.get("interpretation")
+    if not isinstance(interpretation, str) or not interpretation.strip():
+        raise ValueError("missing interpretation text")
+    response = data.get("suggested_response")
+    if response not in RESPONSES:
+        raise ValueError(f"suggested_response {response!r} not in {RESPONSES}")
+    confidence = data.get("confidence")
+    if not isinstance(confidence, (int, float)) or not 0.0 <= confidence <= 1.0:
+        raise ValueError("confidence must be a number in 0..1")
+    rationale = data.get("rationale_traits", [])
+    if not isinstance(rationale, list) or any(r not in TRAITS for r in rationale):
+        raise ValueError("rationale_traits must be known trait names")
+    return {"interpretation": interpretation.strip(),
+            "suggested_response": response,
+            "confidence": float(confidence),
+            "rationale_traits": rationale}
+
+
+def local_fallback(species: str, context: str,
+                   individual: IndividualPersonality | None = None,
+                   reason: str = "no inference provider configured"
+                   ) -> dict[str, Any]:
+    """Rule-based interpretation from kernel + individual traits.
+    Always labelled as local fallback — never dressed up as AI output."""
+    from ..engines.dynamics import encounter_scores
+    from ..models.traits import Encounter
+    from ..engines.generator import generate_individual
+    kernel = get_kernel(species)
+    subject = individual or generate_individual(species, seed=42, index=0)
+    scores = encounter_scores(subject, Encounter(description=context))
+    response = max(scores, key=scores.get)
+    top_traits = sorted(subject.traits.items(), key=lambda kv: -kv[1])[:3]
+    tendencies = ", ".join(kernel.behavioral_tendencies) if kernel else "unknown"
+    return {
+        "interpretation": (
+            f"Local rule-based reading: a {species} individual led by "
+            f"{', '.join(f'{t} {v:.2f}' for t, v in top_traits)} "
+            f"(species tendencies: {tendencies}) would most likely "
+            f"{response.replace('_', ' ')} in this situation. "
+            f"Context considered: {context[:200]}"),
+        "suggested_response": response,
+        "confidence": 0.35,
+        "rationale_traits": [t for t, _ in top_traits],
+        "source": "local_fallback",
+        "provider": None, "model": None,
+        "label": "LOCAL FALLBACK — not an AI model response",
+        "fallback_reason": reason,
+    }
+
+
+def interpret(species: str, context: str,
+              individual: IndividualPersonality | None = None) -> dict[str, Any]:
+    """Try configured providers in order; fall back (labelled) otherwise."""
+    messages = build_messages(species, context, individual)
+    errors = []
+    for provider in PROVIDERS:
+        if not provider.configured():
+            continue
+        try:
+            result = validate_interpretation(provider.complete(messages))
+            return {**result, "source": "hosted_inference",
+                    "provider": provider.name, "model": provider.model(),
+                    "label": f"Hosted inference via {provider.name}"}
+        except (InferenceError, ValueError) as exc:
+            errors.append(f"{provider.name}: {exc}")
+    reason = ("; ".join(errors) if errors
+              else "no inference provider configured")
+    return local_fallback(species, context, individual, reason=reason)
+
+
+__all__ = ["build_messages", "validate_interpretation", "local_fallback",
+           "interpret", "provider_status"]
