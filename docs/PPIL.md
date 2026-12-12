@@ -286,13 +286,111 @@ behaves that way.
   licence-gated and un-ingested (above).
 - **Persistence is opt-in** via `PPIL_DATA_DIR`; without it, registry
   and memory reset on restart as before.
-- **Ecosystem personalities are opt-in** and behaviour-tilting only:
-  they do not yet learn from simulation experience tick-by-tick, and
-  offspring personalities are generated fresh rather than inherited
-  from sim parents (heredity exists in PPIL; wiring it into sim
-  breeding is the next integration step).
+- **Ecosystem personalities are opt-in.** With `personalities=True`
+  they now learn tick-by-tick from sim outcomes, learn socially from
+  companions periodically, and offspring inherit personality from
+  their sim parents (PPIL 1.3, below).
 - **Live inference** requires Stephen's own provider keys in the
   backend environment; without them `/interpret` serves the labelled
   local fallback. (Verified live 2026-12-11 via Cloudflare Workers
   AI through the vault connector; backend-env wiring is Stephen's
   step.)
+
+## PPIL 1.3 — tick learning, sim inheritance, day/night (2026-12-12)
+
+- **Tick-by-tick learning** (`engines/tick_learning.py`): with
+  `personalities=True`, attached agents learn every tick from feeding,
+  threat/injury, social proximity, rest quality and circadian
+  alignment — small bounded in-place deltas, adaptation pressure
+  crystallizing through the governed registry, significant events
+  recorded to memory (persisted when `PPIL_DATA_DIR` is set).
+  `learning_fraction` selects a deterministic slice ("some
+  personalities"); social-learning ticks run every
+  `social_learning_interval` ticks toward the nearest conspecific.
+- **Parent inheritance in sim**: offspring born in the simulation
+  inherit personality from their actual sim parents via the heredity
+  engine (core mid-parent + segregation, emergent inheritance,
+  mutation, BOLD/SOC genome modulation read-only, `parent_ids`
+  recorded). Seeded lazy-attach remains the fallback.
+- **Day/night engine** (`simulation/daynight.py`, opt-in
+  `day_night=True` or `{cycle_ticks, start_hour}`): fluid circadian
+  phase (solar elevation sine, light smoothstep, smooth phase
+  weights — no step changes), precomputed 1440-entry lookup tables
+  with interpolation (O(1) per agent per tick, no trig in the hot
+  loop), per-species chronotypes for all 151 (curated overrides +
+  lexicon over repo flavor/habitat/type data, provenance +
+  confidence), fluid sleep/waking state machine with automated
+  waking routines (stretch/forage/socialize by personality), sleep
+  metabolic suppression, and need-gated sleep utility (hunger/thirst
+  override sleepiness; threat arouses — instinct/physiology remain
+  hard constraints).
+- **Parity**: all of the above default off / follow `personalities`;
+  Living Forest OFF remains bit-identical (11/8/106, 200 steps
+  seed 42). API: `GET /personality/chronotypes[/{species}]`;
+  `POST /simulations` accepts `personalities`, `day_night`, etc.
+- Demo: `backend/scripts/ppil_daynight_demo.py` (48h mixed
+  chronotypes). Limits: chronotypes are model parameters, not
+  canon; lifecycle/reproduce phase evaluation still precedes the
+  sleep update within a tick; cathemeral species doze in bouts
+  rather than deep-sleeping.
+
+## PPIL 1.4 — canonical trait ledger + governed merge (2026-12-12)
+
+Stephen's directive: a governed merge between the API trait registry
+and the sim-world trait registry — mitigating the determinism
+isolation while encouraging full-stack generative determinism.
+
+- **Canonical ledger** (`models/trait_ledger.py`): when
+  `PPIL_DATA_DIR` is set, an append-only event log
+  (`trait_ledger.jsonl`) is the source of truth for the governed
+  trait vocabulary. Events: `candidate_registered`, `evidence_added`,
+  `trait_accepted`, `trait_crystallized`, `merge_applied`,
+  `merge_conflict`, `conflict_resolved`, `inference_recorded`, each
+  with sequence number (logical clock), source
+  (`api_inference|api_manual|world_experience|world_social|
+  world_heredity|merge`), payload and provenance. Both registries
+  are materialized projections: `ledger.replay()` projects a
+  `TraitRegistry`, and the ledger version is `(seq, content_hash)`.
+  Same event log → same registry and hash, bit for bit. A pre-ledger
+  registry file seeds the ledger as an adoption snapshot on first
+  startup; corrupt ledger lines are skipped with a warning.
+- **Generative inputs are auditable**: every interpretation appends
+  an `inference_recorded` event (prompt hash, provider, model,
+  validator outcome, candidates proposed) plus diff events for any
+  candidate registration/evidence/promotion it caused. Encounter
+  experience crystallization and explicit trait acceptance append
+  events too. With persistence off, all hooks are no-ops and
+  behaviour is exactly as before.
+- **Governed three-way merge** (`merge_registries(base, a, b)`):
+  CRDT-like and deterministic. Evidence combines three-way without
+  double-counting shared base evidence; acceptance is monotonic
+  (accepted never demotes; threshold promotion applies to merged
+  evidence); provenance and species scope union (empty scope =
+  general coverage); description variants are preserved. Genuine
+  conflicts — both sides changed the same field (e.g. `locus_link`)
+  away from base to different values — keep the base value and are
+  recorded as `merge_conflict` events awaiting explicit resolution,
+  never auto-resolved silently. Tested properties: commutativity,
+  idempotence, monotonicity.
+- **Snapshot isolation (determinism contract)**: a simulation or
+  automation run pins a ledger version at start and works on that
+  snapshot registry; merges apply only at run boundaries, never
+  mid-run. Automation boundary protocol: governed merge of API
+  projection + prior world registry against the stored common base →
+  pinned snapshot → run → world diff events append → end-of-run merge
+  combining API-side events accrued during the run → persist ledger,
+  merged registry, and the new merge base in world state.
+  Reproducibility: seed + ledger version + inference event log
+  replay the same generative inputs and registry.
+- **API**: `GET /personality/traits` gains `ledger_version` and
+  `pending_conflicts`; `POST /personality/traits/merge` govern-merges
+  a submitted registry projection (or the current API registry) into
+  the ledger; `POST /personality/traits/conflicts/resolve` records an
+  explicit conflict resolution. Merge/resolve return 409 when the
+  ledger is not enabled. Warm containers reload the ledger when
+  another container appended (file-size check) and re-project.
+- **Limits**: evidence deltas from two sides are assumed independent
+  beyond the shared base (three-way merge cannot distinguish the same
+  evidence recorded twice on both sides from two independent pieces);
+  conflict resolution is explicit and manual by design; the ledger
+  grows append-only (merge snapshots included) with no compaction yet.

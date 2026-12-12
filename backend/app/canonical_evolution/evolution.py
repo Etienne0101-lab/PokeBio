@@ -262,3 +262,31 @@ def evolution_events(organism_id: str | None = None) -> list[dict[str, Any]]:
 def clear_events() -> None:
     _EVOLUTION_EVENTS.clear()
     _ORGANISMS.clear()
+
+
+# -- persistence hooks (automation layer, additive) --------------------
+def export_registry() -> dict[str, Any]:
+    """Serialize canonical-evolution organisms + events for storage."""
+    return {
+        "organisms": {oid: dict(record)
+                      for oid, record in _ORGANISMS.items()},
+        "events": [dict(e) for e in _EVOLUTION_EVENTS],
+    }
+
+
+def import_registry(data: dict[str, Any]) -> int:
+    """Restore exported registry state. Returns organisms restored.
+
+    Existing in-process records win on id collision; events are
+    merged without duplicates."""
+    if not isinstance(data, dict):
+        return 0
+    restored = 0
+    for oid, record in (data.get("organisms") or {}).items():
+        if oid not in _ORGANISMS and isinstance(record, dict):
+            _ORGANISMS[str(oid)] = dict(record)
+            restored += 1
+    for event in data.get("events") or []:
+        if isinstance(event, dict) and event not in _EVOLUTION_EVENTS:
+            _EVOLUTION_EVENTS.append(dict(event))
+    return restored

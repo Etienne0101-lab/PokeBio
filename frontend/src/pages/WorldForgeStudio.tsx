@@ -14,6 +14,8 @@ import { PopulationManager, LIVING_FOREST_DEFAULTS } from '../components/worldfo
 import { LiveSimulation } from '../components/worldforge/LiveSimulation'
 import { EcologicalAnalytics } from '../components/worldforge/EcologicalAnalytics'
 import { GlbWorldViewer } from '../components/worldforge/GlbWorldViewer'
+import { DayNightClock } from '../components/daynight/DayNightClock'
+import { useDayNight } from '../lib/daynight'
 
 const DEFAULT_POPULATION: Record<string, number> = Object.fromEntries(
   Object.entries(LIVING_FOREST_DEFAULTS).map(([s, m]) => [s, m.count]))
@@ -27,6 +29,7 @@ export default function WorldForgeStudio() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [drought, setDrought] = useState<{ baseline: Record<string, unknown>; drought: Record<string, unknown>; shifts: Record<string, unknown> } | null>(null)
   const [loadError, setLoadError] = useState('')
+  const setBackendDayNight = useDayNight((s) => s.setBackendDayNight)
 
   useEffect(() => {
     api.getWorld('living-forest')
@@ -52,6 +55,9 @@ export default function WorldForgeStudio() {
         POKÉBIO makes it alive — physiology, behaviour and ecology decide what happens in it.
       </p>
       {loadError && <p className="mt-2 rounded bg-amber-900 p-2 text-sm">{loadError}</p>}
+      <div className="mt-4">
+        <DayNightClock />
+      </div>
       {world && (
         <div className="mt-4 rounded border border-graphite-700 bg-graphite-800 p-2">
           <div className="mb-2 flex items-center justify-between">
@@ -70,7 +76,11 @@ export default function WorldForgeStudio() {
         <HabitatEditor world={world} />
         <PopulationManager population={population} onChange={setPopulation} />
         <LiveSimulation worldId={world?.id ?? 'living-forest'} population={population} agents={agents}
-          onRun={(r) => { setAgents(r.render_state.agents); setMetrics(r.metrics) }} />
+          onRun={(r) => {
+            setAgents(r.render_state.agents); setMetrics(r.metrics)
+            // Backend day/night state (when supplied) drives the sky/clock.
+            setBackendDayNight(r.render_state) || setBackendDayNight(r.metrics) || setBackendDayNight(r)
+          }} />
       </div>
       <div className="mt-4">
         <EcologicalAnalytics agents={agents} metrics={metrics} drought={drought} />

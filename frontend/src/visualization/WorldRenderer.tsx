@@ -2,16 +2,24 @@
 // Displays the world's RENDER geometry (terrain, water, habitat objects)
 // and the simulation-authoritative agent state. The renderer never
 // decides behaviour: positions come from the sim's render-state DTO.
-import { useMemo } from 'react'
-import { Canvas } from '@react-three/fiber'
+import { useEffect, useMemo, useRef } from 'react'
+import { Canvas, useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { HabitatObjects } from './HabitatObjects'
 import { OrganismRenderer } from './OrganismRenderer'
 import { NavigationOverlay } from './NavigationOverlay'
 import { EnvironmentalEffects } from './EnvironmentalEffects'
+import { DayNightSky } from './DayNightSky'
+import { livePalette, useDayNight } from '../lib/daynight'
 import type { WorldAgentState, WorldData } from './worldTypes'
 
 function Terrain({ world }: { world: WorldData }) {
+  const material = useRef<THREE.MeshStandardMaterial>(null)
+  // Ground tint follows the fluid day/night palette (moonlit at night,
+  // warm at dawn/dusk) without React re-renders.
+  useFrame(() => {
+    material.current?.color.set(livePalette.groundTint)
+  })
   const geometry = useMemo(() => {
     const hf = world.sim_geometry.heightfield
     const n = hf.length || 2
@@ -30,7 +38,7 @@ function Terrain({ world }: { world: WorldData }) {
   }, [world])
   return (
     <mesh geometry={geometry} rotation={[-Math.PI / 2, 0, 0]}>
-      <meshStandardMaterial color="#2e5d33" flatShading />
+      <meshStandardMaterial ref={material} color="#2e5d33" flatShading />
     </mesh>
   )
 }
@@ -44,10 +52,15 @@ export function WorldRenderer({ world, agents, showNav = false, selectedId, onSe
 }) {
   const waterLevel = world.sim_geometry.water_level_m
   const precip = Number(world.weather?.precipitation ?? 0.2)
+  const setBackendDayNight = useDayNight((s) => s.setBackendDayNight)
+  // Backend day/night state, when supplied, drives the shared engine;
+  // otherwise the labelled local preview cycle runs.
+  useEffect(() => {
+    if (world.daynight) setBackendDayNight(world)
+  }, [world, setBackendDayNight])
   return (
     <Canvas camera={{ position: [90, 70, 110], fov: 50 }} style={{ height: 480 }}>
-      <ambientLight intensity={0.55} />
-      <directionalLight position={[60, 80, 40]} intensity={1.1} />
+      <DayNightSky radius={170} />
       <Terrain world={world} />
       <mesh position={[0, waterLevel, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[240, 240]} />

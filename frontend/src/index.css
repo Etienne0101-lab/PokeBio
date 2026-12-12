@@ -4,3 +4,38 @@
 
 body { background: #0d1117; color: #e6edf3; font-family: ui-sans-serif, system-ui, sans-serif; }
 a { color: #58a6ff; }
+
+/* Day/night engine variables — updated per frame by lib/daynight.ts.
+   Defaults match a mid-morning sky so first paint is never blank. */
+:root {
+  --dn-sky-top: rgb(74, 144, 196);
+  --dn-sky-horizon: rgb(207, 232, 245);
+  --dn-fog: rgb(168, 200, 220);
+  --dn-light: 0.8;
+}
+
+/* Fluid sky gradient for clock strips and scene backdrops. The
+   variables themselves are lerped by the engine, so no CSS
+   transition is needed (and none should fight the rAF loop). */
+.dn-sky {
+  background: linear-gradient(
+    to bottom,
+    var(--dn-sky-top) 0%,
+    var(--dn-sky-horizon) 78%,
+    var(--dn-fog) 100%
+  );
+}
+
+/* Gentle Zzz drift on asleep badges. */
+@keyframes dn-zzz-float {
+  0%, 100% { transform: translateY(0); opacity: 0.75; }
+  50% { transform: translateY(-2px); opacity: 1; }
+}
+.dn-zzz {
+  display: inline-block;
+  animation: dn-zzz-float 2.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dn-zzz { animation: none; }
+}

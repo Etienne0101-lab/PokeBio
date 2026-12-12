@@ -247,6 +247,26 @@ export const api = {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name, reason }),
     }).then(async (r) => { if (!r.ok) throw new Error(await r.text()); return r.json() }),
+  // Governed trait-ledger merge between the API registry and the
+  // sim-world registry. Conflicts are surfaced for explicit
+  // resolution, never auto-resolved. Endpoints may not exist on
+  // older backends — callers must handle 404/405 honestly.
+  personalityMergeTraits: () =>
+    fetch(`${API_BASE}/personality/traits/merge`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    }).then(async (r) => {
+      if (!r.ok) throw new Error(`${r.status} ${await r.text()}`)
+      return r.json()
+    }),
+  personalityResolveTraitConflict: (payload: Record<string, unknown>) =>
+    fetch(`${API_BASE}/personality/traits/conflicts/resolve`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }).then(async (r) => {
+      if (!r.ok) throw new Error(`${r.status} ${await r.text()}`)
+      return r.json()
+    }),
   canonicalSyncChains: (limit = 10, offset = 0) =>
     fetch(`${API_BASE}/canonical-evolution/chains/sync`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },

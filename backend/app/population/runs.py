@@ -318,3 +318,36 @@ def get_run(run_id: str | None = None) -> PopulationRunResult | None:
 
 def list_runs() -> list[str]:
     return list(_RUNS)
+
+
+# -- persistence hooks (automation layer, additive) --------------------
+def export_runs() -> dict[str, Any]:
+    """Serialize the in-memory run registry for durable storage."""
+    return {
+        "latest_run_id": _LATEST_RUN_ID,
+        "runs": {run_id: result.model_dump(mode="json")
+                 for run_id, result in _RUNS.items()},
+    }
+
+
+def import_runs(data: dict[str, Any]) -> int:
+    """Restore exported runs into the registry. Returns count restored.
+
+    Existing in-process runs win on id collision (a live run in this
+    container is newer than the persisted snapshot)."""
+    global _LATEST_RUN_ID
+    if not isinstance(data, dict):
+        return 0
+    restored = 0
+    for run_id, raw in (data.get("runs") or {}).items():
+        if run_id in _RUNS or not isinstance(raw, dict):
+            continue
+        try:
+            _RUNS[str(run_id)] = PopulationRunResult.model_validate(raw)
+            restored += 1
+        except Exception:
+            continue
+    latest = data.get("latest_run_id")
+    if _LATEST_RUN_ID is None and latest in _RUNS:
+        _LATEST_RUN_ID = str(latest)
+    return restored

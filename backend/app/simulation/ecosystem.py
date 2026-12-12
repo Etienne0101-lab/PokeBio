@@ -92,6 +92,12 @@ class Agent:
     # the agent's IndividualPersonality. None by default — behaviour
     # choice is then bit-identical to before.
     personality: Any = None
+    # PPIL 1.3 day/night (opt-in, only when day_night=True): fluid
+    # SleepState + species chronotype. None by default.
+    sleep_state: Any = None
+    chronotype: str | None = None
+    # Transient per-tick social proximity (tick learning signals).
+    tick_social_ids: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         d = {"id": self.id, "species": self.species, "x": round(self.x, 2),
@@ -113,7 +119,15 @@ class Agent:
             d["personality"] = {
                 "individual_id": self.personality.individual_id,
                 "traits": self.personality.traits,
-                "emergent_traits": self.personality.emergent_traits}
+                "emergent_traits": self.personality.emergent_traits,
+                "disposition": self.personality.disposition,
+                "parent_ids": list(self.personality.parent_ids),
+                "experience_count": self.personality.experience_count}
+        if self.sleep_state is not None:
+            traits = (self.personality.traits
+                      if self.personality is not None else None)
+            d["chronotype"] = self.chronotype
+            d["sleep"] = self.sleep_state.to_dict(traits)
         return d
 
 
@@ -127,7 +141,14 @@ class EcosystemModel:
                  climate_zones: list[dict[str, Any]] | None = None,
                  canonical_evolution: dict[str, dict[str, Any]] | None = None,
                  senescence: bool = False,
-                 personalities: bool = False):
+                 personalities: bool = False,
+                 personality_learning: bool | None = None,
+                 learning_fraction: float = 1.0,
+                 social_learning_interval: int = 10,
+                 day_night: bool | dict[str, Any] = False,
+                 cycle_ticks: int = 240,
+                 start_hour: float = 8.0,
+                 trait_registry: Any = None):
         """autopoiesis=True enables the v1.1 lifecycle (phases emerge,
         dormancy throttles, mutations are proposed/evaluated at
         boundaries, reproduction spawns inheriting offspring, deaths
@@ -161,7 +182,25 @@ class EcosystemModel:
         personalities (PPIL 1.2, optional): when True, each agent
         carries a seeded IndividualPersonality and behaviour choice
         runs through the PPIL utility modifier (instinct/physiology
-        remain hard constraints). Default False: bit-identical."""
+        remain hard constraints). Default False: bit-identical.
+        personality_learning (PPIL 1.3, optional): tick-by-tick
+        learning + social-learning ticks + offspring inheriting
+        personality from sim parents. None (default) = follows
+        personalities. learning_fraction: deterministic slice of
+        attached agents that learn ("some personalities").
+        day_night (PPIL 1.3, optional): fluid circadian cycle —
+        light level, chronotype activity drive, sleep/waking
+        routines. True or {cycle_ticks, start_hour}. Default
+        False: the legacy sinusoidal light is untouched and no
+        sleep state exists — bit-identical.
+        trait_registry (optional): the PPIL TraitRegistry this
+        model owns. Default None + personalities=True = a FRESH
+        registry per model, so tick-learning crystallization in one
+        run can never leak into another run's generation through
+        the process-global REGISTRY (determinism isolation,
+        2026-12-12). Pass an explicit registry to share/restore
+        one (automation persistence). Unused when personalities
+        is False (parity path untouched)."""
         # Normalize first: evolution implies the lifecycle, so every
         # later `if autopoiesis:` in this constructor sees it.
         autopoiesis = autopoiesis or evolution
@@ -194,6 +233,35 @@ class EcosystemModel:
         self.canonical_evolution_events: list[dict[str, Any]] = []
         # PPIL 1.2 personalities (inert when False).
         self.personalities = personalities
+        # Owned trait registry (isolation fix): never the
+        # process-global REGISTRY unless a caller passes it in.
+        self.trait_registry = trait_registry
+        if self.personalities and self.trait_registry is None:
+            from ..personality.models.trait_registry import TraitRegistry
+            self.trait_registry = TraitRegistry()
+        # PPIL 1.3 tick learning / inheritance (inert unless on).
+        self.personality_learning = (personalities
+                                     if personality_learning is None
+                                     else bool(personality_learning)
+                                     and personalities)
+        self.learning_fraction = max(0.0, min(1.0, learning_fraction))
+        self.social_learning_interval = max(1, social_learning_interval)
+        self.personality_stats = {"tick_learning_events": 0,
+                                  "significant_events": 0,
+                                  "crystallizations": 0,
+                                  "social_learning_events": 0,
+                                  "inherited_personalities": 0}
+        # PPIL 1.3 day/night cycle (inert when False).
+        if isinstance(day_night, dict):
+            cycle_ticks = int(day_night.get("cycle_ticks", cycle_ticks))
+            start_hour = float(day_night.get("start_hour", start_hour))
+            day_night = True
+        self.day_night = bool(day_night)
+        self.cycle = None
+        if self.day_night:
+            from .daynight import DayNightCycle
+            self.cycle = DayNightCycle(cycle_ticks=cycle_ticks,
+                                       start_hour=start_hour)
         # Senescence M3 (inert when False): genotype-blind
         # demographic turnover at the M1 seed-data lifespan.
         self.senescence = senescence
@@ -272,7 +340,7 @@ class EcosystemModel:
             # keeps the default path free of personality machinery.
             from ..personality.engines.ecosystem_wiring import (
                 attach_personalities)
-            attach_personalities(self)
+            attach_personalities(self, registry=self.trait_registry)
 
     # -- population M3: climate zones / demes --------------------------
     def _zone_for(self, x: float) -> dict[str, Any] | None:
@@ -372,7 +440,14 @@ class EcosystemModel:
             food_avail = min(1.0, food_avail + min(0.3, self.nutrient_pool * 0.02))
         # 1-3. environment / resources / sensory inputs (habitat is static
         #    per-run in v1.0; day/night light varies sinusoidally, deterministic)
-        hab_light = 0.3 + 0.4 * (1 + __import__("math").sin(self.step_count / 10.0)) / 2
+        # PPIL 1.3: with day_night on, light comes from the fluid
+        # circadian engine instead (smoothstep of solar elevation).
+        phase_info = None
+        if self.day_night and self.cycle is not None:
+            phase_info = self.cycle.phase_at(self.step_count)
+            hab_light = phase_info["light_level"]
+        else:
+            hab_light = 0.3 + 0.4 * (1 + __import__("math").sin(self.step_count / 10.0)) / 2
         tick_habitat = hab.model_copy(update={"light_level": round(hab_light, 3),
                                               "food_available": round(food_avail, 3)})
         newborns: list[Agent] = []
@@ -460,6 +535,39 @@ class EcosystemModel:
             activity = 0.7 if threat else 0.3
             if dormant:
                 activity = 0.0
+            # PPIL 1.3 day/night: fluid sleep/waking routine. Drive
+            # from the species chronotype; personality persistence /
+            # curiosity shape the transition rates. Threat arouses.
+            sleep = None
+            drive = 1.0
+            asleep = False
+            prev_injury = agent.state.injury
+            prev_energy = agent.state.energy
+            agent.tick_social_ids = []
+            if self.day_night and self.cycle is not None:
+                from .daynight import SleepState, chronotype_for
+                if agent.sleep_state is None:
+                    agent.sleep_state = SleepState()
+                    agent.chronotype = chronotype_for(
+                        agent.species).chronotype
+                sleep = agent.sleep_state
+                drive = self.cycle.activity_multiplier(
+                    agent.chronotype or "diurnal", self.step_count)
+                traits = (agent.personality.traits
+                          if agent.personality is not None else {})
+                sleep.update(
+                    drive, energy=agent.state.energy,
+                    fatigue=agent.state.fatigue,
+                    persistence=traits.get("persistence", 0.5),
+                    curiosity=traits.get("curiosity", 0.5),
+                    threat=threat,
+                    dt=240.0 / max(1, self.cycle.cycle_ticks))
+                asleep = sleep.is_asleep and not threat
+                if asleep:
+                    activity = 0.02
+                elif not dormant:
+                    activity *= (0.15 + 0.85 * sleep.wakefulness) \
+                        * (0.4 + 0.6 * drive)
             # 5-7. instinct + utility decision
             if self.genome_effects:
                 rules = effective_rules(
@@ -474,8 +582,22 @@ class EcosystemModel:
                 # instincts / under physiological constraint).
                 from ..personality.engines.ecosystem_wiring import (
                     ensure_personality, personality_adjusted_rules)
-                ensure_personality(agent, self.seed)
+                ensure_personality(agent, self.seed,
+                                   registry=self.trait_registry)
                 rules = personality_adjusted_rules(rules, agent)
+            if sleep is not None:
+                # Sleep/circadian utility tilt (instincts unscaled).
+                from .daynight import sleep_utility_factor
+                from ..services.behavior_engine import INSTINCTS
+                traits = (agent.personality.traits
+                          if agent.personality is not None else None)
+                rules = [r if r.behavior in INSTINCTS else r.model_copy(
+                    update={"preference": max(0.0, min(1.0,
+                        r.preference * sleep_utility_factor(
+                            r.behavior, sleep, drive, traits,
+                            hunger=agent.state.hunger,
+                            hydration=agent.state.hydration)))})
+                    for r in rules]
             if self.evolution and agent.learned_weights:
                 # Social learning (M1): learned tendencies nudge the
                 # preference of the observed behavior. Learned weights
@@ -484,9 +606,14 @@ class EcosystemModel:
                 rules = [r.model_copy(update={"preference": min(
                     1.0, r.preference + agent.learned_weights.get(r.behavior, 0.0) * 0.2)})
                     for r in rules]
-            decision = select_behavior(rules, agent.state,
-                                       current=agent.current_behavior,
-                                       threat=threat)
+            if asleep:
+                # Asleep: rest, reduced responsiveness. Threat above
+                # already forced arousal, so instinct still wins.
+                decision = {"selected": "recover_energy"}
+            else:
+                decision = select_behavior(rules, agent.state,
+                                           current=agent.current_behavior,
+                                           threat=threat)
             agent.current_behavior = decision["selected"]
             if self.genome_effects:
                 # Behavior is now load-bearing: intake only when the
@@ -503,14 +630,32 @@ class EcosystemModel:
                 # analytical foraging yield, gated by food availability.
                 intake = 0.10 if agent.state.hunger > 0.5 else 0.0
                 water_intake = 0.03 if agent.state.hydration < 0.7 else 0.0
+            if asleep:
+                intake = 0.0
+                water_intake = 0.0
+            # PPIL 1.3 sleep metabolic suppression: the sim energy
+            # economy is tick-scale (basal ~0.01/tick), so a fluid
+            # ~100-tick sleep bout at full basal cost would starve
+            # any organism. Sleeping metabolism drops toward 15% of
+            # basal (torpor-like analytical model), scaling fluidly
+            # with wakefulness; water loss scales likewise.
+            tick_params = agent.params
+            if sleep is not None:
+                metabolic = 0.15 + 0.85 * sleep.wakefulness
+                if metabolic < 0.99:
+                    tick_params = agent.params.model_copy(update={
+                        "basal_metabolic_cost":
+                            agent.params.basal_metabolic_cost * metabolic,
+                        "water_loss_rate":
+                            agent.params.water_loss_rate * metabolic})
             agent.state = step_physiology(
-                agent.state, agent.params, agent_hab,
+                agent.state, tick_params, agent_hab,
                 intake=intake,
                 water_intake=water_intake,
                 activity=activity,
                 specialized_use=0.2 if agent.state.electrical_reserve
                 and agent.state.electrical_reserve > 0.8 else 0.0,
-                resting=dormant or activity < 0.1)
+                resting=dormant or asleep or activity < 0.1)
             if self.autopoiesis and not dormant and agent.state.energy > 0.7 \
                     and (not self.evolution or agent.dev_stage == "adult"):
                 # Reproductive drive builds 6x faster under energy surplus:
@@ -529,8 +674,11 @@ class EcosystemModel:
                                         "agent": agent.id, "species": agent.species})
                     self._handle_recycle(agent)
                 continue
-            # 8. movement / interactions
-            if (self.evolution and agent.dev_stage == "adult"
+            # 8. movement / interactions (asleep agents neither move
+            #    nor interact — reduced responsiveness while sleeping)
+            if asleep:
+                pass
+            elif (self.evolution and agent.dev_stage == "adult"
                     and agent.state.reproductive_drive > 0.5):
                 # Autonomous mate-seeking (M1): a reproductively ready
                 # adult moves toward the nearest mature conspecific
@@ -540,7 +688,50 @@ class EcosystemModel:
             else:
                 self._move(agent, activity)
             # 9-11. competition / predation / social / memory
-            self._interact(agent)
+            if not asleep:
+                self._interact(agent)
+            # PPIL 1.3 tick-by-tick learning: personality-bearing
+            # agents learn from this tick's outcomes (bounded deltas,
+            # in place). "Some personalities": learning_fraction
+            # selects a deterministic slice of attached agents.
+            if (self.personality_learning and agent.alive
+                    and agent.personality is not None):
+                from ..personality.engines.tick_learning import (
+                    TickSignals, apply_tick_learning, learns_this_run)
+                if learns_this_run(agent.id, self.learning_fraction):
+                    memory = None
+                    from ..personality.persistence import data_dir
+                    if data_dir() is not None:
+                        from ..personality.memory.store import MEMORY
+                        memory = MEMORY
+                    summary = apply_tick_learning(
+                        agent.personality,
+                        TickSignals(
+                            behavior=agent.current_behavior,
+                            fed=intake > 0, drank=water_intake > 0,
+                            hungry=agent.state.hunger > 0.5,
+                            threat=threat,
+                            injured=max(0.0, agent.state.injury
+                                        - prev_injury),
+                            social_ids=list(agent.tick_social_ids),
+                            rested=asleep or agent.current_behavior
+                            == "recover_energy",
+                            rest_quality=max(0.0, min(1.0, (
+                                agent.state.energy - prev_energy) * 20.0))
+                            if asleep else 0.0,
+                            activity_drive=drive,
+                            phase=(phase_info["phase"]
+                                   if phase_info else ""),
+                            explored=agent.current_behavior in (
+                                "investigate_environment",
+                                "explore_territory")),
+                        tick=self.step_count,
+                        registry=self.trait_registry, memory=memory)
+                    self.personality_stats["tick_learning_events"] += 1
+                    if summary["significant"]:
+                        self.personality_stats["significant_events"] += 1
+                    self.personality_stats["crystallizations"] += len(
+                        summary["crystallized"])
             # 12. population changes (death only when energy exhausted)
             if agent.state.energy <= 0.0:
                 agent.alive = False
@@ -548,7 +739,71 @@ class EcosystemModel:
                                     "agent": agent.id, "species": agent.species})
                 self._handle_recycle(agent)
         self.agents.extend(newborns)
+        # PPIL 1.3 social-learning ticks: periodic companion influence
+        # (not every tick — efficiency), nearest conspecific model.
+        if (self.personality_learning
+                and self.step_count % self.social_learning_interval == 0):
+            self._social_learning_tick()
         self.metrics_history.append(self._metrics())
+
+    def _social_learning_tick(self) -> None:
+        from ..personality.engines.social_learning import (
+            learn_from_companion)
+        from ..personality.engines.tick_learning import learns_this_run
+        learners = [a for a in self.agents if a.alive
+                    and a.personality is not None
+                    and learns_this_run(a.id, self.learning_fraction)]
+        for agent in learners:
+            best = None
+            best_dist = 15.0
+            for other in self.agents:
+                if other is agent or not other.alive:
+                    continue
+                if other.species != agent.species \
+                        or other.personality is None:
+                    continue
+                dist = abs(other.x - agent.x) + abs(other.y - agent.y)
+                if dist < best_dist:
+                    best, best_dist = other, dist
+            if best is not None:
+                result = learn_from_companion(
+                    agent.personality, best.personality, strength=0.2,
+                    registry=self.trait_registry)
+                agent.personality = result["individual"]
+                self.personality_stats["social_learning_events"] += 1
+
+    def _inherit_personality(self, child: Agent, parent_a: Agent,
+                             parent_b: Agent | None) -> None:
+        """PPIL 1.3: offspring inherit personality from sim parents
+        (heredity engine; parent genomes read-only for BOLD/SOC
+        modulation). Seeded lazy-attach remains the fallback when
+        parents carry no personality."""
+        if not self.personalities:
+            return
+        from ..personality.engines.ecosystem_wiring import (
+            ensure_personality)
+        from ..personality.engines.heredity import inherit_personality
+        pa = ensure_personality(parent_a, self.seed,
+                                registry=self.trait_registry)
+        pb = (ensure_personality(parent_b, self.seed,
+                                 registry=self.trait_registry)
+              if parent_b is not None else pa)
+        if pa is None or pb is None:
+            return
+        child_personality = inherit_personality(
+            pa, pb, seed=self.seed,
+            genome_a=getattr(parent_a, "synth_genome", None),
+            genome_b=(getattr(parent_b, "synth_genome", None)
+                      if parent_b is not None else
+                      getattr(parent_a, "synth_genome", None)),
+            index=self._agent_counter,
+            registry=self.trait_registry)
+        child_personality.individual_id = child.id
+        child_personality.parent_ids = (
+            [parent_a.id, parent_b.id] if parent_b is not None
+            else [parent_a.id])
+        child.personality = child_personality
+        self.personality_stats["inherited_personalities"] += 1
 
     # -- autopoiesis helpers (only invoked when autopoiesis=True) --------
     def _handle_mutate_boundary(self, agent: Agent) -> None:
@@ -604,6 +859,8 @@ class EcosystemModel:
             lc=LifecycleState(organism_id=child_id, species=agent.species),
             lineage_id=f"{agent.lineage_id}.c{self.step_count}",
             mutation_budget=MAX_MUTATIONS_PER_ORGANISM)
+        # PPIL 1.3: single-parent (clone) inheritance.
+        self._inherit_personality(child, agent, None)
         agent.state.reproductive_drive = 0.2  # spent; must rebuild
         agent.lc.last_repro_step = self.step_count
         agent.lc.offspring += 1
@@ -823,6 +1080,8 @@ class EcosystemModel:
              "locus_mutations": len(locus_events),
              "inherited_temp_tolerance_c": round(child_params.temp_tolerance_c, 2),
              "seed": self.seed})
+        # PPIL 1.3: offspring inherit personality from both sim parents.
+        self._inherit_personality(child, agent, mate)
         return child
 
     def _handle_hatching(self, agent: Agent) -> None:
@@ -967,6 +1226,8 @@ class EcosystemModel:
                 agent.relationships[key] = min(
                     1.0, agent.relationships.get(key, 0.3) + 0.05)
                 agent.state.social_need = max(0.0, agent.state.social_need - 0.05)
+                if self.personality_learning:
+                    agent.tick_social_ids.append(other.id)
 
     def _metrics(self) -> dict[str, Any]:
         alive = [a for a in self.agents if a.alive]
@@ -976,12 +1237,21 @@ class EcosystemModel:
         def avg(attr: str) -> float:
             return round(sum(getattr(a.state, attr) for a in alive) / len(alive), 4) \
                 if alive else 0.0
-        return {"step": self.step_count, "population": len(alive),
+        metrics = {"step": self.step_count, "population": len(alive),
                 "by_species": by_species,
                 "avg_energy": avg("energy"), "avg_stress": avg("stress"),
                 "avg_hunger": avg("hunger"), "avg_fatigue": avg("fatigue"),
                 "predation_events": sum(1 for e in self.events
                                         if e["type"] == "predation")}
+        if self.day_night and self.cycle is not None:
+            phase = self.cycle.phase_at(self.step_count)
+            metrics["day_night"] = {
+                "phase": phase["phase"], "hour": phase["hour"],
+                "light_level": phase["light_level"],
+                "asleep": sum(1 for a in alive
+                              if a.sleep_state is not None
+                              and a.sleep_state.is_asleep)}
+        return metrics
 
     def run(self, steps: int) -> dict[str, Any]:
         for _ in range(steps):
@@ -1016,5 +1286,19 @@ class EcosystemModel:
                 "final_genotypes": {
                     a.id: a.synth_genome.summary()
                     for a in self.agents if a.synth_genome is not None},
+            }
+        if self.personalities:
+            out["personality_learning"] = {
+                "enabled": self.personality_learning,
+                "learning_fraction": self.learning_fraction,
+                "stats": dict(self.personality_stats),
+            }
+        if self.day_night and self.cycle is not None:
+            out["day_night"] = {
+                "cycle_ticks": self.cycle.cycle_ticks,
+                "start_hour": self.cycle.start_hour,
+                "current": self.cycle.phase_at(self.step_count),
+                "chronotypes": {a.id: a.chronotype for a in self.agents
+                                if a.chronotype},
             }
         return out

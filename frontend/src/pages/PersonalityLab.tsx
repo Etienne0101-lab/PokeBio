@@ -13,6 +13,16 @@ import { useCallback, useEffect, useState } from 'react'
 import { api } from '../lib/api'
 import SpeciesPicker from '../components/SpeciesPicker'
 import { GEN1_SPECIES, normalizeSpeciesList } from '../lib/species'
+import { ChronotypeBadge, SleepStateBadge } from '../components/daynight/badges'
+import { DayNightClock } from '../components/daynight/DayNightClock'
+import {
+  parseChronotype, parseSleepState, previewSleepState, useDayNight,
+} from '../lib/daynight'
+import {
+  ORIGIN_LABEL, extractLedger, formatConflictValue, formatLedgerVersion,
+  normalizeMergeSummary, traitOrigin,
+  type MergeSummary, type TraitConflict, type ConflictOption,
+} from '../lib/traitLedger'
 const TRAITS = [
   'sociability', 'curiosity', 'courage', 'aggression', 'playfulness',
   'independence', 'empathy', 'adaptability', 'persistence',
@@ -39,6 +49,50 @@ function TraitBar({ label, value }: { label: string; value: number }) {
       </div>
       <span className="w-10 shrink-0 text-right text-gray-300">{v.toFixed(2)}</span>
     </div>
+  )
+}
+
+function OriginBadge({ trait }: { trait: AnyObj }) {
+  const origin = traitOrigin(trait)
+  if (!origin) return null
+  const cls = origin === 'merged'
+    ? 'bg-electric-500 text-white'
+    : origin === 'world'
+      ? 'bg-forest-500 text-white'
+      : 'bg-graphite-600 text-gray-200'
+  return (
+    <span
+      className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${cls}`}
+      title={origin === 'api'
+        ? 'Proposed through the API (inference or explicit acceptance)'
+        : origin === 'world'
+          ? 'Crystallized inside the simulated world (experience, social learning, heredity)'
+          : 'Present in both vocabularies; reconciled by the governed ledger merge'}
+    >
+      {ORIGIN_LABEL[origin]}
+    </span>
+  )
+}
+
+function MergeSummaryLine({ summary }: { summary: MergeSummary }) {
+  const version = formatLedgerVersion(summary.version)
+  const parts: string[] = []
+  if (summary.mergedTraits != null) {
+    parts.push(`${summary.mergedTraits} trait${summary.mergedTraits === 1 ? '' : 's'} merged`)
+  }
+  if (summary.conflictCount != null) {
+    parts.push(`${summary.conflictCount} conflict${summary.conflictCount === 1 ? '' : 's'}`)
+  }
+  if (version) parts.push(`ledger ${version}`)
+  if (summary.at) parts.push(summary.at)
+  if (!parts.length) return null
+  return (
+    <span className="break-words">
+      {parts.join(' · ')}
+      {summary.mergedNames.length > 0 && (
+        <span className="text-gray-500"> ({summary.mergedNames.join(', ')})</span>
+      )}
+    </span>
   )
 }
 
@@ -72,6 +126,10 @@ export default function PersonalityLab() {
   const [infoLoaded, setInfoLoaded] = useState(false)
   const [registry, setRegistry] = useState<AnyObj | null>(null)
   const [registryError, setRegistryError] = useState<string | null>(null)
+  const [mergeSummary, setMergeSummary] = useState<MergeSummary | null>(null)
+  const [mergeNotice, setMergeNotice] = useState<string | null>(null)
+  const [mergeUnavailable, setMergeUnavailable] = useState(false)
+  const [resolveUnavailable, setResolveUnavailable] = useState(false)
 
   useEffect(() => {
     api.personalityInfo()
@@ -93,6 +151,58 @@ export default function PersonalityLab() {
       await api.personalityAcceptTrait(name)
       loadRegistry()
     } catch (e) { setError(String(e)) } finally { setBusy('') }
+  }
+
+  // Governed merge: reconciles the API registry with the sim-world
+  // registry into the canonical trait ledger. Conflicts come back
+  // pending for explicit resolution — the UI never auto-resolves.
+  async function runMerge() {
+    setBusy('merge'); setMergeNotice(null)
+    try {
+      const res = await api.personalityMergeTraits()
+      setMergeSummary(normalizeMergeSummary(res))
+      setMergeNotice('Governed merge complete. Registry refreshed below.')
+      loadRegistry()
+    } catch (e) {
+      const msg = String(e)
+      if (/\b(404|405)\b/.test(msg)) {
+        setMergeUnavailable(true)
+        setMergeNotice(
+          'Merge endpoint not available on this backend yet — ' +
+          'the trait ledger has not been deployed here. Nothing was changed.')
+      } else {
+        setMergeNotice(`Merge failed: ${msg}`)
+      }
+    } finally { setBusy('') }
+  }
+
+  async function resolveConflict(conflict: TraitConflict, option: ConflictOption) {
+    setBusy(`resolve:${conflict.key}`); setMergeNotice(null)
+    try {
+      await api.personalityResolveTraitConflict({
+        trait: conflict.trait,
+        field: conflict.field,
+        ...(conflict.id ? { conflict_id: conflict.id } : {}),
+        chosen_value: option.value,
+        value: option.value,
+        ...(option.source ? { source: option.source } : {}),
+        resolution: 'explicit resolution via Personality Lab',
+      })
+      setMergeNotice(
+        `Conflict on ${conflict.trait.replace(/_/g, ' ')} (${conflict.field}) ` +
+        'resolved explicitly. Registry refreshed below.')
+      loadRegistry()
+    } catch (e) {
+      const msg = String(e)
+      if (/\b(404|405)\b/.test(msg)) {
+        setResolveUnavailable(true)
+        setMergeNotice(
+          'Conflict-resolution endpoint not available on this backend yet — ' +
+          'conflicts are shown read-only. Nothing was auto-resolved.')
+      } else {
+        setMergeNotice(`Resolution failed: ${msg}`)
+      }
+    } finally { setBusy('') }
   }
 
   useEffect(() => {
@@ -155,6 +265,11 @@ export default function PersonalityLab() {
   const apiSpecies = normalizeSpeciesList(info?.species)
   const speciesList = apiSpecies.length ? apiSpecies : GEN1_SPECIES
   const kernel: AnyObj | null = profile?.kernel || null
+  const speciesChronotype = parseChronotype(
+    profile?.chronotype ?? kernel?.chronotype ?? profile?.species_profile?.chronotype)
+  const chronotypeProvenance: string | null =
+    profile?.chronotype_provenance ?? kernel?.chronotype_provenance ?? null
+  const displayedDayNight = useDayNight((s) => s.displayed)
   const evidence: AnyObj[] = profile?.evidence || []
   const providers: AnyObj[] = info?.providers || []
 
@@ -181,6 +296,9 @@ export default function PersonalityLab() {
           </p>
         )}
         {error && <p className="mt-2 break-words text-sm text-red-400">{error}</p>}
+        <div className="mt-3">
+          <DayNightClock compact />
+        </div>
       </header>
 
       <Section title="Species personality kernel">
@@ -200,6 +318,18 @@ export default function PersonalityLab() {
               confidence {Number(kernel.confidence).toFixed(2)} · evidence coverage{' '}
               {Number(kernel.evidence_coverage).toFixed(2)} · trait SD{' '}
               {Number(kernel.trait_sd).toFixed(2)} · {evidence.length} evidence records
+            </span>
+          )}
+          {speciesChronotype && (
+            <span className="flex flex-wrap items-center gap-1.5">
+              <ChronotypeBadge chronotype={speciesChronotype} provenance={chronotypeProvenance} />
+              <SleepStateBadge
+                sleepState={previewSleepState(speciesChronotype, displayedDayNight)}
+                preview
+              />
+              {chronotypeProvenance && (
+                <span className="break-words text-xs text-gray-500">{chronotypeProvenance}</span>
+              )}
             </span>
           )}
         </div>
@@ -360,6 +490,26 @@ export default function PersonalityLab() {
                         {String(ind.individual_id)}
                       </span>
                     </h3>
+                    {(() => {
+                      const indChronotype = parseChronotype(ind.chronotype) ?? speciesChronotype
+                      const indSleep = parseSleepState(ind.sleep_state)
+                      if (!indChronotype && !indSleep) return null
+                      return (
+                        <div className="mt-1.5 flex flex-wrap gap-1.5">
+                          {indChronotype && (
+                            <ChronotypeBadge chronotype={indChronotype} provenance={chronotypeProvenance} />
+                          )}
+                          {indSleep ? (
+                            <SleepStateBadge sleepState={indSleep} />
+                          ) : indChronotype ? (
+                            <SleepStateBadge
+                              sleepState={previewSleepState(indChronotype, displayedDayNight)}
+                              preview
+                            />
+                          ) : null}
+                        </div>
+                      )
+                    })()}
                     <div className="mt-2 space-y-1">
                       {TRAITS.map((t) => (
                         <TraitBar key={t} label={t} value={ind.traits?.[t] ?? 0} />
@@ -499,12 +649,134 @@ export default function PersonalityLab() {
           {' '}or by explicit acceptance below. Emergent traits are governed model
           parameters, not canon; accepted ones can be expressed, inherited, and spread socially.
         </p>
-        <button
-          onClick={loadRegistry}
-          className="rounded bg-graphite-600 px-3 py-1.5 text-sm text-gray-200 hover:bg-graphite-500"
-        >
-          Refresh registry
-        </button>
+        {(() => {
+          const ledger = extractLedger(registry)
+          const shownMerge = mergeSummary ?? ledger.lastMerge
+          const versionText = formatLedgerVersion(mergeSummary?.version ?? ledger.version)
+          return (
+            <div className="mb-3 space-y-3">
+              {(ledger.reported || mergeSummary) && (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded border border-graphite-700 bg-graphite-900 px-3 py-2 text-xs text-gray-300">
+                  <span className="font-semibold uppercase tracking-wide text-gray-500">
+                    Trait ledger
+                  </span>
+                  {versionText
+                    ? <span>version {versionText}</span>
+                    : <span className="text-gray-500">version not reported</span>}
+                  <span className={ledger.conflicts.length ? 'text-amber-300' : 'text-gray-400'}>
+                    {ledger.conflicts.length} pending conflict{ledger.conflicts.length === 1 ? '' : 's'}
+                  </span>
+                  {shownMerge && (
+                    <span className="min-w-0 break-words text-gray-400">
+                      last merge: <MergeSummaryLine summary={shownMerge} />
+                    </span>
+                  )}
+                </div>
+              )}
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  onClick={runMerge}
+                  disabled={busy !== '' || mergeUnavailable || Boolean(registryError)}
+                  className="rounded bg-electric-500 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50"
+                  title="Reconcile the API registry and the sim-world registry into the canonical trait ledger. Conflicts stay pending for explicit resolution."
+                >
+                  {busy === 'merge'
+                    ? 'Merging…'
+                    : mergeUnavailable
+                      ? 'Governed merge unavailable on this backend'
+                      : 'Run governed merge'}
+                </button>
+                <button
+                  onClick={loadRegistry}
+                  className="rounded bg-graphite-600 px-3 py-1.5 text-sm text-gray-200 hover:bg-graphite-500"
+                >
+                  Refresh registry
+                </button>
+                {registry && !ledger.reported && !mergeUnavailable && (
+                  <span className="min-w-0 break-words text-xs text-gray-500">
+                    This backend has not reported a ledger version yet; the merge
+                    may be unavailable until the ledger is deployed.
+                  </span>
+                )}
+              </div>
+              {mergeNotice && (
+                <p className="break-words rounded bg-graphite-900 px-3 py-2 text-xs text-gray-300">
+                  {mergeNotice}
+                  {mergeSummary && <> <MergeSummaryLine summary={mergeSummary} /></>}
+                </p>
+              )}
+              {ledger.conflicts.length > 0 && (
+                <div className="rounded border border-amber-900 bg-graphite-900 p-3">
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-amber-300">
+                    Pending merge conflicts ({ledger.conflicts.length})
+                  </h3>
+                  <p className="mt-1 break-words text-xs text-gray-400">
+                    The API and sim-world vocabularies disagree on these fields.
+                    Nothing is auto-resolved: pick the value to keep, or leave the
+                    conflict pending.
+                    {resolveUnavailable
+                      ? ' Resolution endpoint unavailable on this backend — read-only.'
+                      : ''}
+                  </p>
+                  <ul className="mt-2 space-y-2">
+                    {ledger.conflicts.map((c) => (
+                      <li key={c.key} className="min-w-0 rounded border border-graphite-700 bg-graphite-800 p-2">
+                        <p className="break-words text-sm text-gray-200">
+                          <span className="capitalize">{c.trait.replace(/_/g, ' ')}</span>
+                          <span className="text-gray-500"> · {c.field}</span>
+                        </p>
+                        {c.options.length === 0 ? (
+                          <p className="mt-1 break-words text-xs text-gray-500">
+                            Competing values not reported by the backend.
+                          </p>
+                        ) : (
+                          <ul className="mt-1.5 space-y-1.5">
+                            {c.options.map((opt, i) => (
+                              <li key={i} className="flex flex-wrap items-center gap-2 text-xs">
+                                <span className="min-w-0 break-all rounded bg-graphite-700 px-2 py-1 text-gray-200">
+                                  {formatConflictValue(opt.value)}
+                                </span>
+                                {opt.source && (
+                                  <span className="text-gray-500">from {opt.source}</span>
+                                )}
+                                <button
+                                  onClick={() => resolveConflict(c, opt)}
+                                  disabled={busy !== '' || resolveUnavailable}
+                                  className="rounded bg-forest-500 px-2 py-0.5 font-semibold text-white disabled:opacity-50"
+                                >
+                                  {busy === `resolve:${c.key}` ? 'Resolving…' : 'Keep this value'}
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              <details className="rounded border border-graphite-700 bg-graphite-900 px-3 py-2">
+                <summary className="cursor-pointer text-xs font-semibold uppercase tracking-wide text-gray-400">
+                  How determinism works here
+                </summary>
+                <p className="mt-2 break-words text-xs leading-relaxed text-gray-400">
+                  A world is reproducible from three things together: its{' '}
+                  <strong className="text-gray-300">seed</strong>, the{' '}
+                  <strong className="text-gray-300">trait-ledger version</strong>{' '}
+                  (sequence + hash above) it ran against, and the{' '}
+                  <strong className="text-gray-300">inference event log</strong>{' '}
+                  of generative interpretations applied along the way. Each
+                  simulation run works on a snapshot of the ledger; governed
+                  merges between the API and sim-world vocabularies apply only
+                  at run boundaries, so a run never sees its trait vocabulary
+                  change mid-flight. Conflicts stay pending until explicitly
+                  resolved — the merge records them, it does not silently pick
+                  a winner.
+                </p>
+              </details>
+            </div>
+          )
+        })()}
         {registryError && (
           <p className="mt-2 break-words text-sm text-red-400">
             Trait registry unavailable (backend unreachable?): {registryError}
@@ -530,6 +802,7 @@ export default function PersonalityLab() {
                 <span className="rounded bg-graphite-700 px-1.5 py-0.5 text-[10px] text-gray-300">
                   {String(t.kind)}
                 </span>
+                <OriginBadge trait={t} />
                 {t.locus_link && (
                   <span className="rounded bg-graphite-700 px-1.5 py-0.5 text-[10px] text-gray-300">
                     locus {String(t.locus_link)}

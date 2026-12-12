@@ -29,6 +29,7 @@ from pathlib import Path
 from typing import Any
 
 from .memory.store import MEMORY, PersonalityMemory
+from .models.trait_ledger import LEDGER_FILENAME, TraitLedger
 from .models.trait_registry import REGISTRY, TraitRegistry
 
 logger = logging.getLogger(__name__)
@@ -36,6 +37,54 @@ logger = logging.getLogger(__name__)
 ENV_DATA_DIR = "PPIL_DATA_DIR"
 REGISTRY_FILENAME = "trait_registry.json"
 MEMORY_FILENAME = "personality_memory.json"
+
+# Canonical trait ledger (PPIL 1.4): when PPIL_DATA_DIR is set, the
+# append-only ledger is the source of truth and REGISTRY is its
+# materialized projection. None when persistence is off — behaviour
+# is then exactly as before.
+LEDGER: TraitLedger | None = None
+_LEDGER_FILE_SIZE: int | None = None
+
+
+def get_ledger() -> TraitLedger | None:
+    """Canonical ledger, reloaded when another container appended.
+
+    API and automation containers share the ledger file on the Volume;
+    a warm container must not serve a stale projection. When the file
+    size changed since we last saw it, reload and re-project REGISTRY
+    from replay. Mutations made through ledger hooks are already in
+    the file, so re-projection loses nothing governed."""
+    global LEDGER, _LEDGER_FILE_SIZE
+    if LEDGER is None or LEDGER.path is None:
+        return LEDGER
+    try:
+        size = LEDGER.path.stat().st_size if LEDGER.path.exists() else 0
+    except OSError:
+        return LEDGER
+    if _LEDGER_FILE_SIZE is not None and size != _LEDGER_FILE_SIZE:
+        try:
+            LEDGER = TraitLedger.load(LEDGER.path)
+            REGISTRY.load_dict(LEDGER.replay().to_dict())
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("trait ledger reload failed: %s", exc)
+    _LEDGER_FILE_SIZE = size
+    return LEDGER
+
+
+def record_ledger_events(events: list[dict[str, Any]]) -> int:
+    """Append events to the canonical ledger when enabled. No-op (0)
+    when persistence is off; never raises into callers."""
+    global _LEDGER_FILE_SIZE
+    if LEDGER is None or not events:
+        return 0
+    try:
+        LEDGER.extend(events)
+        if LEDGER.path is not None and LEDGER.path.exists():
+            _LEDGER_FILE_SIZE = LEDGER.path.stat().st_size
+        return len(events)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("trait ledger record failed: %s", exc)
+        return 0
 
 
 def data_dir() -> Path | None:
@@ -150,10 +199,38 @@ def init_from_env() -> dict[str, Any] | None:
     """Wire the process-wide singletons when PPIL_DATA_DIR is set.
 
     Called once from personality/__init__.py. No-op (None) when the
-    env var is unset, preserving pre-1.2 behaviour exactly."""
+    env var is unset, preserving pre-1.2 behaviour exactly.
+
+    PPIL 1.4: the append-only trait ledger is canonical. On startup
+    the ledger loads (corrupt lines skipped), seeds itself from a
+    pre-ledger registry file when empty, and REGISTRY becomes the
+    replayed projection. trait_registry.json remains as a projection
+    cache, re-saved on mutation as before."""
+    global LEDGER, _LEDGER_FILE_SIZE
     directory = data_dir()
     if directory is None:
         return None
     status = attach_persistence(REGISTRY, MEMORY, directory)
+    try:
+        LEDGER = TraitLedger.load(directory / LEDGER_FILENAME)
+        seeded = LEDGER.seed_from_registry(REGISTRY)
+        _LEDGER_FILE_SIZE = (
+            LEDGER.path.stat().st_size
+            if LEDGER.path is not None and LEDGER.path.exists() else 0)
+        projection = LEDGER.replay()
+        # REGISTRY := ledger projection (core reseeded by load_dict;
+        # emergent state comes from replay).
+        REGISTRY.load_dict(projection.to_dict())
+        status["ledger"] = {
+            "path": str(directory / LEDGER_FILENAME),
+            "seeded_from_registry": bool(seeded),
+            "version": LEDGER.version(),
+            "pending_conflicts": len(LEDGER.pending_conflicts()),
+        }
+    except Exception as exc:  # noqa: BLE001 - never crash startup
+        logger.warning("trait ledger init failed (%s); "
+                       "registry file remains authoritative", exc)
+        LEDGER = None
+        status["ledger"] = {"error": str(exc)}
     logger.info("PPIL persistence enabled: %s", status)
     return status

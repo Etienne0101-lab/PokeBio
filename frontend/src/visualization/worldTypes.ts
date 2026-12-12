@@ -13,6 +13,9 @@ export interface WorldAgentState {
   hunger: number
   stress: number
   capabilities: string[]
+  /** Additive day/night fields; absent until the backend supplies them. */
+  sleep_state?: 'asleep' | 'waking' | 'active' | 'drowsy'
+  chronotype?: 'diurnal' | 'nocturnal' | 'crepuscular' | 'cathemeral'
 }
 
 export interface WorldEntity {
@@ -43,6 +46,14 @@ export interface WorldData {
   }
   entities: WorldEntity[]
   zones: { id: string; name: string; kind: string; bounds: [number, number, number, number] }[]
+  /** Additive backend day/night state; absent until supplied. */
+  daynight?: {
+    phase: 'dawn' | 'day' | 'dusk' | 'night'
+    light_level: number
+    solar_elevation: number
+    cycle_progress: number
+    sim_time_hours: number
+  }
 }
 
 export const SPECIES_COLORS: Record<string, string> = {

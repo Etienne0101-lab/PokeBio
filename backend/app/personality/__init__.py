@@ -34,6 +34,10 @@ from .engines.ecosystem_wiring import (attach_personalities,
 from .engines.evolution_carry import (
     carry_personality_through_evolution)
 from .persistence import init_from_env as _init_persistence
+# PPIL 1.4 — canonical trait ledger + governed merge (additive).
+from .models.trait_ledger import (TraitLedger, diff_registry_events,
+                                  merge_registries,
+                                  registry_content_hash)
 
 # Persist registry/memory when PPIL_DATA_DIR is set; no-op otherwise.
 PERSISTENCE_STATUS = _init_persistence()
@@ -49,4 +53,6 @@ __all__ = ["KERNELS", "SPECIES", "BENCHMARK_SPECIES", "get_kernel",
            "emergent_response_shifts", "emergent_utility_factor",
            "attach_personalities", "ensure_personality",
            "personality_adjusted_rules",
-           "carry_personality_through_evolution"]
+           "carry_personality_through_evolution",
+           "TraitLedger", "merge_registries", "diff_registry_events",
+           "registry_content_hash"]

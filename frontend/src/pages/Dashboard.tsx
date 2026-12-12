@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { api } from '../lib/api'
 import { useStore } from '../store/useStore'
 import { GEN1_SPECIES, dexOf, normalizeSpeciesList } from '../lib/species'
+import { DayNightClock } from '../components/daynight/DayNightClock'
 
 export default function Dashboard() {
   const { setOrganisms, setBackendOnline, setSelectedPokemon, selectedPokemon } = useStore()
@@ -32,6 +33,9 @@ export default function Dashboard() {
     <div className="p-4 sm:p-6">
       <h1 className="text-2xl font-bold text-forest-300">Dashboard</h1>
       <p className="mt-2 text-gray-400">Biomimetic Organism Intelligence &amp; Behavior Generation Studio — v1.0</p>
+      <div className="mt-6">
+        <DayNightClock compact />
+      </div>
       <div className="mt-6 grid gap-4 md:grid-cols-3">
         <div className="rounded border border-graphite-700 bg-graphite-800 p-4">
           <div className="text-sm text-gray-500">Organism profiles</div>

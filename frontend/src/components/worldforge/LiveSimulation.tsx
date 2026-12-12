@@ -4,6 +4,8 @@
 import { useState } from 'react'
 import { api } from '../../lib/api'
 import { speciesColor } from '../../visualization/worldTypes'
+import { ChronotypeBadge, SleepStateBadge } from '../daynight/badges'
+import { parseChronotype, parseSleepState, previewSleepState, useDayNight } from '../../lib/daynight'
 import type { WorldAgentState } from '../../visualization/worldTypes'
 
 export function LiveSimulation({ worldId, population, agents, onRun }: {
@@ -17,6 +19,7 @@ export function LiveSimulation({ worldId, population, agents, onRun }: {
   const [running, setRunning] = useState(false)
   const [selected, setSelected] = useState<WorldAgentState | null>(null)
   const [status, setStatus] = useState('')
+  const displayedDayNight = useDayNight((s) => s.displayed)
 
   async function run(drought = 0) {
     setRunning(true)
@@ -54,6 +57,21 @@ export function LiveSimulation({ worldId, population, agents, onRun }: {
             <p><span style={{ color: speciesColor(selected.species) }}>●</span> {selected.id} — {selected.behavior} {selected.alive ? '' : '(dead)'}</p>
             <p>Energy {selected.energy} · Hydration {selected.hydration} · Hunger {selected.hunger} · Stress {selected.stress}</p>
             <p>Capabilities: {selected.capabilities.join(', ')}</p>
+            {(parseChronotype(selected.chronotype) || parseSleepState(selected.sleep_state)) && (
+              <p className="mt-1.5 flex flex-wrap gap-1.5">
+                {parseChronotype(selected.chronotype) && (
+                  <ChronotypeBadge chronotype={parseChronotype(selected.chronotype)!} />
+                )}
+                {parseSleepState(selected.sleep_state) ? (
+                  <SleepStateBadge sleepState={parseSleepState(selected.sleep_state)!} />
+                ) : parseChronotype(selected.chronotype) ? (
+                  <SleepStateBadge
+                    sleepState={previewSleepState(parseChronotype(selected.chronotype)!, displayedDayNight)}
+                    preview
+                  />
+                ) : null}
+              </p>
+            )}
             <p>Position: [{selected.position.map((v) => v.toFixed(1)).join(', ')}]</p>
           </div>
         )}

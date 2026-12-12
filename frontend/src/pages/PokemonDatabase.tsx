@@ -3,15 +3,32 @@
 // come from /api/v1/organisms; the local Gen 1 dex list is only a
 // labelled fallback when the backend is unreachable. Canonical data
 // (PokéAPI) stays separate from PokeBio interpretation.
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { api } from '../lib/api'
 import { useStore } from '../store/useStore'
 import { dexOf, useSpeciesList } from '../lib/species'
+import { ChronotypeBadge } from '../components/daynight/badges'
+import { parseChronotype, type Chronotype } from '../lib/daynight'
 
 export default function PokemonDatabase() {
   const { selectedPokemon, setSelectedPokemon } = useStore()
   const { species, source, loading } = useSpeciesList(() => api.listOrganisms())
   const [query, setQuery] = useState('')
+  // Chronotype per species, only when backend rows actually carry it.
+  const [chronotypes, setChronotypes] = useState<Record<string, Chronotype>>({})
+  useEffect(() => {
+    api.listOrganisms()
+      .then((d: { organisms?: Record<string, unknown>[] }) => {
+        const map: Record<string, Chronotype> = {}
+        for (const row of d.organisms ?? []) {
+          const name = String(row.pokemon ?? row.species ?? row.name ?? '').toLowerCase()
+          const chronotype = parseChronotype(row.chronotype)
+          if (name && chronotype) map[name] = chronotype
+        }
+        setChronotypes(map)
+      })
+      .catch(() => { /* badges simply absent offline */ })
+  }, [])
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
     if (!q) return species
@@ -62,6 +79,7 @@ export default function PokemonDatabase() {
               {dexOf(s) !== null ? `#${String(dexOf(s)).padStart(3, '0')}` : '—'}
             </span>
             <span className="min-w-0 flex-1 truncate">{s.replace(/-/g, ' ')}</span>
+            {chronotypes[s] && <ChronotypeBadge chronotype={chronotypes[s]} />}
           </button>
         ))}
         {filtered.length === 0 && (

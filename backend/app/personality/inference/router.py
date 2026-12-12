@@ -157,10 +157,65 @@ def local_fallback(species: str, context: str,
     }
 
 
+def _record_inference_ledger(species: str, messages: list[dict[str, str]],
+                             before: TraitRegistry | None,
+                             result: dict[str, Any],
+                             outcome: str) -> None:
+    """Append inference provenance + trait-candidate diff events to
+    the canonical ledger (PPIL 1.4), when persistence is enabled.
+
+    Generative inputs become replayable/auditable: prompt hash, model,
+    provider, validator outcome, candidates proposed. No-op when the
+    ledger is absent — behaviour is then exactly as before."""
+    try:
+        from .. import persistence as _persistence
+        if _persistence.get_ledger() is None:
+            return
+        import hashlib
+        from ..models.trait_ledger import diff_registry_events
+        events: list[dict[str, Any]] = []
+        if before is not None:
+            events.extend(diff_registry_events(
+                before, REGISTRY, source="api_inference",
+                context=f"interpretation rationale for {species}"))
+        events.append({
+            "type": "inference_recorded", "source": "api_inference",
+            "trait": None,
+            "payload": {
+                "species": species,
+                "prompt_hash": hashlib.sha256(
+                    json.dumps(messages, sort_keys=True).encode()
+                ).hexdigest()[:16],
+                "provider": result.get("provider"),
+                "model": result.get("model"),
+                "outcome": outcome,
+                "suggested_response": result.get("suggested_response"),
+                "confidence": result.get("confidence"),
+                "candidates_proposed": [
+                    c.get("name") for c in
+                    result.get("emergent_candidates", [])],
+            },
+            "provenance": {"governance": "generative input audit"}})
+        _persistence.record_ledger_events(events)
+    except Exception:  # noqa: BLE001 - ledger never breaks inference
+        pass
+
+
+def _registry_snapshot() -> TraitRegistry | None:
+    try:
+        from .. import persistence as _persistence
+        if _persistence.get_ledger() is None:
+            return None
+        return TraitRegistry.from_dict(REGISTRY.to_dict())
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def interpret(species: str, context: str,
               individual: IndividualPersonality | None = None) -> dict[str, Any]:
     """Try configured providers in order; fall back (labelled) otherwise."""
     messages = build_messages(species, context, individual)
+    before = _registry_snapshot()
     errors = []
     for provider in PROVIDERS:
         if not provider.configured():
@@ -168,14 +223,20 @@ def interpret(species: str, context: str,
         try:
             result = validate_interpretation(provider.complete(messages),
                                              species=species)
-            return {**result, "source": "hosted_inference",
-                    "provider": provider.name, "model": provider.model(),
-                    "label": f"Hosted inference via {provider.name}"}
+            result = {**result, "source": "hosted_inference",
+                      "provider": provider.name, "model": provider.model(),
+                      "label": f"Hosted inference via {provider.name}"}
+            _record_inference_ledger(species, messages, before, result,
+                                     outcome="hosted_inference")
+            return result
         except (InferenceError, ValueError) as exc:
             errors.append(f"{provider.name}: {exc}")
     reason = ("; ".join(errors) if errors
               else "no inference provider configured")
-    return local_fallback(species, context, individual, reason=reason)
+    result = local_fallback(species, context, individual, reason=reason)
+    _record_inference_ledger(species, messages, before, result,
+                             outcome="local_fallback")
+    return result
 
 
 __all__ = ["build_messages", "validate_interpretation", "local_fallback",

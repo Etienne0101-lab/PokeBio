@@ -1,0 +1,1162 @@
+"""Ultra-efficient Modal deployment for the POKÉBIO backend.
+
+Architecture
+------------
+- The existing FastAPI application is served by a CPU-only Modal ASGI
+  function. It scales to zero after a short idle window; there is no
+  always-on server to pay for.
+- A Modal cron function wakes every 15 minutes, advances a bounded
+  Living Forest simulation batch, applies fluid day/night waking
+  routines, optionally asks Cloudflare Workers AI for a small number of
+  event-triggered PPIL interpretations, persists state to a Modal
+  Volume, and exits.
+- PPIL trait-registry and personality-memory state also live on that
+  Volume (``PPIL_DATA_DIR=/state/ppil``), so learned/candidate traits
+  survive container replacement.
+- Genetics (per-agent synthetic genomes + allele frequencies),
+  pedigree (full tskit BirthRecords + ``automation/pedigree.trees``
+  dump), learned behaviour (dispositions, emergent traits, learned
+  weights, relationships, care records) and evolutionary dynamics
+  (demes, migration, bottlenecks, selection history, cumulative
+  counters, canonical-evolution history, RNG/step continuity) are
+  serialized into the world state each run and restored the next —
+  see app/simulation/world_persistence.py. Schema-1 state files
+  still load.
+- Secrets are referenced by name from Modal's secret store. They are
+  never embedded in this file, encrypted into the repository, or baked
+  into the image. If ``pokebio-backend-secrets`` does not exist yet,
+  deployment proceeds without it and PPIL interpretation uses its
+  clearly labelled local fallback. Re-running the same deploy command
+  after Stephen creates the secret automatically attaches it.
+
+Deploy from the repository root:
+
+    PATH="$HOME/workspace/tools/modal-venv/bin:$PATH" \
+      modal deploy backend/modal_backend_app.py
+
+The optional deploy-time override is
+``POKEBIO_BACKEND_SECRET_PRESENT=1|0|auto``. The default outside a
+Modal container is ``auto``: hydrate the named secret if it exists and
+deploy without it if it does not.
+"""
+
+from __future__ import annotations
+
+import inspect
+import json
+import math
+import os
+import sys
+import time
+from collections import Counter
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+from zoneinfo import ZoneInfo
+
+import modal
+
+APP_NAME = "pokebio-backend"
+VOLUME_NAME = "pokebio-state"
+SECRET_NAME = "pokebio-backend-secrets"
+STATE_MOUNT = "/state"
+BACKEND_DIR = "/app/backend"
+WORLDFORGE_ENDPOINT = (
+    "https://ecosparkinnovationsllc--pokebio-worldforge-api."
+    "us-east.modal.run"
+)
+CLOUDFLARE_ACCOUNT_ID = "6ec95b51713b938adbebf62b504c1a95"
+
+_LOCAL_BACKEND_DIR = Path(__file__).resolve().parent
+
+
+def _secret_is_present() -> bool:
+    """Resolve secret attachment at deploy time without reading values.
+
+    ``auto`` is the normal deploy path. The resolved 1/0 value is put in
+    the function environment so importing this module inside Modal does
+    not perform a deploy-time lookup again.
+    """
+    in_modal_container = bool(
+        os.environ.get("MODAL_TASK_ID")
+        or os.environ.get("MODAL_CONTAINER_ID")
+    )
+    mode = os.environ.get(
+        "POKEBIO_BACKEND_SECRET_PRESENT",
+        "0" if in_modal_container else "auto",
+    ).strip().lower()
+    if mode in {"1", "true", "yes", "on"}:
+        return True
+    if mode in {"0", "false", "no", "off"}:
+        return False
+    try:
+        modal.Secret.from_name(SECRET_NAME).hydrate()
+    except Exception:
+        # Missing secret (the expected first-deploy state) or a local
+        # unauthenticated import: deploy the labelled-fallback backend.
+        return False
+    return True
+
+
+_SECRET_PRESENT = _secret_is_present()
+SECRETS = [modal.Secret.from_name(SECRET_NAME)] if _SECRET_PRESENT else []
+
+RUNTIME_ENV = {
+    "PYTHONPATH": BACKEND_DIR,
+    "PYTHONUNBUFFERED": "1",
+    # Persistent PPIL state. The personality package loads/saves the
+    # trait registry and memory below this directory when it is set.
+    "PPIL_DATA_DIR": f"{STATE_MOUNT}/ppil",
+    "POKEBIO_STATE_DIR": STATE_MOUNT,
+    "POKEBIO_CACHE_DB": f"{STATE_MOUNT}/cache/pokeapi_cache.db",
+    # Backend -> already-deployed GPU WorldForge worker. Generation is
+    # still explicit/event-triggered; merely wiring the endpoint does
+    # not start a GPU container.
+    "WORLDFORGE_PROVIDER": "modal",
+    "MODAL_ENDPOINT_URL": WORLDFORGE_ENDPOINT,
+    "WORLDFORGE_JOBS_DIR": f"{STATE_MOUNT}/worldforge-jobs",
+    # Account ID is an identifier, not a credential. The token, when
+    # Stephen creates the Modal secret, arrives only via that secret.
+    "CLOUDFLARE_ACCOUNT_ID": CLOUDFLARE_ACCOUNT_ID,
+    "CLOUDFLARE_MODEL": "@cf/meta/llama-3.1-8b-instruct-fp8-fast",
+    "POKEBIO_BACKEND_SECRET_PRESENT": "1" if _SECRET_PRESENT else "0",
+    "POKEBIO_AUTOMATION_TIMEZONE": os.environ.get(
+        "POKEBIO_AUTOMATION_TIMEZONE", "America/New_York"),
+    "POKEBIO_AUTOMATION_STEPS": os.environ.get(
+        "POKEBIO_AUTOMATION_STEPS", "12"),
+    "POKEBIO_AUTOMATION_MAX_INTERPRETATIONS": os.environ.get(
+        "POKEBIO_AUTOMATION_MAX_INTERPRETATIONS", "3"),
+    "POKEBIO_AUTOMATION_LEARNING_FRACTION": os.environ.get(
+        "POKEBIO_AUTOMATION_LEARNING_FRACTION", "0.5"),
+    # The deployed API is intended for Stephen's frontend/tools. Direct
+    # non-browser access is unaffected by CORS; see the automation doc
+    # for the current no-auth limitation.
+    "CORS_ORIGINS": os.environ.get("CORS_ORIGINS", "*"),
+}
+
+# add_local_dir must be the final image layer: Modal rejects build
+# layers after add_local_*. The 129 MB PokéAPI cache, tests, scripts and
+# bytecode are excluded; runtime seed/profile JSON is included.
+IMAGE = (
+    modal.Image.debian_slim(python_version="3.11")
+    .pip_install_from_requirements(
+        str(_LOCAL_BACKEND_DIR / "requirements.txt"))
+    .env(RUNTIME_ENV)
+    .workdir(BACKEND_DIR)
+    .add_local_dir(
+        str(_LOCAL_BACKEND_DIR),
+        remote_path=BACKEND_DIR,
+        ignore=[
+            "data/pokeapi_cache.db",
+            "**/__pycache__/**",
+            "*.pyc",
+            "tests/**",
+            "scripts/**",
+            "db/**",
+        ],
+    )
+)
+
+APP = modal.App(APP_NAME)
+STATE_VOLUME = modal.Volume.from_name(VOLUME_NAME, create_if_missing=True)
+
+# ---------------------------------------------------------------------------
+# Persistent automation state
+# ---------------------------------------------------------------------------
+
+_AUTOMATION_DIR = Path(STATE_MOUNT) / "automation"
+_STATE_PATH = _AUTOMATION_DIR / "world_state.json"
+_EVENT_LOG_PATH = _AUTOMATION_DIR / "events.jsonl"
+_LOCK_PATH = _AUTOMATION_DIR / "advance.lock"
+_STATE_SCHEMA = 2
+# Schema 1 state files (pre-dynamics-persistence) still load; missing
+# genetics/pedigree/learned/evolutionary fields start fresh for that
+# subsystem and are persisted from that run on.
+_LOADABLE_SCHEMAS = {1, 2}
+_PEDIGREE_TREES_PATH = _AUTOMATION_DIR / "pedigree.trees"
+_SLOT_SECONDS = 15 * 60
+_MAX_RECENT_EVENTS = 200
+_MAX_EVENT_LOG_BYTES = 1_000_000
+
+_NOCTURNAL = {
+    "oddish", "gloom", "vileplume", "clefairy", "clefable", "zubat",
+    "golbat", "venonat", "venomoth", "meowth", "persian", "gastly",
+    "haunter", "gengar",
+}
+_SLEEP_DOMINANT = {"abra", "snorlax"}
+_CREPUSCULAR = {"pidgey", "pidgeotto", "pidgeot", "rattata", "raticate"}
+
+
+def _volume_sync(action: str) -> None:
+    """Best-effort Volume commit/reload; state writes remain atomic."""
+    try:
+        getattr(STATE_VOLUME, action)()
+    except Exception as exc:  # noqa: BLE001 - logged, not fatal
+        print(json.dumps({
+            "event": "volume_sync_warning",
+            "action": action,
+            "error": str(exc),
+        }))
+
+
+def _atomic_write_json(path: Path, payload: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f"{path.name}.tmp-{os.getpid()}")
+    tmp.write_text(json.dumps(payload, indent=1, sort_keys=True) + "\n",
+                   encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def _load_state() -> dict[str, Any]:
+    try:
+        data = json.loads(_STATE_PATH.read_text(encoding="utf-8"))
+        if isinstance(data, dict) and data.get("schema") in _LOADABLE_SCHEMAS:
+            return data
+    except Exception:
+        pass
+    return {
+        "schema": _STATE_SCHEMA,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "world_tick": 0,
+        "run_count": 0,
+        "last_slot": None,
+        "last_tick_at": None,
+        "last_phase": None,
+        "agents": [],
+        "recent_events": [],
+        "interpretations": [],
+    }
+
+
+def _append_event_log(events: list[dict[str, Any]]) -> None:
+    if not events:
+        return
+    _EVENT_LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
+    with _EVENT_LOG_PATH.open("a", encoding="utf-8") as fh:
+        for event in events:
+            fh.write(json.dumps(event, sort_keys=True) + "\n")
+    try:
+        if _EVENT_LOG_PATH.stat().st_size > _MAX_EVENT_LOG_BYTES:
+            lines = _EVENT_LOG_PATH.read_text(
+                encoding="utf-8", errors="replace").splitlines()[-500:]
+            tmp = _EVENT_LOG_PATH.with_name(
+                f"{_EVENT_LOG_PATH.name}.tmp-{os.getpid()}")
+            tmp.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            os.replace(tmp, _EVENT_LOG_PATH)
+    except Exception:
+        pass
+
+
+def _acquire_lock(now_epoch: float, force: bool) -> bool:
+    """Single-writer guard, backed by max_containers=1 on the function."""
+    _AUTOMATION_DIR.mkdir(parents=True, exist_ok=True)
+    try:
+        fd = os.open(_LOCK_PATH, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+    except FileExistsError:
+        try:
+            age = now_epoch - _LOCK_PATH.stat().st_mtime
+        except Exception:
+            age = 0
+        if age < 600 and not force:
+            return False
+        try:
+            _LOCK_PATH.unlink()
+            fd = os.open(_LOCK_PATH, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        except Exception:
+            return False
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        fh.write(json.dumps({"pid": os.getpid(), "at": now_epoch}))
+    return True
+
+
+def _release_lock() -> None:
+    try:
+        _LOCK_PATH.unlink()
+    except Exception:
+        pass
+
+
+def _solar_context(now: datetime) -> dict[str, Any]:
+    """Fluid local day/night context (fixed approximate solar window).
+
+    This is an automation-layer routine signal, not a claim of precise
+    astronomy. Light and activity vary continuously through dawn/dusk
+    rather than flipping at a hard boundary.
+    """
+    hour = now.hour + now.minute / 60.0 + now.second / 3600.0
+    sunrise, sunset = 6.5, 19.5
+    if sunrise <= hour <= sunset:
+        light = math.sin(math.pi * (hour - sunrise) / (sunset - sunrise))
+    else:
+        # Smooth twilight shoulders around the fixed solar window.
+        distance = min(abs(hour - sunrise), abs(hour - sunset),
+                       abs(hour - (sunrise + 24)), abs(hour - (sunset - 24)))
+        light = max(0.0, 0.18 * math.exp(-(distance ** 2) / 0.35))
+    light = max(0.0, min(1.0, light))
+    if light >= 0.72:
+        phase = "day"
+    elif light <= 0.08:
+        phase = "night"
+    elif hour < 12:
+        phase = "dawn"
+    else:
+        phase = "dusk"
+    return {
+        "local_time": now.isoformat(),
+        "local_hour": round(hour, 4),
+        "timezone": str(now.tzinfo),
+        "phase": phase,
+        "light_level": round(light, 4),
+        "temperature_offset_c": round((light - 0.45) * 4.0, 3),
+    }
+
+
+def _routine_for(species: str, personality: Any = None) -> str:
+    # Prefer the simulation's native chronotype table when present.
+    try:
+        from app.simulation.daynight import chronotype_for
+        chronotype = str(chronotype_for(species).chronotype)
+        if chronotype in {"diurnal", "nocturnal", "crepuscular",
+                          "cathemeral"}:
+            return chronotype
+    except Exception:
+        pass
+    tendencies: list[str] = []
+    kernel = None
+    try:
+        from app.personality.synthesis.kernels import get_kernel
+        kernel = get_kernel(species)
+    except Exception:
+        kernel = None
+    if kernel is not None:
+        tendencies = [str(t).lower()
+                      for t in getattr(kernel, "behavioral_tendencies", [])]
+    text = " ".join(tendencies)
+    if species in _SLEEP_DOMINANT or "sleep_dominant" in text:
+        return "sleep_dominant"
+    if species in _NOCTURNAL or "nocturnal" in text:
+        return "nocturnal"
+    if species in _CREPUSCULAR or "crepuscular" in text:
+        return "crepuscular"
+    return "diurnal"
+
+
+def _activity_score(routine: str, light: float) -> float:
+    if routine == "nocturnal":
+        return max(0.0, min(1.0, 1.05 - light))
+    if routine == "crepuscular":
+        return max(0.0, min(1.0, 1.0 - abs(light - 0.35) * 1.7))
+    if routine == "sleep_dominant":
+        return max(0.0, min(1.0, 0.18 + light * 0.35))
+    if routine == "cathemeral":
+        return max(0.0, min(1.0, 0.55 + (light - 0.5) * 0.4))
+    return max(0.0, min(1.0, 0.08 + light * 0.92))
+
+
+def _apply_waking_routines(model: Any, solar: dict[str, Any],
+                           prior_agents: list[dict[str, Any]]) -> dict[str, Any]:
+    """Apply continuous waking/sleeping routines around a sim batch.
+
+    Newer simulation code may grow native day/night support; this layer
+    remains compatible because it only sets documented agent state and
+    records routine state. Physiology remains a hard constraint: a
+    routine never forces exertion, it only biases rest/recovery.
+    """
+    prior_by_id = {str(a.get("id")): a for a in prior_agents}
+    counts: Counter[str] = Counter()
+    transitions: list[dict[str, Any]] = []
+    light = float(solar["light_level"])
+    for agent in getattr(model, "agents", []):
+        if not getattr(agent, "alive", True):
+            counts["dead"] += 1
+            continue
+        routine = _routine_for(agent.species, getattr(agent, "personality", None))
+        score = _activity_score(routine, light)
+        prior = prior_by_id.get(str(agent.id), {})
+        prior_state = str(prior.get("routine_state") or "awake")
+        if score >= 0.45:
+            state = "awake"
+        elif score <= 0.30:
+            state = "asleep"
+        else:
+            state = prior_state if prior_state in {"awake", "asleep"} else "drowsy"
+        counts[state] += 1
+        counts[f"routine:{routine}"] += 1
+        agent.routine = routine
+        agent.routine_state = state
+        agent.activity_score = round(score, 4)
+        physiology = getattr(agent, "state", None)
+        if physiology is not None:
+            if state == "asleep":
+                if hasattr(physiology, "fatigue"):
+                    physiology.fatigue = max(
+                        0.0, float(physiology.fatigue) - 0.03)
+                if hasattr(physiology, "energy"):
+                    physiology.energy = min(
+                        1.0, float(physiology.energy) + 0.015)
+                if hasattr(physiology, "stress"):
+                    physiology.stress = max(
+                        0.0, float(physiology.stress) - 0.01)
+            elif state == "awake" and hasattr(physiology, "fatigue"):
+                physiology.fatigue = min(
+                    1.0, float(physiology.fatigue) + 0.004 * score)
+        if prior and prior_state != state:
+            transitions.append({
+                "type": "routine_transition",
+                "agent": agent.id,
+                "species": agent.species,
+                "routine": routine,
+                "from": prior_state,
+                "to": state,
+                "activity_score": round(score, 4),
+            })
+    return {"counts": dict(counts), "transitions": transitions[:50]}
+
+
+def _serialize_agents(model: Any) -> list[dict[str, Any]]:
+    # Genetics / learned / canonical per-agent dynamics (additive
+    # layer; see app/simulation/world_persistence.py).
+    try:
+        from app.simulation.world_persistence import (
+            serialize_agent_dynamics)
+    except Exception:
+        serialize_agent_dynamics = None  # type: ignore[assignment]
+    agents: list[dict[str, Any]] = []
+    for agent in getattr(model, "agents", []):
+        personality = getattr(agent, "personality", None)
+        personality_data = None
+        if personality is not None:
+            try:
+                personality_data = personality.model_dump()
+            except Exception:
+                personality_data = None
+        physiology = getattr(agent, "state", None)
+        try:
+            physiology_data = physiology.model_dump() if physiology else {}
+        except Exception:
+            physiology_data = {}
+        record = {
+            "id": agent.id,
+            "species": agent.species,
+            "x": round(float(getattr(agent, "x", 0.0)), 4),
+            "y": round(float(getattr(agent, "y", 0.0)), 4),
+            "alive": bool(getattr(agent, "alive", True)),
+            "behavior": getattr(agent, "current_behavior", None),
+            "age_ticks": int(getattr(agent, "age_ticks", 0) or 0),
+            "dev_stage": getattr(agent, "dev_stage", "adult"),
+            "parents": list(getattr(agent, "parents", ()) or ()),
+            "routine": getattr(agent, "routine", None),
+            "routine_state": getattr(agent, "routine_state", None),
+            "activity_score": getattr(agent, "activity_score", None),
+            "chronotype": getattr(agent, "chronotype", None),
+            "sleep_state": (
+                {
+                    "wakefulness": sleep.wakefulness,
+                    "sleep_pressure": sleep.sleep_pressure,
+                    "state": sleep.state,
+                    "state_ticks": sleep.state_ticks,
+                    "total_sleep_ticks": sleep.total_sleep_ticks,
+                }
+                if (sleep := getattr(agent, "sleep_state", None)) is not None
+                else None
+            ),
+            "physiology": physiology_data,
+            "personality": personality_data,
+        }
+        if serialize_agent_dynamics is not None:
+            try:
+                record.update(serialize_agent_dynamics(agent))
+            except Exception:
+                pass
+        agents.append(record)
+    return agents
+
+
+def _overlay_prior_agents(model: Any,
+                          prior_agents: list[dict[str, Any]]) -> int:
+    """Restore compact persistent agent state onto a fresh model.
+
+    The simulation model itself is not a durable serialized object.
+    This overlay preserves identity, position, physiology, routine,
+    full PPIL personality, synthetic genome, policy genome, lifecycle,
+    learned weights/relationships/memory, deme and canonical
+    evolution history across scheduled containers (genetics/pedigree/
+    learned/evolutionary persistence, 2026-12-12).
+    """
+    if not prior_agents:
+        return 0
+    by_species: dict[str, list[dict[str, Any]]] = {}
+    for prior in prior_agents:
+        if prior.get("alive", True):
+            by_species.setdefault(str(prior.get("species")), []).append(prior)
+    restored = 0
+    personality_cls = None
+    try:
+        from app.personality.models.traits import IndividualPersonality
+        personality_cls = IndividualPersonality
+    except Exception:
+        personality_cls = None
+    try:
+        from app.simulation.world_persistence import (
+            restore_agent_dynamics)
+    except Exception:
+        restore_agent_dynamics = None  # type: ignore[assignment]
+    for agent in getattr(model, "agents", []):
+        queue = by_species.get(agent.species) or []
+        if not queue:
+            continue
+        # Prefer the exact prior identity within the species queue so
+        # genomes/personalities stay attached to the same individual
+        # even when census composition shifted between runs.
+        prior = next(
+            (p for p in queue if str(p.get("id")) == str(agent.id)), None)
+        if prior is not None:
+            queue.remove(prior)
+        else:
+            prior = queue.pop(0)
+        agent.id = str(prior.get("id") or agent.id)
+        agent.x = float(prior.get("x", agent.x))
+        agent.y = float(prior.get("y", agent.y))
+        agent.alive = bool(prior.get("alive", True))
+        if prior.get("behavior"):
+            agent.current_behavior = str(prior["behavior"])
+        agent.age_ticks = int(prior.get("age_ticks") or agent.age_ticks or 0)
+        if prior.get("dev_stage"):
+            agent.dev_stage = str(prior["dev_stage"])
+        if prior.get("parents"):
+            agent.parents = tuple(str(p) for p in prior["parents"])
+        physiology = prior.get("physiology") or {}
+        state = getattr(agent, "state", None)
+        if state is not None and isinstance(physiology, dict):
+            for key, value in physiology.items():
+                if hasattr(state, key):
+                    try:
+                        setattr(state, key, value)
+                    except Exception:
+                        pass
+        personality_data = prior.get("personality")
+        if personality_cls is not None and isinstance(personality_data, dict):
+            try:
+                agent.personality = personality_cls.model_validate(
+                    personality_data)
+            except Exception:
+                pass
+        if prior.get("chronotype"):
+            agent.chronotype = str(prior["chronotype"])
+        sleep_data = prior.get("sleep_state")
+        if isinstance(sleep_data, dict):
+            try:
+                from app.simulation.daynight import SleepState
+                agent.sleep_state = SleepState(
+                    wakefulness=float(sleep_data.get("wakefulness", 0.85)),
+                    sleep_pressure=float(
+                        sleep_data.get("sleep_pressure", 0.2)),
+                    state=str(sleep_data.get("state", "active")),
+                    state_ticks=int(sleep_data.get("state_ticks", 0)),
+                    total_sleep_ticks=int(
+                        sleep_data.get("total_sleep_ticks", 0)),
+                )
+            except Exception:
+                pass
+        if restore_agent_dynamics is not None:
+            try:
+                restore_agent_dynamics(agent, prior)
+            except Exception:
+                pass
+        restored += 1
+    return restored
+
+
+def _build_model(prior_agents: list[dict[str, Any]], solar: dict[str, Any],
+                 seed: int,
+                 prior_state: dict[str, Any] | None = None
+                 ) -> tuple[Any, dict[str, Any]]:
+    """Feature-detect simulation capabilities at deploy/run time."""
+    if BACKEND_DIR not in sys.path:
+        sys.path.insert(0, BACKEND_DIR)
+    from app.routers.habitats import _HABITATS
+    from app.services.organism_store import STORE
+    from app.simulation.ecosystem import EcosystemModel
+    from app.worldforge.living_forest import LIVING_FOREST_POPULATION
+
+    alive_prior = [a for a in prior_agents if a.get("alive", True)]
+    if alive_prior:
+        population = dict(Counter(str(a["species"]) for a in alive_prior))
+    else:
+        population = {species: int(cfg["count"])
+                      for species, cfg in LIVING_FOREST_POPULATION.items()}
+    profiles = {}
+    for species in population:
+        profile = STORE.get(species)
+        if profile is not None:
+            profiles[species] = profile
+    population = {s: c for s, c in population.items() if s in profiles}
+    if not population:
+        raise RuntimeError("no Living Forest profiles available")
+
+    habitat = _HABITATS["temperate_forest"]
+    try:
+        updates: dict[str, Any] = {}
+        if hasattr(habitat, "light_level"):
+            updates["light_level"] = solar["light_level"]
+        if hasattr(habitat, "temperature_c"):
+            updates["temperature_c"] = (
+                float(habitat.temperature_c)
+                + float(solar["temperature_offset_c"]))
+        if updates:
+            habitat = habitat.model_copy(update=updates)
+    except Exception:
+        pass
+
+    params = inspect.signature(EcosystemModel.__init__).parameters
+    kwargs: dict[str, Any] = {"seed": seed}
+    try:
+        learning_fraction = float(os.environ.get(
+            "POKEBIO_AUTOMATION_LEARNING_FRACTION", "0.5"))
+    except ValueError:
+        learning_fraction = 0.5
+    learning_fraction = max(0.0, min(1.0, learning_fraction))
+    for name, value in (
+        ("autopoiesis", True),
+        ("evolution", True),
+        ("personalities", True),
+        # Some personalities learn tick-by-tick (deterministic subset);
+        # offspring inherit from sim parents when the engine supports it.
+        ("personality_learning", True),
+        ("learning_fraction", learning_fraction),
+        ("social_learning_interval", 4),
+        # Native fluid circadian cycle, aligned to local time. 96 ticks
+        # per day means the default 12-step batch advances 3 sim-hours
+        # per 15-minute automation run (accelerated, bounded).
+        ("day_night", True),
+        ("cycle_ticks", 96),
+        ("start_hour", float(solar.get("local_hour", 8.0))),
+        ("circadian", True),
+        ("time_of_day", solar["local_time"]),
+        ("phase", solar["phase"]),
+        ("light_level", solar["light_level"]),
+        ("solar_phase", solar["phase"]),
+    ):
+        if name in params:
+            kwargs[name] = value
+    # World-owned trait registry (isolation fix 2026-12-12): restore
+    # the persistent world's registry BEFORE construction so founder
+    # generation expresses its accepted emergent traits, and tick
+    # learning crystallizes into it — never the process-global
+    # REGISTRY. Migration: pre-isolation states have no dynamics
+    # trait_registry; adopt $PPIL_DATA_DIR/trait_registry.json.
+    if "trait_registry" in params:
+        try:
+            from app.personality.models.trait_registry import TraitRegistry
+            registry = TraitRegistry()
+            payload = ((prior_state or {}).get("dynamics") or {}).get(
+                "trait_registry")
+            if isinstance(payload, dict) and payload.get("traits"):
+                registry.load_dict(payload)
+            else:
+                from app.personality import persistence as _ppil_persist
+                _dir = _ppil_persist.data_dir()
+                if _dir is not None:
+                    _ppil_persist.load_registry(
+                        registry, _dir / _ppil_persist.REGISTRY_FILENAME)
+            kwargs["trait_registry"] = registry
+        except Exception:  # noqa: BLE001 - model creates a fresh one
+            pass
+    model = EcosystemModel(profiles, habitat, population, **kwargs)
+    restored = _overlay_prior_agents(model, prior_agents)
+    # Prevent newborn ID collisions after restoring a population whose
+    # historical IDs run ahead of the current headcount (deaths).
+    suffixes = []
+    for agent in getattr(model, "agents", []):
+        tail = str(agent.id).rsplit("_", 1)[-1]
+        if tail.isdigit():
+            suffixes.append(int(tail))
+    if suffixes and hasattr(model, "_agent_counter"):
+        model._agent_counter = max(model._agent_counter, max(suffixes))
+    # Genetics/pedigree/learned/evolutionary dynamics restore:
+    # pedigree records (persisted history wins over the fresh founder
+    # records construction just wrote), step count, RNG, cumulative
+    # counters, population/canonical registries, care records.
+    dynamics_restore: dict[str, Any] = {}
+    try:
+        from app.simulation.world_persistence import (
+            restore_model_dynamics)
+        dynamics_restore = restore_model_dynamics(
+            model, (prior_state or {}).get("dynamics"))
+    except Exception as exc:  # noqa: BLE001 - automation must persist
+        dynamics_restore = {"error": str(exc)}
+    return model, {
+        "population": population,
+        "constructor_kwargs": sorted(kwargs),
+        "restored_agents": restored,
+        "dynamics_restore": dynamics_restore,
+        "personalities_supported": "personalities" in params,
+        "native_day_night_supported": any(
+            name in params for name in
+            ("day_night", "circadian", "time_of_day", "solar_phase")),
+    }
+
+
+def _maybe_interpret(model: Any, solar: dict[str, Any],
+                     phase_changed: bool,
+                     notable_events: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Event-triggered edge-AI interpretations, hard-capped at five.
+
+    No Cloudflare token -> no call and no fake generative output. The
+    ordinary PPIL API still returns its labelled local fallback.
+    """
+    if not (os.environ.get("CLOUDFLARE_ACCOUNT_ID")
+            and os.environ.get("CLOUDFLARE_API_TOKEN")):
+        return []
+    significant = [
+        e for e in notable_events
+        if str(e.get("type", "")).lower() in {
+            "birth", "hatching", "evolution", "canonical_evolution",
+        }
+    ]
+    if not (phase_changed or significant):
+        return []
+    try:
+        cap = int(os.environ.get(
+            "POKEBIO_AUTOMATION_MAX_INTERPRETATIONS", "3"))
+    except ValueError:
+        cap = 3
+    cap = max(0, min(5, cap))
+    if cap == 0:
+        return []
+    try:
+        from app.personality.inference.router import interpret
+    except Exception as exc:
+        return [{"error": f"interpret import failed: {exc}"}]
+
+    candidates = [
+        agent for agent in getattr(model, "agents", [])
+        if getattr(agent, "alive", True)
+        and getattr(agent, "routine_state", "awake") == "awake"
+    ][:cap]
+    results: list[dict[str, Any]] = []
+    for agent in candidates:
+        context = (
+            f"Persistent Living Forest automation at {solar['local_time']} "
+            f"({solar['phase']}, light {solar['light_level']:.2f}). "
+            f"This {agent.species} follows a "
+            f"{getattr(agent, 'routine', 'diurnal')} routine, is currently "
+            f"{getattr(agent, 'routine_state', 'awake')}, and last behaved "
+            f"as {getattr(agent, 'current_behavior', 'unknown')}. "
+            f"Notable recent events: "
+            f"{json.dumps(notable_events[:5], default=str)[:600]}"
+        )
+        try:
+            result = interpret(
+                agent.species, context,
+                getattr(agent, "personality", None))
+            results.append({
+                "agent": agent.id,
+                "species": agent.species,
+                "source": result.get("source"),
+                "provider": result.get("provider"),
+                "model": result.get("model"),
+                "suggested_response": result.get("suggested_response"),
+                "confidence": result.get("confidence"),
+                "interpretation": result.get("interpretation"),
+                "emergent_candidates": result.get("emergent_candidates", []),
+            })
+        except Exception as exc:  # noqa: BLE001 - automation must persist
+            results.append({
+                "agent": agent.id,
+                "species": agent.species,
+                "error": str(exc),
+            })
+    return results
+
+
+def _trait_ledger_start(state: dict[str, Any]) -> dict[str, Any]:
+    """Run-boundary governed merge (PPIL 1.4, snapshot isolation).
+
+    Loads the canonical trait ledger, merges the API-side projection
+    with the persistent world's prior registry against their stored
+    common base, and pins the merged snapshot for this run: it is
+    injected via dynamics["trait_registry"] so _build_model constructs
+    the model with exactly that registry. Merges never apply mid-run.
+    Returns boundary info for the end-of-run merge; {} when the ledger
+    is unavailable (automation then behaves as before)."""
+    try:
+        if BACKEND_DIR not in sys.path:
+            sys.path.insert(0, BACKEND_DIR)
+        from app.personality import persistence as _ppil
+        from app.personality.models.trait_ledger import (
+            merge_registries, registry_content_hash)
+        from app.personality.models.trait_registry import TraitRegistry
+        ledger = _ppil.get_ledger()
+        if ledger is None:
+            return {}
+        canonical = ledger.replay()
+        dynamics = state.get("dynamics") or {}
+        world_payload = dynamics.get("trait_registry")
+        world = TraitRegistry()
+        if isinstance(world_payload, dict) and world_payload.get("traits"):
+            world.load_dict(world_payload)
+        else:
+            world = canonical
+        stored = state.get("trait_ledger") or {}
+        base_payload = stored.get("base_registry")
+        base = TraitRegistry()
+        if isinstance(base_payload, dict) and base_payload.get("traits"):
+            base.load_dict(base_payload)
+        else:
+            # First governed boundary: canonical is the adoption base.
+            base = canonical
+        merged, conflicts = merge_registries(base, canonical, world)
+        if conflicts or registry_content_hash(merged) != \
+                registry_content_hash(canonical):
+            merged, conflicts = ledger.apply_governed_merge(
+                base, canonical, world,
+                context="automation run boundary (start)")
+        # Pin snapshot for the run via the dynamics channel _build_model
+        # already reads; record base for the end-of-run merge.
+        state.setdefault("dynamics", {})["trait_registry"] = \
+            merged.to_dict()
+        return {
+            "pinned_version": ledger.version(),
+            "snapshot": merged,
+            "start_conflicts": conflicts,
+        }
+    except Exception as exc:  # noqa: BLE001 - automation must persist
+        print(json.dumps({"event": "trait_ledger_start_warning",
+                          "error": str(exc)}))
+        return {}
+
+
+def _trait_ledger_finish(state: dict[str, Any], model: Any,
+                         boundary: dict[str, Any],
+                         dynamics: dict[str, Any],
+                         run_count: int, world_tick: int
+                         ) -> dict[str, Any]:
+    """End-of-run governed merge: append world diff events, merge
+    API-side events accrued during the run against the pinned snapshot
+    and the world registry, persist ledger version + merge base in
+    state, and point dynamics at the merged canonical registry."""
+    if not boundary:
+        return {}
+    try:
+        from app.personality import persistence as _ppil
+        from app.personality.models.trait_ledger import (
+            diff_registry_events, merge_registries,
+            registry_content_hash)
+        ledger = _ppil.get_ledger()
+        world = getattr(model, "trait_registry", None)
+        if ledger is None or world is None:
+            return {}
+        snapshot = boundary["snapshot"]
+        seq_before_diff = ledger.seq
+        diff_events = diff_registry_events(
+            snapshot, world, source="world_experience",
+            context=f"automation run {run_count} tick {world_tick}")
+        if diff_events:
+            _ppil.record_ledger_events(diff_events)
+        # API side = ledger projection excluding the world diff just
+        # appended (inference/manual events during the run included).
+        api_side = ledger.replay(upto_seq=seq_before_diff)
+        merged, conflicts = merge_registries(snapshot, api_side, world)
+        canonical_now = ledger.replay()
+        if conflicts or registry_content_hash(merged) != \
+                registry_content_hash(canonical_now):
+            merged, conflicts = ledger.apply_governed_merge(
+                snapshot, api_side, world,
+                context="automation run boundary (end)")
+        dynamics["trait_registry"] = merged.to_dict()
+        info = {
+            "pinned_version": boundary.get("pinned_version"),
+            "version": ledger.version(),
+            "base_registry": merged.to_dict(),
+            "world_events_appended": len(diff_events),
+            "start_conflicts": boundary.get("start_conflicts", []),
+            "conflicts": conflicts,
+            "pending_conflicts": ledger.pending_conflicts(),
+        }
+        state["trait_ledger"] = info
+        return {k: v for k, v in info.items() if k != "base_registry"}
+    except Exception as exc:  # noqa: BLE001 - automation must persist
+        print(json.dumps({"event": "trait_ledger_finish_warning",
+                          "error": str(exc)}))
+        return {"error": str(exc)}
+
+
+def _advance_world(force: bool = False) -> dict[str, Any]:
+    started = time.time()
+    slot = int(started // _SLOT_SECONDS)
+    _volume_sync("reload")
+    if not _acquire_lock(started, force):
+        result = {"status": "skipped_locked", "slot": slot}
+        print(json.dumps({"event": "automation", **result}))
+        return result
+    try:
+        state = _load_state()
+        last_slot = state.get("last_slot")
+        if not force and isinstance(last_slot, int) and last_slot >= slot:
+            result = {
+                "status": "skipped_already_advanced",
+                "slot": slot,
+                "world_tick": state.get("world_tick", 0),
+                "last_tick_at": state.get("last_tick_at"),
+            }
+            print(json.dumps({"event": "automation", **result}))
+            return result
+
+        tz_name = os.environ.get(
+            "POKEBIO_AUTOMATION_TIMEZONE", "America/New_York")
+        try:
+            tz = ZoneInfo(tz_name)
+        except Exception:
+            tz = timezone.utc
+            tz_name = "UTC"
+        now_local = datetime.fromtimestamp(started, tz=tz)
+        solar = _solar_context(now_local)
+        phase_changed = state.get("last_phase") not in (None, solar["phase"])
+        prior_agents = list(state.get("agents") or [])
+        seed = 42 + int(state.get("run_count") or 0)
+        # Governed trait-ledger merge at the run boundary; pins the
+        # snapshot registry the model is built with (PPIL 1.4).
+        ledger_boundary = _trait_ledger_start(state)
+        model, build_info = _build_model(
+            prior_agents, solar, seed, prior_state=state)
+
+        routine_before = _apply_waking_routines(model, solar, prior_agents)
+        try:
+            steps = int(os.environ.get("POKEBIO_AUTOMATION_STEPS", "12"))
+        except ValueError:
+            steps = 12
+        steps = max(1, min(60, steps))
+        run_result: dict[str, Any] = {}
+        if hasattr(model, "run"):
+            run_result = model.run(steps) or {}
+        else:
+            for _ in range(steps):
+                model.step()
+        routine_after = _apply_waking_routines(
+            model, solar, _serialize_agents(model))
+
+        model_events: list[dict[str, Any]] = []
+        for source in (
+            getattr(model, "events", []),
+            getattr(model, "evolution_events", []),
+            getattr(model, "autopoiesis_events", []),
+            getattr(model, "canonical_evolution_events", []),
+        ):
+            if isinstance(source, list):
+                model_events.extend(
+                    e for e in source if isinstance(e, dict))
+        notable = [
+            e for e in model_events
+            if str(e.get("type", "")).lower() in {
+                "birth", "hatching", "death", "evolution",
+                "canonical_evolution", "phase_transition",
+            }
+        ][-20:]
+        # Sync the API-side global projection to the canonical ledger
+        # before interpretations, so inference candidate diffs are
+        # recorded against canonical state. The model registry stays
+        # pinned (snapshot isolation) — inference proposals merge at
+        # the run boundary, never mid-run.
+        if ledger_boundary:
+            try:
+                from app.personality import persistence as _ppil_sync
+                from app.personality.models.trait_registry import REGISTRY
+                _ledger = _ppil_sync.get_ledger()
+                if _ledger is not None:
+                    REGISTRY.load_dict(_ledger.replay().to_dict())
+            except Exception:  # noqa: BLE001
+                pass
+        interpretations = _maybe_interpret(
+            model, solar, phase_changed, notable)
+
+        world_tick = int(state.get("world_tick") or 0) + steps
+        # Serialize evolutionary/learned dynamics BEFORE agents so
+        # per-agent canonical evolution history is up to date in the
+        # agent records. Pedigree records + .trees dump + PPIL
+        # registry/memory files are written every run.
+        dynamics: dict[str, Any] = {}
+        ppil_persistence: dict[str, Any] = {}
+        try:
+            from app.simulation.world_persistence import (
+                force_ppil_persistence_save, pedigree_trees_bytes,
+                serialize_model_dynamics)
+            dynamics = serialize_model_dynamics(
+                model, state.get("dynamics"), world_tick)
+            trees = pedigree_trees_bytes()
+            if trees:
+                _PEDIGREE_TREES_PATH.parent.mkdir(
+                    parents=True, exist_ok=True)
+                tmp_trees = _PEDIGREE_TREES_PATH.with_name(
+                    f"{_PEDIGREE_TREES_PATH.name}.tmp-{os.getpid()}")
+                tmp_trees.write_bytes(trees)
+                os.replace(tmp_trees, _PEDIGREE_TREES_PATH)
+            # End-of-run governed merge (PPIL 1.4): world diff events
+            # append to the canonical ledger; API-side events accrued
+            # during the run merge against the pinned snapshot.
+            # dynamics["trait_registry"] becomes the merged canonical.
+            ledger_info = _trait_ledger_finish(
+                state, model, ledger_boundary, dynamics,
+                int(state.get("run_count") or 0) + 1, world_tick)
+            # Persist the merged canonical registry, so
+            # trait_registry.json reflects the governed vocabulary.
+            _merged_registry = None
+            try:
+                from app.personality.models.trait_registry import \
+                    TraitRegistry as _TR
+                _payload = dynamics.get("trait_registry")
+                if isinstance(_payload, dict) and _payload.get("traits"):
+                    _merged_registry = _TR()
+                    _merged_registry.load_dict(_payload)
+            except Exception:  # noqa: BLE001
+                _merged_registry = None
+            ppil_persistence = force_ppil_persistence_save(
+                _merged_registry
+                if _merged_registry is not None
+                else getattr(model, "trait_registry", None))
+            if ledger_info:
+                ppil_persistence = {**ppil_persistence,
+                                    "trait_ledger": ledger_info}
+        except Exception as exc:  # noqa: BLE001 - automation must persist
+            dynamics = dict(state.get("dynamics") or {})
+            ppil_persistence = {"error": str(exc)}
+
+        agents = _serialize_agents(model)
+        alive = sum(1 for a in agents if a["alive"])
+        run_count = int(state.get("run_count") or 0) + 1
+        # Continuity evidence: same genome hashes / pedigree size /
+        # learned disposition across runs proves persistence, not
+        # recreation.
+        continuity = {
+            "genome_hashes": {
+                a["id"]: a.get("genome_hash") for a in agents[:8]},
+            "pedigree": (dynamics.get("pedigree") or {}).get("stats"),
+            "pedigree_records_kept": (
+                dynamics.get("pedigree") or {}).get("kept_records"),
+            "mean_heterozygosity": (
+                dynamics.get("allele_frequencies") or {}
+            ).get("mean_heterozygosity"),
+            "disposition_sample": {
+                a["id"]: (a.get("personality") or {}).get("disposition")
+                for a in agents[:3]},
+            "ppil_persistence": ppil_persistence,
+        }
+        event = {
+            "type": "automation_run",
+            "at": datetime.now(timezone.utc).isoformat(),
+            "slot": slot,
+            "forced": bool(force),
+            "world_tick": world_tick,
+            "steps": steps,
+            "phase": solar["phase"],
+            "light_level": solar["light_level"],
+            "population": alive,
+            "routine_counts": routine_after["counts"],
+            "routine_transitions": (
+                routine_before["transitions"]
+                + routine_after["transitions"])[:50],
+            "notable_events": notable,
+            "interpretations": interpretations,
+            "continuity": continuity,
+            "build": build_info,
+            "duration_s": round(time.time() - started, 3),
+        }
+        recent = list(state.get("recent_events") or [])
+        recent.append(event)
+        state.update({
+            "schema": _STATE_SCHEMA,
+            "world_tick": world_tick,
+            "run_count": run_count,
+            "last_slot": slot,
+            "last_tick_at": event["at"],
+            "last_phase": solar["phase"],
+            "solar": solar,
+            "agents": agents,
+            "dynamics": dynamics,
+            "recent_events": recent[-_MAX_RECENT_EVENTS:],
+            "interpretations": (
+                list(state.get("interpretations") or [])
+                + interpretations)[-100:],
+            "metrics": run_result.get("metrics", {}),
+            "secret_attached": _SECRET_PRESENT,
+            "cloudflare_configured": bool(
+                os.environ.get("CLOUDFLARE_ACCOUNT_ID")
+                and os.environ.get("CLOUDFLARE_API_TOKEN")),
+        })
+        _atomic_write_json(_STATE_PATH, state)
+        _append_event_log([event])
+        _volume_sync("commit")
+        result = {
+            "status": "advanced",
+            "slot": slot,
+            "world_tick": world_tick,
+            "run_count": run_count,
+            "phase": solar["phase"],
+            "light_level": solar["light_level"],
+            "population": alive,
+            "steps": steps,
+            "interpretations": len(interpretations),
+            "continuity": continuity,
+            "cloudflare_configured": state["cloudflare_configured"],
+            "duration_s": event["duration_s"],
+        }
+        print(json.dumps({"event": "automation", **result}))
+        return result
+    finally:
+        _release_lock()
+        _volume_sync("commit")
+
+
+# ---------------------------------------------------------------------------
+# Modal functions
+# ---------------------------------------------------------------------------
+
+@APP.function(
+    image=IMAGE,
+    secrets=SECRETS,
+    volumes={STATE_MOUNT: STATE_VOLUME},
+    env=RUNTIME_ENV,
+    cpu=0.5,
+    memory=1024,
+    timeout=1800,
+    scaledown_window=60,
+    max_containers=4,
+)
+@modal.asgi_app()
+def api():
+    """Serve the existing FastAPI backend; scale to zero when idle."""
+    if BACKEND_DIR not in sys.path:
+        sys.path.insert(0, BACKEND_DIR)
+    _volume_sync("reload")
+    from app.main import app as fastapi_app
+    return fastapi_app
+
+
+@APP.function(
+    image=IMAGE,
+    secrets=SECRETS,
+    volumes={STATE_MOUNT: STATE_VOLUME},
+    env=RUNTIME_ENV,
+    # Deploy-time kill switch: POKEBIO_AUTOMATION_ENABLED=0 redeploys
+    # the same function without a cron schedule (manual calls still work).
+    schedule=(
+        modal.Cron("*/15 * * * *")
+        if os.environ.get("POKEBIO_AUTOMATION_ENABLED", "1").strip().lower()
+        not in {"0", "false", "no", "off"}
+        else None
+    ),
+    cpu=0.5,
+    memory=1024,
+    timeout=300,
+    # Cron containers gain nothing from staying warm for 15 minutes.
+    scaledown_window=10,
+    max_containers=1,
+)
+def advance_persistent_world(force: bool = False) -> dict[str, Any]:
+    """Cron entrypoint: advance the persistent world every 15 minutes."""
+    return _advance_world(force=force)
+
+
+# Modal's deploy CLI also accepts the lowercase convention used by the
+# WorldForge app.
+app = APP

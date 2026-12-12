@@ -47,6 +47,21 @@ class AcceptTraitRequest(BaseModel):
     reason: str = "explicit acceptance via API"
 
 
+class MergeTraitsRequest(BaseModel):
+    # Optional external registry projection (e.g. a sim world's
+    # registry dict) to govern-merge into the canonical ledger.
+    registry: dict[str, Any] | None = None
+    source: str = "api_manual"
+    context: str = "governed merge via API"
+
+
+class ResolveConflictRequest(BaseModel):
+    trait: str
+    field: str
+    chosen_value: Any = None
+    reason: str = "explicit resolution via API"
+
+
 def _kernel_or_404(species: str):
     kernel = get_kernel(species)
     if kernel is None:
@@ -60,9 +75,9 @@ def _kernel_or_404(species: str):
 def personality_info() -> dict[str, Any]:
     return {
         "module": "personality",
-        "milestone": "PPIL 1.2 — Personality Intelligence Layer "
+        "milestone": "PPIL 1.4 — Personality Intelligence Layer "
                      "(151 species, adaptive & hereditary behaviour, "
-                     "persistence)",
+                     "persistence, governed trait-ledger merge)",
         "classification": "evidence_derived_model_parameters_not_canon",
         "species": list(SPECIES),
         "providers": provider_status(),
@@ -74,6 +89,10 @@ def personality_info() -> dict[str, Any]:
         "endpoints": [
             "GET /personality/traits",
             "POST /personality/traits/accept",
+            "POST /personality/traits/merge",
+            "POST /personality/traits/conflicts/resolve",
+            "GET /personality/chronotypes",
+            "GET /personality/chronotypes/{species}",
             "GET /personality/{species}",
             "GET /personality/{species}/kernel",
             "POST /personality/generate",
@@ -87,8 +106,23 @@ def personality_info() -> dict[str, Any]:
 def get_trait_registry() -> dict[str, Any]:
     """Governed trait vocabulary: 9 core traits plus emergent
     candidates/accepted traits with status and evidence counts.
-    Defined before /{species} so "traits" is not read as a species."""
-    return REGISTRY.to_dict()
+    Defined before /{species} so "traits" is not read as a species.
+    PPIL 1.4: includes canonical ledger version + pending merge
+    conflicts when persistence is enabled (additive fields)."""
+    payload = REGISTRY.to_dict()
+    try:
+        from .. import persistence as _persistence
+        ledger = _persistence.get_ledger()
+        if ledger is not None:
+            payload["ledger_version"] = ledger.version()
+            payload["pending_conflicts"] = ledger.pending_conflicts()
+        else:
+            payload["ledger_version"] = None
+            payload["pending_conflicts"] = []
+    except Exception:  # noqa: BLE001 - additive fields never break reads
+        payload["ledger_version"] = None
+        payload["pending_conflicts"] = []
+    return payload
 
 
 @router.post("/traits/accept")
@@ -98,7 +132,116 @@ def accept_trait(req: AcceptTraitRequest) -> dict[str, Any]:
     if definition is None:
         raise HTTPException(
             404, f"no trait candidate named {req.name!r} in the registry")
+    try:
+        from .. import persistence as _persistence
+        _persistence.record_ledger_events([{
+            "type": "trait_accepted", "source": "api_manual",
+            "trait": definition.name,
+            "payload": {"reason": req.reason},
+            "provenance": {"governance": "explicit acceptance via API"}}])
+    except Exception:  # noqa: BLE001
+        pass
     return definition.to_dict()
+
+
+@router.post("/traits/merge")
+def merge_traits(req: MergeTraitsRequest) -> dict[str, Any]:
+    """Governed merge trigger (PPIL 1.4).
+
+    Merges an external registry projection (or the current API
+    registry when none is supplied) into the canonical trait ledger:
+    base = ledger replay at the last merge snapshot, sides = current
+    ledger projection vs the submitted registry. Conflicts are
+    recorded, never auto-resolved. Requires PPIL_DATA_DIR persistence
+    (the ledger); 409 when the ledger is not enabled."""
+    from .. import persistence as _persistence
+    from ..models.trait_registry import TraitRegistry
+    ledger = _persistence.get_ledger()
+    if ledger is None:
+        raise HTTPException(
+            409, "trait ledger not enabled (PPIL_DATA_DIR unset); "
+                 "governed merge requires persistence")
+    canonical = ledger.replay()
+    if req.registry is not None:
+        try:
+            external = TraitRegistry.from_dict(req.registry)
+        except Exception as exc:
+            raise HTTPException(422, f"invalid registry payload: {exc}")
+    else:
+        external = TraitRegistry.from_dict(REGISTRY.to_dict())
+    # Base: projection at the last merge_applied snapshot, else the
+    # empty-emergent registry (first governed merge).
+    base = TraitRegistry()
+    for event in reversed(ledger.events):
+        if event["type"] == "merge_applied":
+            base = ledger.replay(upto_seq=event["seq"])
+            break
+    merged, conflicts = ledger.apply_governed_merge(
+        base, canonical, external, context=req.context)
+    REGISTRY.load_dict(merged.to_dict())
+    return {
+        "merged_traits": len(merged.all_traits()),
+        "conflicts": conflicts,
+        "pending_conflicts": ledger.pending_conflicts(),
+        "ledger_version": ledger.version(),
+        "classification": "evidence_derived_model_parameters_not_canon",
+    }
+
+
+@router.post("/traits/conflicts/resolve")
+def resolve_trait_conflict(req: ResolveConflictRequest) -> dict[str, Any]:
+    """Explicitly resolve a recorded merge conflict (governance)."""
+    from .. import persistence as _persistence
+    ledger = _persistence.get_ledger()
+    if ledger is None:
+        raise HTTPException(
+            409, "trait ledger not enabled (PPIL_DATA_DIR unset)")
+    if req.field not in ("locus_link", "description", "heritable"):
+        raise HTTPException(422, f"field {req.field!r} is not resolvable")
+    definition = REGISTRY.get(req.trait)
+    if definition is None:
+        raise HTTPException(
+            404, f"no trait named {req.trait!r} in the registry")
+    ledger.resolve_conflict(req.trait, req.field, req.chosen_value,
+                            reason=req.reason)
+    setattr(definition, req.field, req.chosen_value)
+    return {"trait": definition.to_dict(),
+            "pending_conflicts": ledger.pending_conflicts(),
+            "ledger_version": ledger.version()}
+
+
+@router.get("/chronotypes")
+def get_chronotypes() -> dict[str, Any]:
+    """Day/night chronotypes for all 151 Gen 1 species (PPIL 1.3),
+    with provenance + confidence. Defined before /{species}."""
+    from ...simulation.daynight import (
+        all_chronotypes, chronotype_distribution)
+    table = all_chronotypes()
+    return {"count": len(table),
+            "distribution": chronotype_distribution(),
+            "chronotypes": {name: info.to_dict()
+                            for name, info in sorted(table.items())},
+            "classification":
+                "evidence_derived_model_parameters_not_canon"}
+
+
+@router.get("/chronotypes/{species}")
+def get_species_chronotype(species: str) -> dict[str, Any]:
+    from ...simulation.daynight import DayNightCycle, chronotype_for
+    info = chronotype_for(species)
+    cycle = DayNightCycle()
+    # Activity drive sampled every 2 hours for client rendering.
+    samples = []
+    for hour in range(0, 24, 2):
+        tick = int(((hour - cycle.start_hour) % 24) / 24
+                   * cycle.cycle_ticks)
+        phase = cycle.phase_at(tick)
+        samples.append({
+            "hour": hour, "phase": phase["phase"],
+            "light_level": phase["light_level"],
+            "activity_multiplier": round(
+                cycle.activity_multiplier(info.chronotype, tick), 4)})
+    return {**info.to_dict(), "activity_samples": samples}
 
 
 @router.get("/{species}")
@@ -136,8 +279,27 @@ def encounter(req: EncounterRequest) -> dict[str, Any]:
     updated = result["individual"]
     experience = None
     if req.outcome_valence is not None:
+        # Ledger diff hook (PPIL 1.4): adaptation crystallization into
+        # the API registry is governed vocabulary change — record it.
+        _before = None
+        try:
+            from .. import persistence as _persistence
+            if _persistence.get_ledger() is not None:
+                from ..models.trait_registry import TraitRegistry
+                _before = TraitRegistry.from_dict(REGISTRY.to_dict())
+        except Exception:  # noqa: BLE001
+            _before = None
         learned = record_experience(updated, req.encounter,
                                     result["response"], req.outcome_valence)
+        if _before is not None:
+            try:
+                from .. import persistence as _persistence
+                from ..models.trait_ledger import diff_registry_events
+                _persistence.record_ledger_events(diff_registry_events(
+                    _before, REGISTRY, source="world_experience",
+                    context="api encounter experience"))
+            except Exception:  # noqa: BLE001
+                pass
         updated = learned["individual"]
         experience = {k: learned[k] for k in
                       ("response", "outcome_valence", "disposition_before",

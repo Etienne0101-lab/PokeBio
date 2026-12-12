@@ -24,7 +24,20 @@ def create_simulation(payload: dict):
             profiles[species] = p
     if not profiles:
         raise HTTPException(status_code=400, detail="no known species in population")
-    model = EcosystemModel(profiles, habitat, config.population, seed=config.seed)
+    # PPIL 1.3 additive options (all default off / parity-safe):
+    # personalities, personality_learning, learning_fraction,
+    # day_night (bool or {cycle_ticks, start_hour}), cycle_ticks,
+    # start_hour, autopoiesis, evolution.
+    model = EcosystemModel(
+        profiles, habitat, config.population, seed=config.seed,
+        autopoiesis=bool(payload.get("autopoiesis", False)),
+        evolution=bool(payload.get("evolution", False)),
+        personalities=bool(payload.get("personalities", False)),
+        personality_learning=payload.get("personality_learning"),
+        learning_fraction=float(payload.get("learning_fraction", 1.0)),
+        day_night=payload.get("day_night", False),
+        cycle_ticks=int(payload.get("cycle_ticks", 240)),
+        start_hour=float(payload.get("start_hour", 8.0)))
     result = model.run(config.steps)
     sim_id = str(uuid.uuid4())
     record = {"id": sim_id, "config": config.model_dump(mode="json"),
@@ -33,6 +46,9 @@ def create_simulation(payload: dict):
               "events": result["events"], "final_states": result["final_states"],
               "deterministic": True, "mesa_available": MESA_AVAILABLE,
               "status": "completed"}
+    for key in ("personality_learning", "day_night", "evolution"):
+        if key in result:
+            record[key] = result[key]
     _RUNS[sim_id] = record
     return record
 
