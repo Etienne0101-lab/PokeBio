@@ -140,13 +140,26 @@ Cloudflare provider as configured. Do not print or log the token.
 
 ## Deploy and operate
 
-Normal deploy from the repository root:
+The frontend is served same-origin from this backend when a fresh
+build exists at deploy time: build first, then deploy.
 
 ```bash
+cd ~/workspace/pokebio/frontend && npm run build
 cd ~/workspace/pokebio
 PATH="$HOME/workspace/tools/modal-venv/bin:$PATH" \
   modal deploy backend/modal_backend_app.py
 ```
+
+`frontend/dist` (~1.3 MB) is baked into the image and served by the
+FastAPI app (`POKEBIO_FRONTEND_DIST`, see `backend/app/main.py`):
+hashed `/assets/*` immutable-cached, `index.html` no-cache for `/`
+and every client-side route (e.g. `/worldforge`), API routes always
+take precedence, unmatched `/api/*` returns JSON 404. Without a
+build at deploy time the deployment is API-only. One link opens the
+habitat:
+https://ecosparkinnovationsllc--pokebio-backend-api.us-east.modal.run/worldforge
+— first load after idle pays the ~60 s scaledown cold start (a few
+seconds); warm loads are sub-second.
 
 Useful checks:
 
@@ -313,3 +326,22 @@ a governed merge on demand. Warm containers reload the ledger when
 another container appended. Determinism contract: seed + ledger
 version (seq + content hash) + inference event log replay the same
 generative inputs and trait vocabulary.
+
+## Persistent world read endpoint (2026-12-12)
+
+`GET /api/v1/persistent-world?terrain_size_m=240` serves a strictly
+read-only snapshot of `automation/world_state.json`: world tick, run
+count, `last_tick_at`, phase/solar, population, metrics, trimmed
+recent events, and agents mapped into the frontend render contract
+(grid 0..100 scaled to centred metres on the given terrain size;
+sleep state, chronotype, physiology carried through). It never
+advances or writes state — the 15-minute cron remains authoritative.
+No state file (local dev without the Volume) returns an honest 404
+and the frontend falls back to a fresh Live Simulation run. The
+WorldForge Studio loads the persistent population by default, so the
+habitat and the generated-world tandem viewer show the actual
+persistent individuals; a Live Simulation run replaces them and is
+labelled as not the persistent world. Freshness caveat: the API
+container reloads the Volume at start and scales to zero after 60
+idle seconds, so `last_tick_at` — displayed in the UI — is the
+authoritative timestamp, not request time.

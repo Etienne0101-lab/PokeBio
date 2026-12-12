@@ -1,9 +1,13 @@
 """POKÉBIO v1.0 — FastAPI application entry point."""
 import os
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
+from pathlib import Path
 
-from .routers import ai, analogues, behavior, biology, exports, habitats, models, organisms, physiology, pokemon, simulations
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
+from .routers import ai, analogues, behavior, biology, exports, habitats, models, organisms, persistent_world, physiology, pokemon, simulations, worldforge_proxy
 from .autopoiesis import autopoiesis_api
 from .canonical_evolution import canonical_evolution_api
 from .evolution import evolution_api
@@ -32,18 +36,79 @@ app.include_router(genetics_api.router, prefix="/api/v1")
 app.include_router(population_api.router, prefix="/api/v1")
 app.include_router(canonical_evolution_api.router, prefix="/api/v1")
 app.include_router(worldforge.router, prefix="/api/v1")
+app.include_router(worldforge_proxy.router, prefix="/api/v1")
+app.include_router(persistent_world.router, prefix="/api/v1")
 app.include_router(personality_routes.router, prefix="/api/v1")
 
 @app.get("/health")
 def health():
     return {"status": "ok", "service": "pokebio", "version": "1.0.0"}
 
-@app.get("/")
-def root():
-    return {"service": "POKÉBIO v1.0", "docs": "/docs",
-            "openapi": "/openapi.json",
-            "note": "Canonical Pokémon data (PokéAPI) is kept separate from "
-                    "biological interpretation; see /api/v1/organisms."}
+# ---------------------------------------------------------------------------
+# Optional same-origin frontend serving (Modal deployment).
+#
+# When POKEBIO_FRONTEND_DIST points at a built frontend/dist containing
+# index.html, the SPA is served from this app: hashed /assets/* files
+# with immutable caching, index.html (no-cache) for / and every
+# client-side route. API routes are registered above and always take
+# precedence; unmatched /api/* paths still return JSON 404, never the
+# SPA shell. Unset (local dev), behaviour is exactly as before: JSON
+# root, Vite dev server serves the frontend separately.
+# ---------------------------------------------------------------------------
+
+_FRONTEND_DIST = Path(os.environ.get("POKEBIO_FRONTEND_DIST", ""))
+_FRONTEND_INDEX = _FRONTEND_DIST / "index.html"
+_SERVE_FRONTEND = bool(os.environ.get("POKEBIO_FRONTEND_DIST")) \
+    and _FRONTEND_INDEX.is_file()
+
+
+class _ImmutableStaticFiles(StaticFiles):
+    """Hashed build assets never change under the same name."""
+
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        if response.status_code == 200:
+            response.headers["Cache-Control"] = \
+                "public, max-age=31536000, immutable"
+        return response
+
+
+if _SERVE_FRONTEND:
+    _assets_dir = _FRONTEND_DIST / "assets"
+    if _assets_dir.is_dir():
+        app.mount("/assets", _ImmutableStaticFiles(directory=_assets_dir),
+                  name="frontend-assets")
+
+    @app.get("/", include_in_schema=False)
+    def spa_root():
+        return FileResponse(_FRONTEND_INDEX, media_type="text/html",
+                            headers={"Cache-Control": "no-cache"})
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    def spa_fallback(full_path: str):
+        # Registered last: only unmatched paths reach here. API and
+        # docs namespaces keep their JSON semantics.
+        if full_path == "api" or full_path.startswith("api/") \
+                or full_path in {"health", "docs", "redoc", "openapi.json"}:
+            raise HTTPException(status_code=404, detail="Not Found")
+        # Real files at the dist root (favicon etc.), traversal-safe.
+        candidate = (_FRONTEND_DIST / full_path).resolve()
+        if candidate.is_file() and candidate.is_relative_to(
+                _FRONTEND_DIST.resolve()):
+            return FileResponse(candidate)
+        # A missing file with an extension is a genuine 404, not a
+        # client-side route.
+        if "." in Path(full_path).name:
+            raise HTTPException(status_code=404, detail="Not Found")
+        return FileResponse(_FRONTEND_INDEX, media_type="text/html",
+                            headers={"Cache-Control": "no-cache"})
+else:
+    @app.get("/")
+    def root():
+        return {"service": "POKÉBIO v1.0", "docs": "/docs",
+                "openapi": "/openapi.json",
+                "note": "Canonical Pokémon data (PokéAPI) is kept separate from "
+                        "biological interpretation; see /api/v1/organisms."}
 
 if __name__ == "__main__":
     import uvicorn

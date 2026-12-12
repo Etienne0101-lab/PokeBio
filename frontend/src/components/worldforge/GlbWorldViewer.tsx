@@ -1,27 +1,54 @@
-// GLB world viewer for WorldForge-generated (HunyuanWorld) worlds.
+// GLB world viewer for WorldForge-generated (HunyuanWorld) worlds,
+// with tandem mode: live simulation organisms inside the generated
+// scene.
 //
-// The worker API serves world metadata at GET {endpoint}/worlds/{id}
-// with RELATIVE asset paths ({assets: {panorama, mesh}}); asset URLs
-// are joined against the endpoint base here. Generated GLB scenes are
-// large (the first world, hw-24dbc464315e, is ~310 MB), so the 3D
-// scene is NEVER auto-downloaded: the panorama and metadata load
-// first, and the GLB loads only on an explicit button press, with
-// byte progress, an error/retry state, and full disposal on unmount.
-import { useEffect, useRef, useState } from 'react'
+// The worker API sends no CORS headers, so metadata/assets are
+// fetched through the backend's same-origin proxy by default
+// (/api/v1/worldforge/generated/...); an explicit worker endpoint
+// can still be set under "Advanced". Generated GLB scenes are large
+// (the first world, hw-24dbc464315e, is ~310 MB), so the 3D scene is
+// NEVER auto-downloaded: metadata + panorama load first, and the GLB
+// loads only on an explicit button press, with byte progress and
+// error/retry. A decimated scene-web.glb is preferred when the
+// worker has one (probed with a 1-byte Range GET — upstream HEAD
+// returns 405).
+//
+// Tandem mode overlays autonomous UORIE organisms (the same
+// AutonomousOrganisms layer as the Living Forest habitat) inside the
+// generated mesh: the mesh is scaled to simulation terrain metres,
+// a ground heightfield is sampled from its geometry once on load,
+// and organism state comes from the page's simulation run. The
+// simulation stays authoritative; the viewer never writes back to
+// persistence.
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Canvas, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import { DayNightSky } from '../../visualization/DayNightSky'
+import { AutonomousOrganisms } from '../../organism3d/bridge/AutonomousOrganisms'
+import type { WorldAgentState, WorldData } from '../../visualization/worldTypes'
+import {
+  buildTandemWorld, normalizeScene, sampleHeightfield,
+} from './generatedWorld'
 
-const DEFAULT_ENDPOINT =
-  'https://ecosparkinnovationsllc--pokebio-worldforge-api.us-east.modal.run'
+const API_BASE = import.meta.env.VITE_API_BASE || '/api/v1'
+const PROXY_BASE = `${API_BASE}/worldforge/generated`
 const DEFAULT_WORLD_ID = 'hw-24dbc464315e'
 
 type AnyObj = Record<string, any>
-type GlbState = 'idle' | 'loading' | 'ready' | 'error'
+type GlbState = 'idle' | 'loading' | 'indexing' | 'ready' | 'error'
 
 function joinUrl(base: string, path: string): string {
   if (/^https?:\/\//i.test(path)) return path
-  return `${base.replace(/\/+$/, '')}/${path.replace(/^\/+/, '')}`
+  if (path.startsWith('/')) {
+    // Absolute path: same-origin (proxy-rewritten) unless the user
+    // overrode the endpoint with an absolute worker URL.
+    return /^https?:\/\//i.test(base)
+      ? `${base.replace(/\/+$/, '')}${path}` : path
+  }
+  return `${base.replace(/\/+$/, '')}/${path}`
 }
 
 function formatBytes(n: number): string {
@@ -29,8 +56,56 @@ function formatBytes(n: number): string {
   return `${(n / (1024 * 1024)).toFixed(1)} MB`
 }
 
-export function GlbWorldViewer() {
-  const [endpoint, setEndpoint] = useState(DEFAULT_ENDPOINT)
+function Controls({ targetY }: { targetY: number }) {
+  const camera = useThree((s) => s.camera)
+  const gl = useThree((s) => s.gl)
+  useEffect(() => {
+    const controls = new OrbitControls(camera, gl.domElement)
+    controls.enableDamping = true
+    controls.target.set(0, targetY, 0)
+    controls.update()
+    let raf = 0
+    const tick = () => {
+      raf = requestAnimationFrame(tick)
+      controls.update()
+    }
+    tick()
+    return () => {
+      cancelAnimationFrame(raf)
+      controls.dispose()
+    }
+  }, [camera, gl, targetY])
+  return null
+}
+
+function disposeObject(root: THREE.Object3D) {
+  root.traverse((obj) => {
+    const mesh = obj as THREE.Mesh
+    mesh.geometry?.dispose?.()
+    const materials = Array.isArray(mesh.material)
+      ? mesh.material : mesh.material ? [mesh.material] : []
+    for (const mat of materials) {
+      for (const value of Object.values(
+        mat as unknown as Record<string, unknown>)) {
+        if (value instanceof THREE.Texture) value.dispose()
+      }
+      mat.dispose()
+    }
+  })
+}
+
+export function GlbWorldViewer({ agents = [], simWorld = null,
+  selectedId = null, onSelectAgent }: {
+  /** Live simulation agents from the page's simulation run. */
+  agents?: WorldAgentState[]
+  /** Simulation world (terrain size / resource zones for tandem). */
+  simWorld?: WorldData | null
+  selectedId?: string | null
+  onSelectAgent?: (id: string) => void
+}) {
+  // Blank endpoint = same-origin backend proxy (the fix for the
+  // worker's missing CORS headers).
+  const [endpoint, setEndpoint] = useState('')
   const [worldId, setWorldId] = useState(DEFAULT_WORLD_ID)
   const [directUrl, setDirectUrl] = useState('')
   const [world, setWorld] = useState<AnyObj | null>(null)
@@ -41,31 +116,42 @@ export function GlbWorldViewer() {
   const [progress, setProgress] = useState<{ loaded: number; total: number }>(
     { loaded: 0, total: 0 })
   const [loadedUrl, setLoadedUrl] = useState('')
+  const [decimated, setDecimated] = useState<boolean | null>(null)
+  const [tandem, setTandem] = useState(true)
+  const [sceneObj, setSceneObj] = useState<THREE.Object3D | null>(null)
+  const [heightfield, setHeightfield] = useState<number[][] | null>(null)
+  const [sceneHeightM, setSceneHeightM] = useState(0)
 
-  const mountRef = useRef<HTMLDivElement | null>(null)
-  const cleanupRef = useRef<(() => void) | null>(null)
   const loadSeqRef = useRef(0)
+  const sceneRef = useRef<THREE.Object3D | null>(null)
+
+  const base = endpoint.trim().replace(/\/+$/, '') || PROXY_BASE
+  const terrainSizeM = simWorld?.sim_geometry.terrain_size_m || 240
 
   const panoramaPath: string | undefined =
     world?.assets?.panorama || world?.panorama?.image_url
   const meshPath: string | undefined =
     world?.assets?.mesh || world?.scene?.mesh_url
-  const panoramaUrl = panoramaPath ? joinUrl(endpoint, panoramaPath) : ''
-  const meshUrl = directUrl.trim() || (meshPath ? joinUrl(endpoint, meshPath) : '')
+  const panoramaUrl = panoramaPath ? joinUrl(base, panoramaPath) : ''
+  const meshUrl = directUrl.trim() || (meshPath ? joinUrl(base, meshPath) : '')
 
-  // Dispose the three.js scene when the component unmounts.
+  const tandemWorld = useMemo(
+    () => (heightfield
+      ? buildTandemWorld(simWorld, heightfield, terrainSizeM) : null),
+    [simWorld, heightfield, terrainSizeM])
+
   useEffect(() => () => {
     loadSeqRef.current += 1
-    cleanupRef.current?.()
-    cleanupRef.current = null
+    if (sceneRef.current) disposeObject(sceneRef.current)
+    sceneRef.current = null
   }, [])
 
   async function fetchWorld() {
     setWorldBusy(true)
     setWorldError('')
     try {
-      const base = endpoint.trim().replace(/\/+$/, '')
-      const r = await fetch(`${base}/worlds/${encodeURIComponent(worldId.trim())}`)
+      const r = await fetch(
+        `${base}/worlds/${encodeURIComponent(worldId.trim())}`)
       if (!r.ok) throw new Error(`${r.status} ${await r.text()}`)
       setWorld(await r.json())
     } catch (e) {
@@ -76,97 +162,62 @@ export function GlbWorldViewer() {
     }
   }
 
-  function disposeScene() {
-    cleanupRef.current?.()
-    cleanupRef.current = null
+  /** Prefer scene-web.glb (decimated) when the worker has one. */
+  async function resolveMeshUrl(): Promise<string> {
+    if (directUrl.trim() || !meshUrl.includes('/assets/')) {
+      setDecimated(null)
+      return meshUrl
+    }
+    const webUrl = meshUrl.replace(/\/assets\/[^/]+$/, '/assets/scene-web.glb')
+    if (webUrl === meshUrl) { setDecimated(true); return meshUrl }
+    try {
+      const r = await fetch(webUrl, { headers: { Range: 'bytes=0-0' } })
+      if (r.ok) { setDecimated(true); return webUrl }
+    } catch { /* fall through to full scene */ }
+    setDecimated(false)
+    return meshUrl
   }
 
-  function loadGlb() {
-    if (!meshUrl || !mountRef.current) return
-    disposeScene()
+  async function loadGlb() {
+    if (!meshUrl) return
     const seq = ++loadSeqRef.current
     setGlbState('loading')
     setGlbError('')
     setProgress({ loaded: 0, total: 0 })
-    setLoadedUrl(meshUrl)
+    const url = await resolveMeshUrl()
+    if (seq !== loadSeqRef.current) return
+    setLoadedUrl(url)
 
-    const mount = mountRef.current
-    const width = Math.max(mount.clientWidth, 280)
-    const height = 420
-    const renderer = new THREE.WebGLRenderer({ antialias: true })
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
-    renderer.setSize(width, height)
-    renderer.domElement.style.maxWidth = '100%'
-    renderer.domElement.style.display = 'block'
-    mount.replaceChildren(renderer.domElement)
-
-    const scene = new THREE.Scene()
-    scene.background = new THREE.Color(0x0d1117)
-    const camera = new THREE.PerspectiveCamera(55, width / height, 0.1, 5000)
-    camera.position.set(8, 6, 8)
-
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x334433, 1.6))
-    const sun = new THREE.DirectionalLight(0xffffff, 2.2)
-    sun.position.set(20, 30, 10)
-    scene.add(sun)
-
-    const controls = new OrbitControls(camera, renderer.domElement)
-    controls.enableDamping = true
-
-    let raf = 0
-    const resize = () => {
-      const w = Math.max(mount.clientWidth, 280)
-      renderer.setSize(w, height)
-      camera.aspect = w / height
-      camera.updateProjectionMatrix()
-    }
-    const observer = new ResizeObserver(resize)
-    observer.observe(mount)
-    const animate = () => {
-      raf = requestAnimationFrame(animate)
-      controls.update()
-      renderer.render(scene, camera)
-    }
-    animate()
-
-    cleanupRef.current = () => {
-      cancelAnimationFrame(raf)
-      observer.disconnect()
-      controls.dispose()
-      scene.traverse((obj) => {
-        const mesh = obj as THREE.Mesh
-        mesh.geometry?.dispose?.()
-        const materials = Array.isArray(mesh.material)
-          ? mesh.material : mesh.material ? [mesh.material] : []
-        for (const mat of materials) {
-          for (const value of Object.values(mat as unknown as Record<string, unknown>)) {
-            if (value instanceof THREE.Texture) value.dispose()
-          }
-          mat.dispose()
-        }
-      })
-      renderer.dispose()
-      renderer.domElement.remove()
-    }
-
-    new GLTFLoader().load(
-      meshUrl,
+    // scene-web.glb requires EXT_meshopt_compression; await decoder WASM.
+    await MeshoptDecoder.ready
+    if (seq !== loadSeqRef.current) return
+    const loader = new GLTFLoader()
+    loader.setMeshoptDecoder(MeshoptDecoder)
+    loader.load(
+      url,
       (gltf) => {
-        if (seq !== loadSeqRef.current) return
-        scene.add(gltf.scene)
-        // Frame the model: center it and pull the camera back to fit.
-        const box = new THREE.Box3().setFromObject(gltf.scene)
-        const center = box.getCenter(new THREE.Vector3())
-        const size = box.getSize(new THREE.Vector3())
-        const radius = Math.max(size.x, size.y, size.z, 1)
-        gltf.scene.position.sub(center)
-        camera.position.set(radius * 0.9, radius * 0.65, radius * 0.9)
-        camera.near = Math.max(radius / 1000, 0.01)
-        camera.far = radius * 20
-        camera.updateProjectionMatrix()
-        controls.target.set(0, 0, 0)
-        controls.update()
-        setGlbState('ready')
+        if (seq !== loadSeqRef.current) {
+          disposeObject(gltf.scene)
+          return
+        }
+        if (sceneRef.current) disposeObject(sceneRef.current)
+        const { heightM } = normalizeScene(gltf.scene, terrainSizeM)
+        sceneRef.current = gltf.scene
+        setSceneObj(gltf.scene)
+        setSceneHeightM(heightM)
+        setHeightfield(null)
+        setGlbState('indexing')
+        // Sample ground heightfield once (stride-capped CPU pass);
+        // defer so the scene paints first.
+        setTimeout(() => {
+          if (seq !== loadSeqRef.current) return
+          try {
+            setHeightfield(sampleHeightfield(gltf.scene, terrainSizeM))
+          } catch {
+            setHeightfield(null)
+          }
+          setGlbState('ready')
+        }, 30)
       },
       (event) => {
         if (seq !== loadSeqRef.current) return
@@ -185,6 +236,7 @@ export function GlbWorldViewer() {
   const pct = progress.total > 0
     ? Math.min(100, Math.round((progress.loaded / progress.total) * 100))
     : null
+  const aliveAgents = agents.filter((a) => a.alive)
 
   return (
     <section className="rounded border border-graphite-700 bg-graphite-800 p-4">
@@ -192,27 +244,19 @@ export function GlbWorldViewer() {
         Generated world viewer (GLB)
       </h2>
       <p className="mb-3 text-sm text-gray-400">
-        HunyuanWorld-generated worlds served by the WorldForge worker API.
-        Metadata and the panorama load first; the 3D scene is large
-        (the first world is ~310 MB) and downloads only when you ask for it.
+        HunyuanWorld-generated worlds, fetched through the backend
+        proxy. Metadata and the panorama load first; the 3D scene is
+        large (the first world is ~310 MB unless a decimated web
+        scene exists) and downloads only when you ask for it.
       </p>
 
-      <div className="flex flex-wrap items-end gap-3">
-        <label className="min-w-0 flex-1 text-xs text-gray-400">
-          Worker endpoint
-          <input
-            value={endpoint}
-            onChange={(e) => setEndpoint(e.target.value)}
-            className="mt-1 w-full min-w-0 rounded bg-graphite-700 px-2 py-1.5 text-sm text-gray-200"
-            inputMode="url"
-          />
-        </label>
-        <label className="text-xs text-gray-400">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+        <label className="block min-w-0 flex-1 text-xs text-gray-400">
           World ID
           <input
             value={worldId}
             onChange={(e) => setWorldId(e.target.value)}
-            className="mt-1 block w-44 max-w-full rounded bg-graphite-700 px-2 py-1.5 text-sm text-gray-200"
+            className="mt-1 block w-full min-w-0 rounded bg-graphite-700 px-2 py-1.5 text-sm text-gray-200"
           />
         </label>
         <button
@@ -224,16 +268,31 @@ export function GlbWorldViewer() {
         </button>
       </div>
 
-      <label className="mt-3 block text-xs text-gray-400">
-        …or a direct GLB URL (overrides the world mesh)
-        <input
-          value={directUrl}
-          onChange={(e) => setDirectUrl(e.target.value)}
-          placeholder="https://…/scene.glb"
-          className="mt-1 w-full min-w-0 rounded bg-graphite-700 px-2 py-1.5 text-sm text-gray-200"
-          inputMode="url"
-        />
-      </label>
+      <details className="mt-3">
+        <summary className="cursor-pointer text-xs text-gray-500">
+          Advanced: worker endpoint override
+        </summary>
+        <label className="mt-2 block text-xs text-gray-400">
+          Worker endpoint (blank = same-origin backend proxy)
+          <input
+            value={endpoint}
+            onChange={(e) => setEndpoint(e.target.value)}
+            placeholder={PROXY_BASE}
+            className="mt-1 block w-full min-w-0 rounded bg-graphite-700 px-2 py-1.5 text-sm text-gray-200"
+            inputMode="url"
+          />
+        </label>
+        <label className="mt-3 block text-xs text-gray-400">
+          …or a direct GLB URL (overrides the world mesh)
+          <input
+            value={directUrl}
+            onChange={(e) => setDirectUrl(e.target.value)}
+            placeholder="https://…/scene.glb"
+            className="mt-1 block w-full min-w-0 rounded bg-graphite-700 px-2 py-1.5 text-sm text-gray-200"
+            inputMode="url"
+          />
+        </label>
+      </details>
 
       {worldError && <p className="mt-3 break-words text-sm text-red-400">{worldError}</p>}
 
@@ -260,26 +319,57 @@ export function GlbWorldViewer() {
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <button
           onClick={loadGlb}
-          disabled={!meshUrl || glbState === 'loading'}
+          disabled={!meshUrl || glbState === 'loading' || glbState === 'indexing'}
           className="rounded bg-electric-500 px-4 py-1.5 text-sm font-semibold text-white disabled:opacity-50"
         >
           {glbState === 'loading'
             ? 'Loading 3D scene…'
-            : glbState === 'ready'
-              ? 'Reload 3D scene'
-              : glbState === 'error'
-                ? 'Retry loading 3D scene'
-                : 'Load 3D scene (~310 MB for the first world)'}
+            : glbState === 'indexing'
+              ? 'Indexing terrain…'
+              : glbState === 'ready'
+                ? 'Reload 3D scene'
+                : glbState === 'error'
+                  ? 'Retry loading 3D scene'
+                  : 'Load 3D scene (large download)'}
         </button>
+        <label className="flex items-center gap-2 text-sm text-gray-300">
+          <input
+            type="checkbox"
+            checked={tandem}
+            onChange={(e) => setTandem(e.target.checked)}
+          />
+          Live simulation in generated world
+        </label>
         {!meshUrl && (
           <span className="text-xs text-gray-500">
             Fetch a world (or paste a direct GLB URL) to enable the 3D scene.
           </span>
         )}
-        {meshUrl && glbState === 'idle' && (
-          <span className="min-w-0 break-all text-xs text-gray-500">{meshUrl}</span>
-        )}
       </div>
+      {decimated === false && glbState !== 'idle' && (
+        <p className="mt-2 text-xs text-amber-400">
+          No decimated web scene on the worker yet — loading the full
+          ~310 MB scene. Prefer Wi-Fi.
+        </p>
+      )}
+      {decimated === true && glbState !== 'idle' && (
+        <p className="mt-2 text-xs text-gray-400">
+          Using the decimated web scene (scene-web.glb).
+        </p>
+      )}
+      {tandem && glbState === 'ready' && aliveAgents.length === 0 && (
+        <p className="mt-2 text-xs text-gray-400">
+          Tandem is on, but no simulation organisms yet — run the Live
+          Simulation above and they will appear inside this world.
+        </p>
+      )}
+      {tandem && glbState === 'ready' && aliveAgents.length > 0 && (
+        <p className="mt-2 text-xs text-gray-400">
+          {aliveAgents.length} simulation organisms living in the
+          generated world (nearest 24 as full 3D models, rest
+          billboards; simulation remains authoritative).
+        </p>
+      )}
 
       {glbState === 'loading' && (
         <div className="mt-3">
@@ -305,11 +395,33 @@ export function GlbWorldViewer() {
         </p>
       )}
 
-      <div
-        ref={mountRef}
-        className="mt-3 w-full max-w-full overflow-hidden rounded border border-graphite-700 bg-graphite-900"
-        style={{ minHeight: glbState === 'idle' ? 0 : 420 }}
-      />
+      {sceneObj && (
+        <div className="mt-3 w-full max-w-full overflow-hidden rounded border border-graphite-700 bg-graphite-900">
+          <Canvas
+            camera={{
+              position: [terrainSizeM * 0.45, terrainSizeM * 0.35,
+                terrainSizeM * 0.45],
+              fov: 50, near: 0.5, far: terrainSizeM * 8,
+            }}
+            style={{ height: 420 }}
+            dpr={[1, 2]}
+          >
+            <DayNightSky radius={terrainSizeM * 0.8} />
+            <primitive object={sceneObj} />
+            {tandem && tandemWorld && aliveAgents.length > 0 && (
+              <AutonomousOrganisms
+                world={tandemWorld}
+                agents={agents}
+                maxAgents={40}
+                selectedId={selectedId}
+                onSelect={onSelectAgent}
+                modelsEnabled
+              />
+            )}
+            <Controls targetY={Math.min(sceneHeightM * 0.25, 20)} />
+          </Canvas>
+        </div>
+      )}
     </section>
   )
 }

@@ -16,6 +16,7 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js'
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 
 const DRACO_DECODER_PATH =
   'https://www.gstatic.com/draco/versioned/decoders/1.5.7/'
@@ -54,6 +55,11 @@ function getLoader(): GLTFLoader {
   draco.setDecoderPath(DRACO_DECODER_PATH)
   loader = new GLTFLoader()
   loader.setDRACOLoader(draco)
+  // Meshopt (EXT_meshopt_compression) — e.g. decimated generated worlds.
+  // GLTFLoader awaits decoder.ready internally; touch it to start WASM
+  // init early. No-op for non-meshopt assets.
+  void MeshoptDecoder.ready
+  loader.setMeshoptDecoder(MeshoptDecoder)
   return loader
 }
 

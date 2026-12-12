@@ -68,6 +68,13 @@ WORLDFORGE_ENDPOINT = (
 CLOUDFLARE_ACCOUNT_ID = "6ec95b51713b938adbebf62b504c1a95"
 
 _LOCAL_BACKEND_DIR = Path(__file__).resolve().parent
+_LOCAL_FRONTEND_DIST = _LOCAL_BACKEND_DIR.parent / "frontend" / "dist"
+FRONTEND_DIST = "/app/frontend/dist"
+# Same-origin SPA serving: when a fresh frontend build exists at
+# deploy time it is baked into the image and served by the FastAPI
+# app (see app/main.py POKEBIO_FRONTEND_DIST). Without a build the
+# deployment is API-only, exactly as before.
+_SERVE_FRONTEND = (_LOCAL_FRONTEND_DIST / "index.html").is_file()
 
 
 def _secret_is_present() -> bool:
@@ -133,10 +140,14 @@ RUNTIME_ENV = {
     # for the current no-auth limitation.
     "CORS_ORIGINS": os.environ.get("CORS_ORIGINS", "*"),
 }
+if _SERVE_FRONTEND:
+    RUNTIME_ENV["POKEBIO_FRONTEND_DIST"] = FRONTEND_DIST
 
 # add_local_dir must be the final image layer: Modal rejects build
 # layers after add_local_*. The 129 MB PokéAPI cache, tests, scripts and
-# bytecode are excluded; runtime seed/profile JSON is included.
+# bytecode are excluded; runtime seed/profile JSON is included. The
+# built frontend (frontend/dist, ~1.3 MB) rides as a second local
+# layer when present at deploy time.
 IMAGE = (
     modal.Image.debian_slim(python_version="3.11")
     .pip_install_from_requirements(
@@ -156,6 +167,11 @@ IMAGE = (
         ],
     )
 )
+if _SERVE_FRONTEND:
+    IMAGE = IMAGE.add_local_dir(
+        str(_LOCAL_FRONTEND_DIST),
+        remote_path=FRONTEND_DIST,
+    )
 
 APP = modal.App(APP_NAME)
 STATE_VOLUME = modal.Volume.from_name(VOLUME_NAME, create_if_missing=True)

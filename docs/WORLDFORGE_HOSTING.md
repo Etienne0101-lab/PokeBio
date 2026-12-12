@@ -159,3 +159,48 @@ HunyuanWorld-1.5 / WorldPlay ("real-time world creation and play") and
 FlashWorld (3DGS world in 5–10 s on a single GPU) — but they are different
 models with their own weights, VRAM, and licences, and none was evaluated
 here. If realtime ever becomes a requirement, that is a separate evaluation.
+
+## 9. Tandem mode: generated world + live simulation (Dec 12, 2026)
+
+The worker API sends no CORS headers, so the browser (served from the
+backend origin) could not fetch world metadata/assets directly
+("TypeError: Failed to fetch"). The backend now proxies the worker
+same-origin (`backend/app/routers/worldforge_proxy.py`):
+
+    GET /api/v1/worldforge/generated/health
+    GET /api/v1/worldforge/generated/worlds            (honest: worker has no list endpoint)
+    GET /api/v1/worldforge/generated/worlds/{world_id}
+    GET /api/v1/worldforge/generated/worlds/{world_id}/assets/{name}   (streaming, Range passthrough)
+    GET /api/v1/worldforge/generated/jobs/{job_id}
+
+The `generated` segment keeps these distinct from the backend's own
+local worlds at `/api/v1/worldforge/worlds`. Upstream is env
+`WORLDFORGE_ENDPOINT_URL`, else `MODAL_ENDPOINT_URL`, else the deployed
+worker URL. Metadata asset paths are rewritten to proxy paths. The
+proxy is read-only: simulation persistence, the trait ledger and the
+automation heartbeat are untouched.
+
+Frontend (`GlbWorldViewer`): default endpoint is the proxy (override
+under Advanced), fields stack on phone, panorama/metadata load first,
+the GLB loads only on explicit press. A decimated `scene-web.glb` is
+preferred when present on the worker Volume (probed with a 1-byte
+Range GET; upstream HEAD returns 405), falling back to the full
+~310 MB `scene.glb` with a warning.
+
+Tandem ("Live simulation in generated world", default on): the GLB is
+scaled so its larger horizontal extent equals the simulation terrain
+size in metres, centred on the origin, ground at y=0 — simulation
+positions map 1:1. A 65x65 ground heightfield is sampled once from
+the mesh geometry (stride-capped vertices, low-percentile height per
+cell so organisms walk on ground rather than treetops, diffusion fill
++ smoothing) and handed to the same `AutonomousOrganisms` layer as
+the Living Forest habitat, with resource zones carried over from the
+simulation world, day/night sky/lighting, sleep states, nearest-24
+full models and billboard fallback. Organism state comes from the
+page's Live Simulation run; the simulation remains authoritative and
+the viewer writes nothing back to persistence.
+
+Limits: heightfield is an approximation (no overhangs/interiors;
+generated-mesh obstacles are not segmented, so organisms can clip
+props); until decimation lands on the Volume the scene download is
+~310 MB; first render/orientation is a human visual check.

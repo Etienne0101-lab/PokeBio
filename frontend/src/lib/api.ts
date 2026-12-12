@@ -70,6 +70,11 @@ export const api = {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ population, steps, seed, drought }),
     }).then(async (r) => { if (!r.ok) throw new Error(await r.text()); return r.json() }),
+  // Read-only snapshot of the persistent automation world (404 when
+  // no automation state exists on this deployment — caller falls
+  // back to a fresh Live Simulation run).
+  getPersistentWorld: (terrainSizeM = 240) =>
+    fetchJson(`${API_BASE}/persistent-world?terrain_size_m=${terrainSizeM}`),
   droughtExperiment: (id: string, population: Record<string, number>, steps = 120, seed = 42) =>
     fetch(`${API_BASE}/worldforge/worlds/${id}/experiments/drought`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },

@@ -30,11 +30,36 @@ export default function WorldForgeStudio() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [drought, setDrought] = useState<{ baseline: Record<string, unknown>; drought: Record<string, unknown>; shifts: Record<string, unknown> } | null>(null)
   const [loadError, setLoadError] = useState('')
+  const [agentSource, setAgentSource] = useState('')
   const setBackendDayNight = useDayNight((s) => s.setBackendDayNight)
+
+  // The persistent automation world is the default population: the
+  // actual individuals the 15-minute cron keeps alive, in both the
+  // habitat and the generated-world tandem viewer. A Live Simulation
+  // run replaces them (labelled as such); 404 (no automation state
+  // on this deployment) leaves the previous behaviour untouched.
+  async function loadPersistentWorld(terrainSizeM = 240) {
+    try {
+      const snap = await api.getPersistentWorld(terrainSizeM)
+      if (Array.isArray(snap.agents) && snap.agents.length > 0) {
+        setAgents(snap.agents as WorldAgentState[])
+        setMetrics(snap.metrics ?? null)
+        const when = snap.last_tick_at
+          ? new Date(snap.last_tick_at).toLocaleTimeString() : 'unknown'
+        setAgentSource(
+          `Persistent world · tick ${snap.world_tick} · ` +
+          `${snap.population} alive · persisted ${when}`)
+      }
+    } catch { /* no persistent state here — Live Simulation path */ }
+  }
 
   useEffect(() => {
     api.getWorld('living-forest')
-      .then((w) => setWorld(w as WorldData))
+      .then((w) => {
+        setWorld(w as WorldData)
+        loadPersistentWorld(
+          (w as WorldData).sim_geometry?.terrain_size_m || 240)
+      })
       .catch(() => setLoadError('Backend unreachable — generate a world once the backend is online, or run docker compose up.'))
   }, [])
 
@@ -69,6 +94,13 @@ export default function WorldForgeStudio() {
             </span>
           </div>
           <WorldRenderer world={world} agents={agents} showNav={showNav} selectedId={selectedId} onSelectAgent={setSelectedId} autonomous={autonomous} />
+          {agentSource && (
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <span className="text-xs text-emerald-300">{agentSource}</span>
+              <button onClick={() => loadPersistentWorld(world.sim_geometry?.terrain_size_m || 240)}
+                className="rounded bg-graphite-700 px-2 py-0.5 text-xs">Refresh persistent world</button>
+            </div>
+          )}
           <div className="mt-2 flex gap-2">
             <button onClick={runDrought} className="rounded bg-amber-700 px-4 py-1 text-sm font-semibold">Run drought experiment</button>
             <span className="text-xs text-gray-400 self-center">Drought: water and food decline, organisms shift to remaining water and shelter, competition rises — measured, not asserted.</span>
@@ -82,6 +114,7 @@ export default function WorldForgeStudio() {
         <LiveSimulation worldId={world?.id ?? 'living-forest'} population={population} agents={agents}
           onRun={(r) => {
             setAgents(r.render_state.agents); setMetrics(r.metrics)
+            setAgentSource('Live Simulation run (not the persistent world)')
             // Backend day/night state (when supplied) drives the sky/clock.
             setBackendDayNight(r.render_state) || setBackendDayNight(r.metrics) || setBackendDayNight(r)
           }} />
@@ -90,7 +123,8 @@ export default function WorldForgeStudio() {
         <EcologicalAnalytics agents={agents} metrics={metrics} drought={drought} />
       </div>
       <div className="mt-4">
-        <GlbWorldViewer />
+        <GlbWorldViewer agents={agents} simWorld={world}
+          selectedId={selectedId} onSelectAgent={setSelectedId} />
       </div>
     </div>
   )
