@@ -91,13 +91,22 @@ class PedigreeStore:
                        genotype: SyntheticGenome,
                        trait_values: dict[str, float],
                        birth_step: int = 0, seed: int = 42,
-                       lineage_id: str = "") -> BirthRecord:
+                       lineage_id: str = "", deme: str = "") -> BirthRecord:
         rec = BirthRecord(
             organism_id=organism_id, species=species, parents=[],
             lineage_id=lineage_id, generation=0, birth_step=birth_step,
             seed=seed, genotype=genotype, trait_values=trait_values,
-            parent_traits={}, mutation_events=[], mode="founder")
+            parent_traits={}, mutation_events=[], mode="founder",
+            deme=deme)
         return self.record_birth(rec)
+
+    def set_deme(self, organism_id: str, deme: str) -> None:
+        """Re-assign the recorded deme of one organism (population
+        harness bookkeeping only — never changes a genotype, a trait
+        value, or any frequency the record already contributed)."""
+        rec = self.records.get(organism_id)
+        if rec is not None:
+            rec.deme = deme
 
     def get(self, organism_id: str) -> BirthRecord | None:
         return self.records.get(organism_id)

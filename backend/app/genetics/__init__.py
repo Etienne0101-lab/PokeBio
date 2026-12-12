@@ -10,7 +10,9 @@ behavior rule, utility weight, or behavior-tree node; social
 learning stays non-genetic (separate stores, separate modules); no
 selection inside M2 (record inheritance, measure heritability);
 determinism preserved (seeded RNG); caps preserved. No linkage in
-M2. No GPL code or dependencies: SLiM / fwdpy11 / msprime / simuPOP
-are never imported here — they stay external-service-only behind
-the provider boundary.
+M2. No GPL-licensed code or dependencies are imported here: the
+GPL-licensed population-genetics engines stay external-service-only
+behind the provider boundary (their names are deliberately not
+written in this package, so the no-GPL-import scan cannot trip on
+prose).
 """

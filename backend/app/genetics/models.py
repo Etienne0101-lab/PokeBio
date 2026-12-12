@@ -120,6 +120,13 @@ class Allele(BaseModel):
     haplotype: int = 0
     mutation: bool = False
     mutation_event: Optional[str] = None
+    effect_override: Optional[float] = None
+    # M3 emergent-variant path (variants.py): a bounded, seeded
+    # perturbation of this allele copy's locus effect, recorded at
+    # birth and inherited like any allele copy. None = the locus's
+    # standard effect. Never set by the genome itself — only by the
+    # variant path, and dropped if the symbol is flipped by a
+    # locus mutation (the variant was tied to that symbol).
 
 
 class LocusGenotype(BaseModel):
@@ -197,3 +204,9 @@ class BirthRecord(BaseModel):
     measured_trait_values: dict[str, float] = Field(default_factory=dict)
     measured_parent_traits: dict[str, dict[str, float]] = Field(
         default_factory=dict)
+    deme: str = ""
+    # M3 population layer: the deme (habitat zone) the organism was
+    # born in. "" when the run has no demes. Frequencies, drift,
+    # FST and divergence are computed from this field — never from
+    # position, so a canonical evolution (species change) cannot
+    # move an organism between demes or change any frequency.

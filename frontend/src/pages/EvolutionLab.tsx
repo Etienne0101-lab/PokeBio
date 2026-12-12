@@ -1,12 +1,15 @@
-// Evolution Lab (Milestone 1) — Reproduction and Breeding.
+// Evolution Lab (Milestone 1 + M3 Part B) — Reproduction and Breeding,
+// plus the Evolution Chains workspace (canonical individual evolution).
 //
-// Two workspaces only: Breeding Laboratory and Offspring Development.
-// Genetic Lab, Pedigree Explorer, Evolutionary Simulation, and
-// Speciation Lab belong to Milestones 2/3 and are NOT built here —
-// not even as placeholders. Every number comes from the
-// /api/v1/evolution API; breeding passes the same compatibility and
-// physiology guards as autonomous breeding and can never force an
-// incompatible or immature pairing.
+// Breeding Laboratory and Offspring Development are Milestone 1.
+// Evolution Chains is M3 Part B: canonical evolution chains from
+// PokéAPI (canonical_fictional_data), trigger details, eligibility
+// checker, and evolution event history. A canonical evolution never
+// creates a Darwinian species. Genetic Lab, Pedigree Explorer, and
+// Speciation Lab live in their own modules. Every number comes from
+// the /api/v1/evolution and /api/v1/canonical-evolution APIs;
+// breeding and evolving pass the same guards as the autonomous
+// simulation and can never force an incompatible or ineligible event.
 import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
 
@@ -39,6 +42,19 @@ export default function EvolutionLab() {
   const [seedRows, setSeedRows] = useState<Record<string, unknown>[]>([])
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  // Evolution Chains (M3 Part B).
+  const [chainSpecies, setChainSpecies] = useState('pikachu')
+  const [chain, setChain] = useState<Record<string, unknown> | null>(null)
+  const [chainStages, setChainStages] = useState<Record<string, unknown> | null>(null)
+  const [evoOrganismId, setEvoOrganismId] = useState('pikachu_001')
+  const [evoLevel, setEvoLevel] = useState(36)
+  const [evoItem, setEvoItem] = useState('thunder-stone')
+  const [evoHappiness, setEvoHappiness] = useState(220)
+  const [evoTimeOfDay, setEvoTimeOfDay] = useState('')
+  const [evoTrigger, setEvoTrigger] = useState('level-up')
+  const [elig, setElig] = useState<Record<string, unknown> | null>(null)
+  const [evolved, setEvolved] = useState<Record<string, unknown> | null>(null)
+  const [evoEvents, setEvoEvents] = useState<Record<string, unknown>[]>([])
 
   useEffect(() => {
     api.evolutionSeedData().then((d) => setSeedRows(d.species)).catch(() => {})
@@ -87,6 +103,48 @@ export default function EvolutionLab() {
   const runForest = async () => {
     setBusy(true); setError(null)
     try { setForest(await api.runEvolutionForest(200, 42)) }
+    catch (e) { setError(String(e)) } finally { setBusy(false) }
+  }
+
+  // Evolution Chains (M3 Part B) — canonical individual evolution.
+  const evoFacts = () => ({
+    id: evoOrganismId, species: chainSpecies, dev_stage: 'adult', mature: true,
+    energy: 0.9, injury: 0.0, age_ticks: 100,
+  })
+  const evoContext = () => {
+    const ctx: Record<string, unknown> = { trigger: evoTrigger }
+    if (evoTrigger === 'level-up') { ctx.level = evoLevel; ctx.happiness = evoHappiness; if (evoTimeOfDay) ctx.time_of_day = evoTimeOfDay }
+    if (evoTrigger === 'use-item') ctx.item = evoItem
+    if (evoTrigger === 'trade') ctx.traded = true
+    return ctx
+  }
+
+  const loadChain = async () => {
+    setBusy(true); setError(null); setChain(null); setChainStages(null); setElig(null); setEvolved(null)
+    try {
+      const [c, s] = await Promise.all([api.canonicalChain(chainSpecies), api.canonicalStages(chainSpecies)])
+      setChain(c); setChainStages(s)
+    } catch (e) { setError(String(e)) } finally { setBusy(false) }
+  }
+
+  const checkEligibility = async () => {
+    setBusy(true); setError(null); setElig(null)
+    try { setElig(await api.canonicalEligibility(evoFacts(), evoContext())) }
+    catch (e) { setError(String(e)) } finally { setBusy(false) }
+  }
+
+  const evolve = async () => {
+    setBusy(true); setError(null); setEvolved(null)
+    try {
+      const r = await api.canonicalEvolve(evoFacts(), evoContext())
+      setEvolved(r)
+      setEvoEvents(await api.canonicalEvents(evoOrganismId))
+    } catch (e) { setError(String(e)) } finally { setBusy(false) }
+  }
+
+  const loadEvoEvents = async () => {
+    setBusy(true); setError(null)
+    try { setEvoEvents(await api.canonicalEvents(evoOrganismId)) }
     catch (e) { setError(String(e)) } finally { setBusy(false) }
   }
 
@@ -205,12 +263,123 @@ export default function EvolutionLab() {
         )}
       </section>
 
+      <section className="mt-6 rounded border border-graphite-700 bg-graphite-800 p-4">
+        <h2 className="text-lg font-semibold text-electric-300">Evolution Chains — canonical individual evolution (M3 Part B)</h2>
+        <p className="mt-1 text-sm text-gray-400">
+          Chains are canonical fictional data from PokéAPI (evolution-chain), distinct from biological interpretation.
+          A canonical evolution preserves organism identity and lineage — same organism, new species stage — and never
+          creates a Darwinian species. Eligibility guards cannot be bypassed: an ineligible evolve call returns 422
+          with reasons. Pre-evolutions (babies) may evolve forward; they may not breed.
+        </p>
+        <div className="mt-4 flex flex-wrap items-end gap-3">
+          <label className="text-sm text-gray-300">Species
+            <select value={chainSpecies} onChange={(e) => setChainSpecies(e.target.value)} className="ml-2 rounded border border-graphite-600 bg-graphite-900 px-2 py-1 text-sm">
+              {[...SPECIES, 'eevee', 'magikarp', 'pidgey', 'raichu'].map((s) => <option key={s} value={s}>{s}</option>)}
+            </select>
+          </label>
+          <button onClick={loadChain} disabled={busy} className="rounded bg-forest-600 px-3 py-1 text-sm hover:bg-forest-500 disabled:opacity-50">Load chain</button>
+          <label className="text-sm text-gray-300">Organism ID
+            <input value={evoOrganismId} onChange={(e) => setEvoOrganismId(e.target.value)} className="ml-2 w-36 rounded border border-graphite-600 bg-graphite-900 px-2 py-1 text-sm" />
+          </label>
+          <label className="text-sm text-gray-300">Trigger
+            <select value={evoTrigger} onChange={(e) => setEvoTrigger(e.target.value)} className="ml-2 rounded border border-graphite-600 bg-graphite-900 px-2 py-1 text-sm">
+              <option value="level-up">level-up</option>
+              <option value="use-item">use-item</option>
+              <option value="trade">trade</option>
+            </select>
+          </label>
+          {evoTrigger === 'level-up' && (
+            <>
+              <label className="text-sm text-gray-300">Level
+                <input type="number" value={evoLevel} onChange={(e) => setEvoLevel(Number(e.target.value))} className="ml-2 w-16 rounded border border-graphite-600 bg-graphite-900 px-2 py-1 text-sm" />
+              </label>
+              <label className="text-sm text-gray-300">Happiness
+                <input type="number" value={evoHappiness} onChange={(e) => setEvoHappiness(Number(e.target.value))} className="ml-2 w-16 rounded border border-graphite-600 bg-graphite-900 px-2 py-1 text-sm" />
+              </label>
+              <label className="text-sm text-gray-300">Time of day
+                <select value={evoTimeOfDay} onChange={(e) => setEvoTimeOfDay(e.target.value)} className="ml-2 rounded border border-graphite-600 bg-graphite-900 px-2 py-1 text-sm">
+                  <option value="">—</option><option value="day">day</option><option value="night">night</option>
+                </select>
+              </label>
+            </>
+          )}
+          {evoTrigger === 'use-item' && (
+            <label className="text-sm text-gray-300">Item
+              <input value={evoItem} onChange={(e) => setEvoItem(e.target.value)} className="ml-2 w-36 rounded border border-graphite-600 bg-graphite-900 px-2 py-1 text-sm" />
+            </label>
+          )}
+          <button onClick={checkEligibility} disabled={busy} className="rounded bg-graphite-600 px-3 py-1 text-sm hover:bg-graphite-500 disabled:opacity-50">Check eligibility</button>
+          <button onClick={evolve} disabled={busy} className="rounded bg-electric-600 px-3 py-1 text-sm hover:bg-electric-500 disabled:opacity-50">Evolve (guarded)</button>
+          <button onClick={loadEvoEvents} disabled={busy} className="rounded bg-graphite-600 px-3 py-1 text-sm hover:bg-graphite-500 disabled:opacity-50">Load event history</button>
+        </div>
+        {chainStages && (
+          <div className="mt-4 text-sm text-gray-300">
+            <p>Chain {(chain as Record<string, unknown> | null)?.chain_id ? ` #${String((chain as Record<string, unknown>).chain_id)}` : ''} — stages:</p>
+            <div className="mt-2 flex flex-wrap gap-1">
+              {((chainStages.chain_stages as Record<string, unknown>[]) || []).map((s) => (
+                <span key={String(s.species)} className={`rounded px-2 py-1 text-xs ${String(s.species) === chainSpecies ? 'bg-forest-600 text-white' : 'bg-graphite-700 text-gray-400'}`}>
+                  {String(s.species)} · {String(s.stage_label)}{(s as Record<string, unknown>).is_baby ? ' (baby)' : ''}{String(s.pre_evolution || '') ? ` ← ${String(s.pre_evolution)}` : ''}
+                </span>
+              ))}
+            </div>
+            <p className="mt-2 text-xs text-gray-400">
+              Pre-evolution: {String((chainStages.stage as Record<string, unknown>).pre_evolution ?? 'none')} ·
+              evolves to: {JSON.stringify((chainStages.stage as Record<string, unknown>).evolves_to)} ·
+              restrictions: {JSON.stringify((chainStages.stage as Record<string, unknown>).restrictions)}
+            </p>
+            {((chain as Record<string, unknown> | null)?.root as Record<string, unknown> | undefined) && (
+              <div className="mt-2 text-xs text-gray-400">
+                <p className="font-semibold text-gray-300">Trigger details (canonical):</p>
+                {JSON.stringify((chain as Record<string, unknown>).root, null, 0).length > 0 && (
+                  <ChainTree node={(chain as Record<string, unknown>).root as Record<string, unknown>} depth={0} />
+                )}
+              </div>
+            )}
+          </div>
+        )}
+        {elig && (
+          <div className="mt-4 text-sm">
+            <p>Eligible: <span className={elig.eligible ? 'text-forest-300' : 'text-red-300'}>{String(elig.eligible)}</span>
+              {elig.target_species ? ` → ${String(elig.target_species)}` : ''}</p>
+            {((elig.reasons as string[]) || []).map((r, i) => <p key={i} className="text-gray-300">· {r}</p>)}
+            {elig.trigger ? <p className="text-xs text-gray-400">Trigger: {JSON.stringify(elig.trigger)}</p> : null}
+          </div>
+        )}
+        {evolved && (
+          <p className="mt-4 text-sm text-forest-300">
+            Evolved: {String(((evolved.event as Record<string, unknown>) || {}).from_species)} → {String(((evolved.event as Record<string, unknown>) || {}).to_species)} ·
+            organism {String(((evolved.event as Record<string, unknown>) || {}).organism_id)} · identity preserved.
+          </p>
+        )}
+        {evoEvents.length > 0 && (
+          <div className="mt-4 text-xs text-gray-400">
+            <p className="font-semibold text-gray-300">Evolution event history — {evoOrganismId}</p>
+            {evoEvents.map((e, i) => <p key={i}>· {String(e.from_species)} → {String(e.to_species)} (step {String(e.step ?? '—')}, trigger {String((e.trigger as Record<string, unknown>)?.trigger ?? e.trigger ?? '—')})</p>)}
+          </div>
+        )}
+      </section>
+
       <p className="mt-6 text-xs text-gray-500">
         Safety: compatibility and inheritance are deterministic rules + seeded RNG. No AI decides pairings.
         Canonical game data (PokéAPI) is kept separate from biological interpretation; inherited traits are
         labelled speculative until validated. Milestone 1 only — no genetics lab, pedigree explorer,
         evolutionary simulation, or speciation lab.
       </p>
+    </div>
+  )
+}
+
+function ChainTree({ node, depth }: { node: Record<string, unknown>; depth: number }) {
+  const edges = (node.evolves_to as Record<string, unknown>[]) || []
+  return (
+    <div style={{ marginLeft: depth * 16 }}>
+      <p className="font-mono text-gray-300">{String(node.species)}{(node as Record<string, unknown>).is_baby ? ' (baby)' : ''}</p>
+      {edges.map((e, i) => (
+        <div key={i}>
+          <p className="text-gray-400">→ {String(e.to_species)}: {((e.details as Record<string, unknown>[]) || []).map((d) => `${String(d.trigger)}${d.min_level ? ` ≥ ${String(d.min_level)}` : ''}${d.item ? ` (${String(d.item)})` : ''}${d.min_happiness ? ` happiness ≥ ${String(d.min_happiness)}` : ''}${d.time_of_day ? ` ${String(d.time_of_day)}` : ''}`).join(' | ') || 'no details'}</p>
+          <ChainTree node={e.node as Record<string, unknown>} depth={depth + 1} />
+        </div>
+      ))}
     </div>
   )
 }

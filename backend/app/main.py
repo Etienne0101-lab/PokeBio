@@ -5,8 +5,10 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .routers import ai, analogues, behavior, biology, exports, habitats, organisms, physiology, pokemon, simulations
 from .autopoiesis import autopoiesis_api
+from .canonical_evolution import canonical_evolution_api
 from .evolution import evolution_api
 from .genetics import genetics_api
+from .population import population_api
 from .worldforge import world_api as worldforge
 
 app = FastAPI(title="POKÉBIO v1.0",
@@ -26,6 +28,8 @@ for r in (pokemon, biology, analogues, organisms, physiology, behavior,
 app.include_router(autopoiesis_api.router, prefix="/api/v1")
 app.include_router(evolution_api.router, prefix="/api/v1")
 app.include_router(genetics_api.router, prefix="/api/v1")
+app.include_router(population_api.router, prefix="/api/v1")
+app.include_router(canonical_evolution_api.router, prefix="/api/v1")
 app.include_router(worldforge.router, prefix="/api/v1")
 
 @app.get("/health")

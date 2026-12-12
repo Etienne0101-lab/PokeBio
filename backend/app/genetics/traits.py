@@ -44,24 +44,37 @@ def _clamp(field: str, value: float) -> float:
     return max(lo, min(hi, value))
 
 
+def _allele_effect(locus: str, allele, partner_symbol: str) -> float:
+    """One allele copy's effect contribution.
+
+    A variant allele (M3 variants.py) carries effect_override — the
+    seeded, bounded perturbation of this copy's contribution, used
+    in place of the table value. Otherwise the standard table value:
+    for THERM the T contribution is 2.5 when paired with T, 1.75
+    when paired with t (partial dominance, so TT = 5.0, Tt = 1.75).
+    """
+    if allele.effect_override is not None:
+        return allele.effect_override
+    if locus == "THERM":
+        if allele.symbol == "T":
+            return 2.5 if partner_symbol == "T" else 1.75
+        return 0.0
+    return LOCUS_EFFECTS[locus][allele.symbol]
+
+
 def locus_effect(locus: str, genotype: SyntheticGenome) -> float:
     """Raw genotype effect for one locus.
 
     THERM: TT +5.0, Tt +1.75 (partial dominance), tt +0.
     Others: sum of the two allele effects (additive) — for factor
     loci this is the deviation from 1.0, so factor = 1 + effect.
+    A variant allele's effect_override replaces its table
+    contribution for that copy only.
     """
     lg = genotype.loci[locus]
-    a, b = lg.alleles[0].symbol, lg.alleles[1].symbol
-    if locus == "THERM":
-        n_upper = sum(1 for s in (a, b) if s == "T")
-        if n_upper == 2:
-            return 5.0
-        if n_upper == 1:
-            return 1.75
-        return 0.0
-    eff = LOCUS_EFFECTS[locus]
-    return round(eff[a] + eff[b], 6)
+    a, b = lg.alleles
+    return round(_allele_effect(locus, a, b.symbol)
+                 + _allele_effect(locus, b, a.symbol), 6)
 
 
 def locus_factor(locus: str, genotype: SyntheticGenome) -> float:

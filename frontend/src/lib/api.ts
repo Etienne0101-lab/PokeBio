@@ -184,6 +184,45 @@ export const api = {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ steps, seed }),
     }).then(async (r) => { if (!r.ok) throw new Error(await r.text()); return r.json() }),
+  // Evolutionary Intelligence M3 — evolution and speciation.
+  // Population statistics are measurements that never feed back
+  // into a run; a speciation candidate is a report only.
+  populationInfo: () => fetchJson(`${API_BASE}/population`),
+  populationFrequencies: (runId?: string) => fetchJson(`${API_BASE}/population/frequencies${runId ? `?run_id=${runId}` : ''}`),
+  populationSelection: (runId?: string) => fetchJson(`${API_BASE}/population/selection${runId ? `?run_id=${runId}` : ''}`),
+  populationDrift: (runId?: string, locus = 'THERM') => fetchJson(`${API_BASE}/population/drift?locus=${locus}${runId ? `&run_id=${runId}` : ''}`),
+  populationFst: (runId?: string) => fetchJson(`${API_BASE}/population/fst${runId ? `?run_id=${runId}` : ''}`),
+  populationDivergence: (demeA: string, demeB: string, runId?: string) => fetchJson(`${API_BASE}/population/divergence/${demeA}/${demeB}${runId ? `?run_id=${runId}` : ''}`),
+  populationGM30: (runId?: string, locus = 'METAB') => fetchJson(`${API_BASE}/population/g-m3-0?locus=${locus}${runId ? `&run_id=${runId}` : ''}`),
+  runPopulationForest: (payload: Record<string, unknown>) =>
+    fetch(`${API_BASE}/population/simulations/living-forest`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }).then(async (r) => { if (!r.ok) throw new Error(await r.text()); return r.json() }),
+  populationRun: (runId: string) => fetchJson(`${API_BASE}/population/runs/${runId}`),
+  // Canonical evolution (M3 Part B) — individual evolution for
+  // all Pokemon, chains as canonical fictional data.
+  canonicalInfo: () => fetchJson(`${API_BASE}/canonical-evolution`),
+  canonicalChains: () => fetchJson(`${API_BASE}/canonical-evolution/chains`),
+  canonicalChain: (species: string) => fetchJson(`${API_BASE}/canonical-evolution/chains/${species}`),
+  canonicalStages: (species: string) => fetchJson(`${API_BASE}/canonical-evolution/stages/${species}`),
+  canonicalTriggers: () => fetchJson(`${API_BASE}/canonical-evolution/triggers`),
+  canonicalEligibility: (organism: Record<string, unknown>, context: Record<string, unknown>) =>
+    fetch(`${API_BASE}/canonical-evolution/eligibility`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ organism, context }),
+    }).then(async (r) => { if (!r.ok) throw new Error(await r.text()); return r.json() }),
+  canonicalEvolve: (organism: Record<string, unknown>, context: Record<string, unknown>) =>
+    fetch(`${API_BASE}/canonical-evolution/evolve`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ organism, context }),
+    }).then(async (r) => { if (!r.ok) throw new Error(await r.text()); return r.json() }),
+  canonicalEvents: (organismId?: string) => fetchJson(`${API_BASE}/canonical-evolution/events${organismId ? `?organism_id=${organismId}` : ''}`),
+  canonicalSyncChains: (limit = 10, offset = 0) =>
+    fetch(`${API_BASE}/canonical-evolution/chains/sync`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ limit, offset }),
+    }).then(async (r) => { if (!r.ok) throw new Error(await r.text()); return r.json() }),
   // Direct PokéAPI fallback (canonical data only).
   pokeapiSpecies: (name: string) => fetchJson(`${POKEAPI}/pokemon/${name}`),
   pokeapiList: (limit = 151) => fetchJson(`${POKEAPI}/pokemon?limit=${limit}`),

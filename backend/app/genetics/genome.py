@@ -97,9 +97,11 @@ def segregate(genome_a: SyntheticGenome, genome_b: SyntheticGenome,
         ia = rng.randrange(2)
         ib = rng.randrange(2)
         a = Allele(symbol=la.alleles[ia].symbol,
-                   origin=genome_a.organism_id or "founder", haplotype=ia)
+                   origin=genome_a.organism_id or "founder", haplotype=ia,
+                   effect_override=la.alleles[ia].effect_override)
         b = Allele(symbol=lb.alleles[ib].symbol,
-                   origin=genome_b.organism_id or "founder", haplotype=ib)
+                   origin=genome_b.organism_id or "founder", haplotype=ib,
+                   effect_override=lb.alleles[ib].effect_override)
         a = _maybe_mutate(a, locus, rng, events, child_id)
         b = _maybe_mutate(b, locus, rng, events, child_id)
         loci[locus] = LocusGenotype(locus=locus, alleles=(a, b))
@@ -121,9 +123,11 @@ def clone_genotype(parent: SyntheticGenome, rng: random.Random,
     for locus in LOCI:
         lg = parent.loci[locus]
         a = Allele(symbol=lg.alleles[0].symbol,
-                   origin=parent.organism_id or "founder", haplotype=0)
+                   origin=parent.organism_id or "founder", haplotype=0,
+                   effect_override=lg.alleles[0].effect_override)
         b = Allele(symbol=lg.alleles[1].symbol,
-                   origin=parent.organism_id or "founder", haplotype=1)
+                   origin=parent.organism_id or "founder", haplotype=1,
+                   effect_override=lg.alleles[1].effect_override)
         a = _maybe_mutate(a, locus, rng, events, child_id)
         b = _maybe_mutate(b, locus, rng, events, child_id)
         loci[locus] = LocusGenotype(locus=locus, alleles=(a, b))

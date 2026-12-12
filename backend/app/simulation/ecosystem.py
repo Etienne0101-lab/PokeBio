@@ -84,6 +84,10 @@ class Agent:
     # diploid genome. None unless evolution is on — v1.0/v1.1 runs
     # never carry one.
     synth_genome: Any = None
+    # Population M3 (opt-in, only when climate_zones are set): the
+    # deme (habitat zone) this organism currently lives in, derived
+    # from x. "" when the run has no demes.
+    deme: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         d = {"id": self.id, "species": self.species, "x": round(self.x, 2),
@@ -110,7 +114,10 @@ class EcosystemModel:
     def __init__(self, profiles: dict[str, OrganismProfile], habitat: Habitat,
                  population: dict[str, int], seed: int = 42,
                  autopoiesis: bool = False, genome_effects: bool = False,
-                 evolution: bool = False):
+                 evolution: bool = False,
+                 climate_zones: list[dict[str, Any]] | None = None,
+                 canonical_evolution: dict[str, dict[str, Any]] | None = None,
+                 senescence: bool = False):
         """autopoiesis=True enables the v1.1 lifecycle (phases emerge,
         dormancy throttles, mutations are proposed/evaluated at
         boundaries, reproduction spawns inheriting offspring, deaths
@@ -124,7 +131,23 @@ class EcosystemModel:
         (genetics) is part of evolution=True: founders draw synthetic
         genomes and offspring inherit by Mendelian segregation — there
         is no separate genetics flag, because the genotype IS the
-        inheritance path (the M1 average-±5% step was deleted)."""
+        inheritance path (the M1 average-±5% step was deleted).
+        climate_zones (M3, optional): [{id, x_min, x_max,
+        temperature_c, food_available}] — partitions the x axis into
+        demes; each agent's physiology then uses its deme's climate
+        and its deme is recorded in the pedigree. None = one deme
+        (the base habitat), byte-identical to M2. canonical_evolution
+        (M3, optional): {organism_id: trigger_context} — pending
+        canonical-evolution triggers, evaluated only when the
+        organism is in the lifecycle MATURE phase; never a scheduler.
+        senescence (M3, optional): when True, adults die at the
+        M1 seed-data lifespan_ticks for their species (AnAge-
+        referenced life history) and recycle. This is genotype-
+        blind demographic turnover — it applies equally to every
+        genotype, never selects, never culls by fitness — and it
+        is what lets a multi-generation run keep breeding past
+        the 2x population cap instead of saturating and freezing.
+        Both default None/False: every earlier run is byte-identical."""
         # Normalize first: evolution implies the lifecycle, so every
         # later `if autopoiesis:` in this constructor sees it.
         autopoiesis = autopoiesis or evolution
@@ -148,6 +171,17 @@ class EcosystemModel:
                                   "recycled_biomass_kg": 0.0}
         self._initial_population = sum(population.values())
         self._agent_counter = 0
+        # Population M3 bookkeeping (inert when climate_zones is None).
+        self.climate_zones = list(climate_zones) if climate_zones else None
+        self.population_events: list[dict[str, Any]] = []
+        # Canonical evolution M3 (inert when None): pending trigger
+        # contexts keyed by organism id, consumed one-shot.
+        self.canonical_evolution = dict(canonical_evolution) if canonical_evolution else None
+        self.canonical_evolution_events: list[dict[str, Any]] = []
+        # Senescence M3 (inert when False): genotype-blind
+        # demographic turnover at the M1 seed-data lifespan.
+        self.senescence = senescence
+        self._lifespans: dict[str, int] = {}
         # Evolution M1 bookkeeping (inert when disabled).
         self.evolution_stats = {"pairings": 0, "pairing_failures": 0,
                                 "fertilizations": 0, "hatchings": 0,
@@ -171,6 +205,8 @@ class EcosystemModel:
                     state=profile.physiology.model_copy(deep=True),
                     params=profile.physiology_params.model_copy(deep=True),
                     x=self.rng.uniform(0, 100), y=self.rng.uniform(0, 100))
+                # Population M3: deme from position ("" with no zones).
+                agent.deme = self._deme_for(agent.x)
                 if autopoiesis:
                     agent.genome = PolicyGenome()
                     agent.lc = LifecycleState(organism_id=agent_id, species=species)
@@ -211,8 +247,96 @@ class EcosystemModel:
                         _traits.trait_values(
                             founder, profile.physiology_params, base_pers),
                         birth_step=0, seed=seed,
-                        lineage_id=agent.lineage_id or "")
+                        lineage_id=agent.lineage_id or "",
+                        deme=agent.deme)
                 self.agents.append(agent)
+
+    # -- population M3: climate zones / demes --------------------------
+    def _zone_for(self, x: float) -> dict[str, Any] | None:
+        """The climate zone containing x, or None (no demes)."""
+        if not self.climate_zones:
+            return None
+        for zone in self.climate_zones:
+            if zone.get("x_min", 0.0) <= x < zone.get("x_max", 100.0):
+                return zone
+        return self.climate_zones[-1]
+
+    def _deme_for(self, x: float) -> str:
+        zone = self._zone_for(x)
+        return str(zone.get("id", "")) if zone else ""
+
+    def _temperature_for(self, agent: "Agent") -> float:
+        """The temperature an agent experiences: its deme's climate
+        when zones are set, else the base habitat's."""
+        zone = self._zone_for(agent.x)
+        if zone is not None and "temperature_c" in zone:
+            return float(zone["temperature_c"])
+        return self.habitat.temperature_c
+
+    def _habitat_for(self, agent: "Agent", tick_habitat: Habitat) -> Habitat:
+        """The per-tick habitat an agent experiences: the shared tick
+        habitat, with temperature/food overridden by its deme's
+        climate when zones are set. Without zones this returns the
+        tick habitat unchanged (byte-identical)."""
+        zone = self._zone_for(agent.x)
+        if zone is None:
+            return tick_habitat
+        updates: dict[str, Any] = {}
+        if "temperature_c" in zone:
+            updates["temperature_c"] = float(zone["temperature_c"])
+        if "food_available" in zone:
+            updates["food_available"] = float(zone["food_available"])
+        return tick_habitat.model_copy(update=updates) if updates else tick_habitat
+
+    def _update_deme(self, agent: "Agent") -> None:
+        """Re-derive an agent's deme from its position; record a
+        migration event when it changes (population measurement
+        only — the sim never moves an agent for this)."""
+        if not self.climate_zones:
+            return
+        deme = self._deme_for(agent.x)
+        if agent.deme and deme != agent.deme:
+            self.population_events.append(
+                {"step": self.step_count, "type": "migration",
+                 "agent": agent.id, "species": agent.species,
+                 "from": agent.deme, "to": deme})
+        agent.deme = deme
+
+    def _lifespan_for(self, species: str) -> int:
+        """M1 seed-data lifespan_ticks for a species (AnAge-
+        referenced); 3000 when the species has no row."""
+        if species not in self._lifespans:
+            from ..evolution.seed_data import get_species_row
+            row = get_species_row(species)
+            self._lifespans[species] = row.lifespan_ticks if row else 3000
+        return self._lifespans[species]
+
+    def _maybe_canonical_evolve(self, agent: "Agent") -> None:
+        """Canonical individual evolution (M3 Part B), triggered
+        through the lifecycle only: a pending trigger context is
+        evaluated when the organism is in the MATURE phase. The
+        context is consumed one-shot either way, so a run cannot
+        loop on the same trigger. Not a scheduler: nothing here
+        fires on a tick count."""
+        if not self.canonical_evolution or agent.lc is None:
+            return
+        ctx = self.canonical_evolution.get(agent.id)
+        if ctx is None or agent.lc.phase != Phase.MATURE.value:
+            return
+        del self.canonical_evolution[agent.id]
+        from ..canonical_evolution.evolution import (
+            apply_to_agent, evaluate_eligibility,
+        )
+        result = evaluate_eligibility(agent, ctx)
+        if not result["eligible"]:
+            self.canonical_evolution_events.append(
+                {"step": self.step_count, "type": "evolution_blocked",
+                 "agent": agent.id, "species": agent.species,
+                 "reasons": result["reasons"]})
+            return
+        event = apply_to_agent(agent, result["target_species"], ctx,
+                               step=self.step_count)
+        self.canonical_evolution_events.append(event)
 
     # -- one tick: spec §13.3 lifecycle ---------------------------------
     def step(self) -> None:
@@ -232,6 +356,13 @@ class EcosystemModel:
         for agent in self.agents:
             if not agent.alive:
                 continue
+            # Population M3: deme from position; a change records a
+            # migration event (measurement only).
+            self._update_deme(agent)
+            # The habitat this agent experiences this tick (its
+            # deme's climate when zones are set; the shared tick
+            # habitat otherwise — byte-identical without zones).
+            agent_hab = self._habitat_for(agent, tick_habitat)
             # --- autopoiesis: lifecycle phase from physiology guards ----
             dormant = False
             if self.autopoiesis and agent.lc is not None:
@@ -267,6 +398,24 @@ class EcosystemModel:
                     dormant = True
                     agent.lc.dormancy_ticks += 1
                     self.autopoiesis_stats["dormancy_ticks"] += 1
+                # Canonical evolution (M3 Part B): a pending trigger
+                # context is evaluated only in the MATURE phase —
+                # through the lifecycle, never by a scheduler.
+                if not dormant:
+                    self._maybe_canonical_evolve(agent)
+            # Senescence (M3, opt-in): genotype-blind demographic
+            # turnover at the M1 seed-data lifespan. An adult that
+            # reaches its lifespan dies and recycles, freeing cap
+            # space so the population keeps breeding across
+            # generations instead of saturating and freezing.
+            if (self.senescence and agent.dev_stage == "adult"
+                    and agent.age_ticks >= self._lifespan_for(agent.species)):
+                agent.alive = False
+                self.events.append({"step": self.step_count, "type": "death",
+                                    "agent": agent.id, "species": agent.species,
+                                    "cause": "senescence"})
+                self._handle_recycle(agent)
+                continue
             # --- evolution M1: eggs / embryos do not act ----------------
             # They rest at the nest on minimal physiology until the
             # incubation counter runs out; hatching is a stage event,
@@ -276,7 +425,7 @@ class EcosystemModel:
                 agent.incubation_left -= 1
                 agent.dev_age += 1
                 agent.state = step_physiology(
-                    agent.state, agent.params, tick_habitat,
+                    agent.state, agent.params, agent_hab,
                     intake=0.0, water_intake=0.0, activity=0.0, resting=True)
                 if agent.incubation_left <= 0:
                     self._handle_hatching(agent)
@@ -324,7 +473,7 @@ class EcosystemModel:
                 intake = 0.10 if agent.state.hunger > 0.5 else 0.0
                 water_intake = 0.03 if agent.state.hydration < 0.7 else 0.0
             agent.state = step_physiology(
-                agent.state, agent.params, tick_habitat,
+                agent.state, agent.params, agent_hab,
                 intake=intake,
                 water_intake=water_intake,
                 activity=activity,
@@ -482,7 +631,7 @@ class EcosystemModel:
                     agent.genome.utility_weights, other.genome.utility_weights)
                 if agent.genome is not None and other.genome is not None else None,
                 ibd=None if other is agent else PEDIGREE.ibd(agent.id, other.id),
-                temperature_c=self.habitat.temperature_c,
+                temperature_c=self._temperature_for(other),
                 temp_tolerance_c=other.params.temp_tolerance_c,
                 shelter_available=self.habitat.shelter_available)
 
@@ -557,7 +706,20 @@ class EcosystemModel:
         self._agent_counter += 1
         child_id = f"{agent.species}_{self._agent_counter:03d}"
         child_synth.organism_id = child_id
-        child_synth.generation = 1
+        # M3: the pedigree generation is the depth (max parent
+        # generation + 1), not a hardcoded 1 — multi-generation
+        # runs need real generations for allele-frequency
+        # trajectories, selection response, and divergence. (M1/M2
+        # never read the sim's generation depth, so this changes
+        # no earlier gate: heritability regresses on parent links,
+        # not on the generation number.)
+        from ..genetics import pedigree as _pedigree_gen
+        _agent_rec = _pedigree_gen.PEDIGREE.get(agent.id)
+        _mate_rec = _pedigree_gen.PEDIGREE.get(mate.id)
+        child_generation = max(
+            _agent_rec.generation if _agent_rec is not None else 0,
+            _mate_rec.generation if _mate_rec is not None else 0) + 1
+        child_synth.generation = child_generation
         incubation = row.incubation_ticks if row else 20
         child = Agent(
             id=child_id, species=agent.species, profile=agent.profile,
@@ -573,10 +735,11 @@ class EcosystemModel:
             dev_stage="embryonic", incubation_left=incubation,
             base_params=child_params, parents=(agent.id, mate.id),
             care_from=(agent.id, mate.id),
-            synth_genome=child_synth)
+            synth_genome=child_synth, deme=agent.deme)
         rec = create_lineage(child_id, agent.species, child_genome,
                              step=self.step_count,
-                             parent_lineage_id=agent.lineage_id, generation=1)
+                             parent_lineage_id=agent.lineage_id,
+                             generation=child_generation)
         child.lineage_id = rec.lineage_id
         # Pedigree: record the birth (genotype, trait values, mutation
         # events) in the tskit store — the tree sequence is the pedigree.
@@ -588,7 +751,7 @@ class EcosystemModel:
         _pedigree.PEDIGREE.record_birth(BirthRecord(
             organism_id=child_id, species=agent.species,
             parents=[agent.id, mate.id], lineage_id=rec.lineage_id,
-            generation=1, birth_step=self.step_count, seed=self.seed,
+            generation=child_generation, birth_step=self.step_count, seed=self.seed,
             genotype=child_synth,
             trait_values=_traits.trait_values(
                 child_synth, agent.profile.physiology_params, base_pers),
@@ -599,7 +762,8 @@ class EcosystemModel:
                 mate.id: _traits.trait_values(
                     mate.synth_genome, mate.profile.physiology_params,
                     base_pers)},
-            mutation_events=locus_events, mode="sexual"))
+            mutation_events=locus_events, mode="sexual",
+            deme=agent.deme))
         self.genetics_stats["births_recorded"] += 1
         self.genetics_stats["locus_mutations"] += len(locus_events)
         care_level = {"none": 0.0, "low": 0.3, "moderate": 0.6, "high": 0.9}.get(

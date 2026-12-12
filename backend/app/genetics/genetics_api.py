@@ -57,7 +57,7 @@ def genetics_info():
             "not_in_milestone_2": ["population_genetics_statistics",
                                    "divergence_speciation_thresholds",
                                    "emergent_variant_generation",
-                                   "slim_fwdpy11_population_engine"],
+                                   "external_population_engine"],
             "safety": "Genotype affects physiology only — never behavior rules, "
                       "utility weights, or behavior-tree nodes. Social learning "
                       "stays non-genetic. No selection inside M2: this module "
