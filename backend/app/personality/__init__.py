@@ -17,8 +17,17 @@ from .engines.generator import generate_individual, generate_individuals
 from .engines.dynamics import (adjusted_utility, decay_mood,
                                personality_utility_modifier, respond_to_encounter)
 from .engines.experience_learning import record_experience
+# PPIL 1.1 — adaptive & hereditary behaviour (additive).
+from .models.trait_registry import REGISTRY, TraitDefinition, TraitRegistry
+from .engines.heredity import inherit_personality
+from .engines.population_traits import (emergent_trait_report,
+                                        selection_differential)
+from .engines.social_learning import learn_from_companion
 
 __all__ = ["KERNELS", "SPECIES", "get_kernel", "species_profile",
            "generate_individual", "generate_individuals", "adjusted_utility",
            "decay_mood", "personality_utility_modifier",
-           "respond_to_encounter", "record_experience"]
+           "respond_to_encounter", "record_experience",
+           "REGISTRY", "TraitDefinition", "TraitRegistry",
+           "inherit_personality", "emergent_trait_report",
+           "selection_differential", "learn_from_companion"]

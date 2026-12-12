@@ -13,6 +13,7 @@ from ..engines.generator import generate_individual, generate_individuals
 from ..inference.provider_interface import provider_status
 from ..inference.router import interpret
 from ..memory.store import MEMORY
+from ..models.trait_registry import REGISTRY
 from ..models.traits import Encounter, IndividualPersonality
 from ..research.source_registry import SOURCE_CATEGORIES
 from ..synthesis.kernels import SPECIES, get_kernel, species_profile
@@ -41,6 +42,11 @@ class InterpretRequest(BaseModel):
     individual: IndividualPersonality | None = None
 
 
+class AcceptTraitRequest(BaseModel):
+    name: str
+    reason: str = "explicit acceptance via API"
+
+
 def _kernel_or_404(species: str):
     kernel = get_kernel(species)
     if kernel is None:
@@ -54,7 +60,8 @@ def _kernel_or_404(species: str):
 def personality_info() -> dict[str, Any]:
     return {
         "module": "personality",
-        "milestone": "PPIL 1.0 — Personality Intelligence Layer (local core)",
+        "milestone": "PPIL 1.1 — Personality Intelligence Layer "
+                     "(adaptive & hereditary behaviour)",
         "classification": "evidence_derived_model_parameters_not_canon",
         "species": list(SPECIES),
         "providers": provider_status(),
@@ -64,6 +71,8 @@ def personality_info() -> dict[str, Any]:
                       "when configured, is an occasional interpreter — "
                       "never a per-tick decision-maker."),
         "endpoints": [
+            "GET /personality/traits",
+            "POST /personality/traits/accept",
             "GET /personality/{species}",
             "GET /personality/{species}/kernel",
             "POST /personality/generate",
@@ -71,6 +80,24 @@ def personality_info() -> dict[str, Any]:
             "POST /personality/interpret",
         ],
     }
+
+
+@router.get("/traits")
+def get_trait_registry() -> dict[str, Any]:
+    """Governed trait vocabulary: 9 core traits plus emergent
+    candidates/accepted traits with status and evidence counts.
+    Defined before /{species} so "traits" is not read as a species."""
+    return REGISTRY.to_dict()
+
+
+@router.post("/traits/accept")
+def accept_trait(req: AcceptTraitRequest) -> dict[str, Any]:
+    """Explicitly promote an emergent candidate to accepted."""
+    definition = REGISTRY.accept_trait(req.name, reason=req.reason)
+    if definition is None:
+        raise HTTPException(
+            404, f"no trait candidate named {req.name!r} in the registry")
+    return definition.to_dict()
 
 
 @router.get("/{species}")
@@ -113,7 +140,8 @@ def encounter(req: EncounterRequest) -> dict[str, Any]:
         updated = learned["individual"]
         experience = {k: learned[k] for k in
                       ("response", "outcome_valence", "disposition_before",
-                       "disposition_after", "relationship", "traits_unchanged")}
+                       "disposition_after", "relationship", "adaptation",
+                       "traits_unchanged")}
         MEMORY.record(updated.individual_id,
                       {"encounter": req.encounter.model_dump(), **experience})
     return {"response": result["response"], "scores": result["scores"],

@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from ..models.trait_registry import REGISTRY, TraitRegistry
 from ..models.traits import RESPONSES, TRAITS, IndividualPersonality
 from ..synthesis.kernels import get_kernel
 from .provider_interface import PROVIDERS, InferenceError, provider_status
@@ -24,6 +25,7 @@ def build_messages(species: str, context: str,
                        "confidence": kernel.confidence}
                       if kernel else {})
     individual_summary = ({"traits": individual.traits,
+                           "emergent_traits": individual.emergent_traits,
                            "disposition": individual.disposition,
                            "mood": {k: v for k, v in
                                     individual.mood.intensities.items() if v > 0.05}}
@@ -36,16 +38,31 @@ def build_messages(species: str, context: str,
         "not claim otherwise. Reply with ONLY a JSON object: "
         '{"interpretation": str, "suggested_response": one of '
         f"{list(RESPONSES)}, \"confidence\": 0..1, "
-        '"rationale_traits": [trait names]}.')
+        '"rationale_traits": [trait names]}. rationale_traits should use '
+        f"these trait names: {list(TRAITS)}. If none of them capture the "
+        "behaviour, you MAY propose ONE new snake_case trait label in "
+        "rationale_traits; it will be recorded as a governed candidate "
+        "for review, not treated as canon.")
     user = json.dumps({"species": species, "kernel": kernel_summary,
                        "individual": individual_summary, "context": context})
     return [{"role": "system", "content": system},
             {"role": "user", "content": user}]
 
 
-def validate_interpretation(raw: str) -> dict[str, Any]:
+def validate_interpretation(raw: str,
+                            registry: TraitRegistry | None = None,
+                            species: str | None = None) -> dict[str, Any]:
     """Parse + validate structured provider output. Raises ValueError on
-    anything malformed — callers must not present it as an interpretation."""
+    anything malformed — callers must not present it as an interpretation.
+
+    Trait labels are the one open part (PPIL 1.1): known core/accepted
+    traits stay in rationale_traits; unknown labels are registered as
+    governed emergent candidates (source="inference") and returned in
+    emergent_candidates instead of being silently discarded — Stephen's
+    directive that the accepted vocabulary must be extendable in
+    certain cases. An otherwise valid interpretation is never rejected
+    for an unknown label. Garbage labels are dropped."""
+    registry = registry if registry is not None else REGISTRY
     text = raw.strip()
     if text.startswith("```"):
         text = text.strip("`")
@@ -67,12 +84,44 @@ def validate_interpretation(raw: str) -> dict[str, Any]:
     if not isinstance(confidence, (int, float)) or not 0.0 <= confidence <= 1.0:
         raise ValueError("confidence must be a number in 0..1")
     rationale = data.get("rationale_traits", [])
-    if not isinstance(rationale, list) or any(r not in TRAITS for r in rationale):
-        raise ValueError("rationale_traits must be known trait names")
+    if not isinstance(rationale, list):
+        raise ValueError("rationale_traits must be a list of trait names")
+    # Models sometimes echo behavioural-tendency labels (e.g.
+    # "defensively_reactive") alongside real traits — observed live
+    # 2026-12-11 against Cloudflare Llama 3.1 8B. PPIL 1.1: such
+    # labels are leverage, not noise. Each unknown label is registered
+    # as an emergent candidate with provenance and an evidence count;
+    # repeated evidence promotes it to accepted (see trait_registry).
+    # The interpretation text, response, and confidence above remain
+    # strictly validated.
+    known: list[str] = []
+    emergent_candidates: list[dict[str, Any]] = []
+    for label in rationale:
+        if registry.is_accepted(label):
+            name = registry.get(label).name  # normalized
+            if name not in known:
+                known.append(name)
+            continue
+        definition = registry.register_candidate(
+            label, source="inference",
+            context=f"interpretation rationale for {species or 'unknown'}",
+            species=species)
+        if definition is None:
+            continue  # garbage label; drop, never crash
+        if definition.status == "accepted":
+            # This very registration crossed the promotion threshold.
+            if definition.name not in known:
+                known.append(definition.name)
+        emergent_candidates.append({
+            "name": definition.name, "status": definition.status,
+            "evidence_count": definition.evidence_count,
+            "locus_link": definition.locus_link,
+            "classification": "governed_candidate_not_canon"})
     return {"interpretation": interpretation.strip(),
             "suggested_response": response,
             "confidence": float(confidence),
-            "rationale_traits": rationale}
+            "rationale_traits": known,
+            "emergent_candidates": emergent_candidates}
 
 
 def local_fallback(species: str, context: str,
@@ -100,6 +149,7 @@ def local_fallback(species: str, context: str,
         "suggested_response": response,
         "confidence": 0.35,
         "rationale_traits": [t for t, _ in top_traits],
+        "emergent_candidates": [],
         "source": "local_fallback",
         "provider": None, "model": None,
         "label": "LOCAL FALLBACK — not an AI model response",
@@ -116,7 +166,8 @@ def interpret(species: str, context: str,
         if not provider.configured():
             continue
         try:
-            result = validate_interpretation(provider.complete(messages))
+            result = validate_interpretation(provider.complete(messages),
+                                             species=species)
             return {**result, "source": "hosted_inference",
                     "provider": provider.name, "model": provider.model(),
                     "label": f"Hosted inference via {provider.name}"}

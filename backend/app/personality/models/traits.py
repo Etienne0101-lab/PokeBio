@@ -128,6 +128,23 @@ class IndividualPersonality(BaseModel):
     reactivity: float = Field(default=0.5, ge=0.0, le=1.0)
     recovery: float = Field(default=0.5, ge=0.0, le=1.0)
     experience_count: int = 0
+    # PPIL 1.1 — adaptive & hereditary behaviour. Emergent traits are
+    # governed-vocabulary labels (see models/trait_registry.py) this
+    # individual expresses, 0..1. Acquired via experience crystallization
+    # or social learning, inherited from parents, or expressed at
+    # generation when accepted for the species. Core `traits` above are
+    # never rewritten by any of those paths.
+    emergent_traits: dict[str, float] = {}
+    # Accumulated adaptation pressure per emergent-trait label; crossing
+    # the crystallization threshold converts pressure into expression.
+    adaptation_pressure: dict[str, float] = {}
+    # Lineage: parent individual_ids when produced by heredity.
+    parent_ids: list[str] = []
+
+    @field_validator("emergent_traits", "adaptation_pressure")
+    @classmethod
+    def _unit_values(cls, v: dict[str, float]) -> dict[str, float]:
+        return {k: _unit(val) for k, val in v.items()}
 
     @field_validator("traits")
     @classmethod
