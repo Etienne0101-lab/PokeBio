@@ -53,6 +53,8 @@ export interface SimOrganism {
   chronotype: Chronotype | null
   /** PPIL trait values when present (0..1), keyed by trait name. */
   traits: Record<string, number>
+  /** Live environment compartment (persistent world), when supplied. */
+  compartmentId: string | null
 }
 
 export type GoalKind =
@@ -207,5 +209,7 @@ export function normalizeOrganism(raw: unknown): SimOrganism {
     chronotype: (['diurnal', 'nocturnal', 'crepuscular', 'cathemeral'] as string[]).includes(chrono)
       ? (chrono as Chronotype) : null,
     traits,
+    compartmentId: o.compartment_id != null ? String(o.compartment_id)
+      : o.compartmentId != null ? String(o.compartmentId) : null,
   }
 }

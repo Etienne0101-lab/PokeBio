@@ -17,13 +17,16 @@ import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
-import { normalizeScene, sampleHeightfield } from './generatedWorld'
+import { normalizeScene, sampleNavMesh } from './generatedWorld'
+import type { NavMeshData } from '../../organism3d/navigation/navMesh'
 
 export interface LoadedEnvironment {
   url: string
   /** Normalized template scene; render `scene` clones, not this. */
   template: THREE.Object3D
   heightfield: number[][]
+  /** Navmesh derived from the GLB geometry in the same pass. */
+  navMesh: NavMeshData | null
   heightM: number
   sizeM: number
 }
@@ -35,6 +38,7 @@ export interface GlbEnvState {
   /** Clone safe to mount in this consumer's canvas. */
   scene: THREE.Object3D | null
   heightfield: number[][] | null
+  navMesh: NavMeshData | null
   heightM: number
   progress: { loaded: number; total: number }
   error: string
@@ -94,16 +98,19 @@ async function loadTemplate(
   const { heightM } = normalizeScene(gltf.scene, sizeM)
   // Heightfield sampling is a stride-capped CPU pass; defer a tick
   // so the mesh can paint before organisms settle onto it.
-  const heightfield = await new Promise<number[][]>((resolve) => {
+  const sampled = await new Promise<{ heightfield: number[][]; navMesh: NavMeshData | null }>((resolve) => {
     setTimeout(() => {
       try {
-        resolve(sampleHeightfield(gltf.scene, sizeM))
+        resolve(sampleNavMesh(gltf.scene, sizeM))
       } catch {
-        resolve([[0, 0], [0, 0]])
+        resolve({ heightfield: [[0, 0], [0, 0]], navMesh: null })
       }
     }, 30)
   })
-  return { url, template: gltf.scene, heightfield, heightM, sizeM }
+  return {
+    url, template: gltf.scene, heightfield: sampled.heightfield,
+    navMesh: sampled.navMesh, heightM, sizeM,
+  }
 }
 
 function acquire(
@@ -152,6 +159,7 @@ export function useGlbEnvironment(
   const [status, setStatus] = useState<GlbEnvStatus>('idle')
   const [scene, setScene] = useState<THREE.Object3D | null>(null)
   const [heightfield, setHeightfield] = useState<number[][] | null>(null)
+  const [navMesh, setNavMesh] = useState<NavMeshData | null>(null)
   const [heightM, setHeightM] = useState(0)
   const [progress, setProgress] = useState({ loaded: 0, total: 0 })
   const [error, setError] = useState('')
@@ -164,6 +172,7 @@ export function useGlbEnvironment(
       setStatus('idle')
       setScene(null)
       setHeightfield(null)
+      setNavMesh(null)
       return
     }
     setStatus('loading')
@@ -182,6 +191,7 @@ export function useGlbEnvironment(
         if (seq !== seqRef.current) return
         setScene(loaded.template.clone(true))
         setHeightfield(loaded.heightfield)
+        setNavMesh(loaded.navMesh)
         setHeightM(loaded.heightM)
         setStatus('ready')
       },
@@ -191,13 +201,14 @@ export function useGlbEnvironment(
         setError(String(err))
         setScene(null)
         setHeightfield(null)
+        setNavMesh(null)
       },
     )
     return () => release(url, sizeM, entry, onProgress)
   }, [url, sizeM, enabled, nonce])
 
   return {
-    status, scene, heightfield, heightM, progress, error,
+    status, scene, heightfield, navMesh, heightM, progress, error,
     retry: () => setNonce((n) => n + 1),
   }
 }

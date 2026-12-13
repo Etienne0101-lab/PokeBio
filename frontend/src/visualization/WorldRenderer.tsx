@@ -22,6 +22,9 @@ import { EnvironmentalEffects } from './EnvironmentalEffects'
 import { DayNightSky } from './DayNightSky'
 import { livePalette, useDayNight } from '../lib/daynight'
 import { AutonomousOrganisms } from '../organism3d/bridge/AutonomousOrganisms'
+import {
+  fetchBackendNavMesh, NAV_SOURCE_LABEL, type NavMeshData,
+} from '../organism3d/navigation/navMesh'
 import { CompartmentOverlay, type FlashState } from './CompartmentOverlay'
 import { api } from '../lib/api'
 import {
@@ -112,7 +115,7 @@ const FALLBACK_ENTRIES: CompartmentEntry[] = [{
 
 const POLL_CAP_MS = 20 * 60 * 1000
 
-export function WorldRenderer({ world, agents, showNav = false, selectedId, onSelectAgent, autonomous = false }: {
+export function WorldRenderer({ world, agents, showNav = false, selectedId, onSelectAgent, autonomous = false, maxAgents = 40 }: {
   world: WorldData
   agents: WorldAgentState[]
   showNav?: boolean
@@ -121,6 +124,8 @@ export function WorldRenderer({ world, agents, showNav = false, selectedId, onSe
   /** Autonomous client-side movement between sim ticks (organism3d).
    *  Off = previous static billboard behaviour, unchanged. */
   autonomous?: boolean
+  /** Autonomous render cap (selected subset size, phone budget). */
+  maxAgents?: number
 }) {
   const waterLevel = world.sim_geometry.water_level_m
   const precip = Number(world.weather?.precipitation ?? 0.2)
@@ -193,6 +198,34 @@ export function WorldRenderer({ world, agents, showNav = false, selectedId, onSe
   const groundAt = useMemo(
     () => heightfieldSampler(env.heightfield, terrainSizeM),
     [env.heightfield, terrainSizeM])
+
+  // Meshed navigation: backend navmesh when available and sized for
+  // this terrain; otherwise the GLB-derived mesh; otherwise the
+  // autonomous layer derives one from the heightfield. Source is
+  // labelled below the canvas — never silently assumed.
+  const [backendMesh, setBackendMesh] = useState<NavMeshData | null>(null)
+  const [backendMeshChecked, setBackendMeshChecked] = useState(false)
+  useEffect(() => {
+    let live = true
+    fetchBackendNavMesh().then((mesh) => {
+      if (!live) return
+      setBackendMeshChecked(true)
+      if (mesh) {
+        const extent = mesh.cols * mesh.cellSize
+        if (extent > terrainSizeM * 0.5 && extent < terrainSizeM * 2) {
+          setBackendMesh(mesh)
+        }
+      }
+    })
+    return () => { live = false }
+  }, [terrainSizeM])
+  const navMesh = backendMesh ?? (hdActive ? env.navMesh : null)
+  const navSourceLabel = backendMesh
+    ? NAV_SOURCE_LABEL.backend
+    : hdActive && env.navMesh
+      ? NAV_SOURCE_LABEL['client-glb']
+        + (backendMeshChecked ? ' (backend navmesh unavailable)' : '')
+      : NAV_SOURCE_LABEL['client-heightfield']
 
   // Effective world: same simulation, ground/resource/entity heights
   // mapped onto the HD mesh. Identity changes only when the HD
@@ -561,7 +594,7 @@ export function WorldRenderer({ world, agents, showNav = false, selectedId, onSe
             </>
           )}
           {autonomous
-            ? <AutonomousOrganisms world={effectiveWorld} agents={agents} selectedId={selectedId} onSelect={onSelectAgent} modelsEnabled={modelsEnabled} />
+            ? <AutonomousOrganisms world={effectiveWorld} agents={agents} selectedId={selectedId} onSelect={onSelectAgent} modelsEnabled={modelsEnabled} maxAgents={maxAgents} navMesh={navMesh} showNavMesh={showNav} />
             : (
               <OrganismRenderer
                 agents={displayAgents} selectedId={selectedId} onSelect={onSelectAgent}
@@ -580,6 +613,18 @@ export function WorldRenderer({ world, agents, showNav = false, selectedId, onSe
           <EnvironmentalEffects precipitation={precip} drought={world.drought_factor} />
         </Canvas>
       </div>
+
+      <p className="mt-2 text-xs text-gray-500">
+        Meshed navigation: organisms traverse the 3D environment mesh
+        (walk/climb/swim/fly by locomotion, slope-aligned) via{' '}
+        {navSourceLabel}
+        {navMesh
+          ? ` · ${navMesh.cols}×${navMesh.rows} grid · ${navMesh.interactionPoints.length} interaction points`
+          : ''}
+        {showNav
+          ? ' · overlay: green walkable / blue water / red obstacle, markers = interaction points, white line = selected path'
+          : ' · enable “Show nav / resource overlay” for the navmesh layer'}
+      </p>
 
       {/* Live compartment legend + change feed */}
       {showCompartments && envNote && (

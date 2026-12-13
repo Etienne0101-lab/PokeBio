@@ -75,13 +75,15 @@ function Controls({ targetY }: { targetY: number }) {
 }
 
 export function GlbWorldViewer({ agents = [], simWorld = null,
-  selectedId = null, onSelectAgent }: {
+  selectedId = null, onSelectAgent, maxAgents = 40 }: {
   /** Live simulation agents from the page's simulation run. */
   agents?: WorldAgentState[]
   /** Simulation world (terrain size / resource zones for tandem). */
   simWorld?: WorldData | null
   selectedId?: string | null
   onSelectAgent?: (id: string) => void
+  /** Selected-subset render cap (phone budget). */
+  maxAgents?: number
 }) {
   // Blank endpoint = same-origin backend proxy (the fix for the
   // worker's missing CORS headers).
@@ -94,6 +96,7 @@ export function GlbWorldViewer({ agents = [], simWorld = null,
   const [loadedUrl, setLoadedUrl] = useState('')
   const [decimated, setDecimated] = useState<boolean | null>(null)
   const [tandem, setTandem] = useState(true)
+  const [showNavMesh, setShowNavMesh] = useState(false)
 
   const base = endpoint.trim().replace(/\/+$/, '') || PROXY_BASE
   const terrainSizeM = simWorld?.sim_geometry.terrain_size_m || 240
@@ -269,6 +272,14 @@ export function GlbWorldViewer({ agents = [], simWorld = null,
           />
           Live simulation in generated world
         </label>
+        <label className="flex items-center gap-2 text-sm text-gray-300">
+          <input
+            type="checkbox"
+            checked={showNavMesh}
+            onChange={(e) => setShowNavMesh(e.target.checked)}
+          />
+          Navmesh overlay
+        </label>
         {!meshUrl && (
           <span className="text-xs text-gray-500">
             Fetch a world (or paste a direct GLB URL) to enable the 3D scene.
@@ -294,9 +305,11 @@ export function GlbWorldViewer({ agents = [], simWorld = null,
       )}
       {tandem && glbState === 'ready' && aliveAgents.length > 0 && (
         <p className="mt-2 text-xs text-gray-400">
-          {aliveAgents.length} simulation organisms living in the
-          generated world (nearest 24 as full 3D models, rest
-          billboards; simulation remains authoritative).
+          {Math.min(aliveAgents.length, maxAgents)} of {aliveAgents.length}{' '}
+          selected simulation organisms living in the generated world,
+          navigating its mesh (nearest 24 as full 3D models, rest
+          billboards; simulation remains authoritative; navmesh
+          client-derived from GLB geometry).
         </p>
       )}
 
@@ -341,10 +354,12 @@ export function GlbWorldViewer({ agents = [], simWorld = null,
               <AutonomousOrganisms
                 world={tandemWorld}
                 agents={agents}
-                maxAgents={40}
+                maxAgents={maxAgents}
                 selectedId={selectedId}
                 onSelect={onSelectAgent}
                 modelsEnabled
+                navMesh={env.navMesh}
+                showNavMesh={showNavMesh}
               />
             )}
             <Controls targetY={Math.min(sceneHeightM * 0.25, 20)} />

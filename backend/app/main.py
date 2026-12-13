@@ -16,6 +16,7 @@ from .population import population_api
 from .personality.api import routes as personality_routes
 from .worldforge import world_api as worldforge
 from .communication import api as communication_api
+from .navigation import api as navigation_api
 
 app = FastAPI(title="POKÉBIO v1.0",
               description="Biomimetic Organism Intelligence & Behavior Generation Studio. "
@@ -44,6 +45,7 @@ app.include_router(environments.router, prefix="/api/v1")
 app.include_router(personality_routes.router, prefix="/api/v1")
 app.include_router(communication_api.router, prefix="/api/v1")
 app.include_router(social.router, prefix="/api/v1")
+app.include_router(navigation_api.router, prefix="/api/v1")
 
 @app.get("/health")
 def health():

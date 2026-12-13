@@ -4,8 +4,8 @@
 // and can generate new worlds, populate them, run the nav-aware simulation
 // and run the drought experiment. All simulation state is backend-
 // authoritative; the Three.js view only displays it.
-import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../lib/api'
 import { WorldRenderer } from '../visualization/WorldRenderer'
 import type { WorldAgentState, WorldData } from '../visualization/worldTypes'
@@ -17,6 +17,10 @@ import { EcologicalAnalytics } from '../components/worldforge/EcologicalAnalytic
 import { GlbWorldViewer } from '../components/worldforge/GlbWorldViewer'
 import { DayNightClock } from '../components/daynight/DayNightClock'
 import { useDayNight } from '../lib/daynight'
+import { OrganismPicker } from '../components/worldforge/OrganismPicker'
+import {
+  aliveAgents, loadStoredSelection, representatives, storeSelection,
+} from '../lib/organismSelection'
 
 const DEFAULT_POPULATION: Record<string, number> = Object.fromEntries(
   Object.entries(LIVING_FOREST_DEFAULTS).map(([s, m]) => [s, m.count]))
@@ -33,6 +37,48 @@ export default function WorldForgeStudio() {
   const [loadError, setLoadError] = useState('')
   const [agentSource, setAgentSource] = useState('')
   const setBackendDayNight = useDayNight((s) => s.setBackendDayNight)
+  const [searchParams] = useSearchParams()
+  // Organism selection for the 3D world: rendered subset only; the
+  // whole population keeps simulating backend-side. Default =
+  // species representatives; persisted selection wins; an
+  // Observatory deep link (?organism=id) adds + focuses that one.
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [selectionLabel, setSelectionLabel] = useState('Representatives')
+  const selectionInit = useRef(false)
+  const deepLinkId = searchParams.get('organism')
+
+  function applySelection(ids: string[], label: string) {
+    setSelectedIds(new Set(ids))
+    setSelectionLabel(label)
+    storeSelection({ ids, label })
+  }
+
+  useEffect(() => {
+    if (selectionInit.current || !agents.length) return
+    selectionInit.current = true
+    const aliveIds = new Set(aliveAgents(agents).map((a) => a.id))
+    const stored = loadStoredSelection()
+    let ids = stored?.ids.filter((id) => aliveIds.has(id)) ?? []
+    let label = stored?.label ?? 'Representatives (1–2 per species)'
+    if (!ids.length) ids = representatives(agents)
+    if (deepLinkId && aliveIds.has(deepLinkId)) {
+      if (!ids.includes(deepLinkId)) ids = [...ids, deepLinkId]
+      setSelectedId(deepLinkId)
+    }
+    setSelectedIds(new Set(ids))
+    setSelectionLabel(label)
+    storeSelection({ ids, label })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [agents])
+
+  const displayAgents = useMemo(() => {
+    if (!selectedIds.size) return agents
+    const filtered = agents.filter((a) => selectedIds.has(a.id))
+    // A fresh Live Simulation run has new ids: never show an empty
+    // world because the stored selection belongs to another roster.
+    return filtered.some((a) => a.alive) ? filtered : agents
+  }, [agents, selectedIds])
+  const aliveCount = useMemo(() => aliveAgents(agents).length, [agents])
 
   // The persistent automation world is the default population: the
   // actual individuals the 15-minute cron keeps alive, in both the
@@ -105,7 +151,24 @@ export default function WorldForgeStudio() {
               <label className="text-xs"><input type="checkbox" checked={showNav} onChange={(e) => setShowNav(e.target.checked)} /> Show nav / resource overlay</label>
             </span>
           </div>
-          <WorldRenderer world={world} agents={agents} showNav={showNav} selectedId={selectedId} onSelectAgent={setSelectedId} autonomous={autonomous} />
+          <div className="mb-2">
+            <OrganismPicker
+              agents={agents}
+              selectedIds={selectedIds}
+              selectionLabel={selectionLabel}
+              onChange={applySelection}
+              focusedId={selectedId}
+            />
+          </div>
+          <WorldRenderer world={world} agents={displayAgents} showNav={showNav} selectedId={selectedId} onSelectAgent={setSelectedId} autonomous={autonomous} maxAgents={Math.max(1, Math.min(displayAgents.length, 60))} />
+          {aliveCount > 0 && (
+            <p className="mt-1 text-xs text-gray-500">
+              Showing {displayAgents.filter((a) => a.alive).length} of{' '}
+              {aliveCount} living organisms in 3D — all continue
+              simulating; unselected organisms remain in the
+              Observatory and ecosystem state.
+            </p>
+          )}
           {agentSource && (
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <span className="text-xs text-emerald-300">{agentSource}</span>
@@ -135,8 +198,9 @@ export default function WorldForgeStudio() {
         <EcologicalAnalytics agents={agents} metrics={metrics} drought={drought} />
       </div>
       <div className="mt-4">
-        <GlbWorldViewer agents={agents} simWorld={world}
-          selectedId={selectedId} onSelectAgent={setSelectedId} />
+        <GlbWorldViewer agents={displayAgents} simWorld={world}
+          selectedId={selectedId} onSelectAgent={setSelectedId}
+          maxAgents={Math.max(1, Math.min(displayAgents.length, 60))} />
       </div>
     </div>
   )

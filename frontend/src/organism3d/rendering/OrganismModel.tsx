@@ -39,6 +39,10 @@ export interface OrganismDrive {
   semanticState: SemanticState
   flightHeight: number
   energy: number
+  /** Meshed-terrain surface normal at the feet (ground families);
+   *  the model pitch/roll-aligns to it, smoothed and tilt-clamped.
+   *  Absent/up = flat. Flyers/swimmers send up. */
+  surfaceNormal?: [number, number, number]
 }
 
 export interface OrganismModelProps {
@@ -114,6 +118,9 @@ function buildInstance(manifest: ModelManifest, model: LoadedModel,
   }
 }
 
+const UP = new THREE.Vector3(0, 1, 0)
+const _normal = new THREE.Vector3()
+const _targetTilt = new THREE.Quaternion()
 const SLEEP_TINT = new THREE.Color('#9fb4dd')
 const WHITE = new THREE.Color('#ffffff')
 
@@ -132,6 +139,7 @@ export function OrganismModel(props: OrganismModelProps) {
   const zzz = useRef<THREE.Sprite>(null)
   const headingRef = useRef(heading)
   const velocityRef = useRef(0)
+  const tiltRef = useRef(new THREE.Quaternion())
   const texture = useArtworkTexture(species)
   const billboardH = speciesDisplayHeight(species)
   const displayH = ready?.displayH ?? billboardH
@@ -210,6 +218,22 @@ export function OrganismModel(props: OrganismModelProps) {
     const liveEnergy = drive?.energy ?? energy
     if (drive && outer.current) {
       outer.current.position.set(drive.position[0], drive.position[1], drive.position[2])
+      // Slope alignment: tilt the whole organism (feet origin, blob
+      // shadow included) toward the mesh surface normal, clamped so
+      // steep ground never tips the model over; smoothed per frame.
+      const n = drive.surfaceNormal
+      _targetTilt.identity()
+      if (n && n[1] < 0.999) {
+        _normal.set(n[0], n[1], n[2]).normalize()
+        const maxTilt = 0.6 // ~34 degrees
+        const angle = Math.acos(Math.max(-1, Math.min(1, _normal.y)))
+        if (angle > maxTilt) {
+          _normal.lerp(UP, 1 - maxTilt / angle).normalize()
+        }
+        _targetTilt.setFromUnitVectors(UP, _normal)
+      }
+      tiltRef.current.slerp(_targetTilt, 1 - Math.exp(-step / 0.18))
+      outer.current.quaternion.copy(tiltRef.current)
     }
     if (root.current) root.current.position.y = liveFlight
     // Smooth heading (shortest arc) and velocity.

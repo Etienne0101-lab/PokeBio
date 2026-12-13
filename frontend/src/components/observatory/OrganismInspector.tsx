@@ -3,10 +3,12 @@
 // (persistent predisposition), disposition (learned tendency) and
 // mood/emotion (transient state) are shown as separate layers, per
 // the OSIA design: a temporary feeling is not a personality change.
+import { Link } from 'react-router-dom'
 import {
   organismLabel, pretty, REL_KEYS,
   type OrganismSocial, type RelationshipEntry,
 } from '../../lib/social'
+import { addToStoredSelection } from '../../lib/organismSelection'
 
 function Bar({ label, value, bipolar = false, color = 'bg-forest-400' }: {
   label: string
@@ -120,6 +122,16 @@ export default function OrganismInspector({ profile, onSelect }: {
             Groups: {profile.groups.join(', ')}
           </p>
         )}
+        <Link
+          to={`/worldforge?organism=${encodeURIComponent(profile.id)}`}
+          onClick={() => addToStoredSelection(profile.id)}
+          className="mt-2 inline-block rounded bg-forest-500 px-3 py-1 text-sm font-semibold text-white"
+        >
+          View in 3D world →
+        </Link>
+        <span className="ml-2 text-xs text-gray-500">
+          adds this organism to the 3D selection
+        </span>
       </div>
 
       {!hasAnything && (

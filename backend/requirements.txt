@@ -15,3 +15,7 @@ pytest>=8.0
 # external-service-only behind the provider boundary.
 tskit>=0.6
 tstrait>=0.2
+
+# Navigation navmesh generation (offline pipeline; already a
+# transitive dep of mesa/tskit, pinned explicitly for build.py)
+numpy>=1.26

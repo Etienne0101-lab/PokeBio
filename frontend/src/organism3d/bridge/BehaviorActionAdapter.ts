@@ -9,11 +9,20 @@ import type {
   Stimulus, Vec3,
 } from './contracts'
 
+export interface AffordancePoint {
+  id: string
+  position: Vec3
+  /** Environment compartment the point belongs to, when known. */
+  compartment?: string | null
+}
+
 export interface WorldAffordances {
-  food: { id: string; position: Vec3 }[]
-  water: { id: string; position: Vec3 }[]
-  shelter: { id: string; position: Vec3 }[]
-  perch: { id: string; position: Vec3 }[]
+  food: AffordancePoint[]
+  water: AffordancePoint[]
+  shelter: AffordancePoint[]
+  perch: AffordancePoint[]
+  /** Social gathering points (navmesh interaction points). */
+  gathering?: AffordancePoint[]
   boundsM: number
 }
 
@@ -45,12 +54,17 @@ const BEHAVIOR_GOAL: Record<string, { kind: GoalKind; anim: SemanticAnimState }>
 }
 
 function nearest(
-  pos: Vec3, items: { id: string; position: Vec3 }[],
+  pos: Vec3, items: AffordancePoint[], compartmentId?: string | null,
 ): { id: string; position: Vec3; dist: number } | null {
   let best: { id: string; position: Vec3; dist: number } | null = null
+  let bestScore = Infinity
   for (const it of items) {
     const dist = Math.hypot(it.position[0] - pos[0], it.position[2] - pos[2])
-    if (!best || dist < best.dist) best = { ...it, dist }
+    // Compartment-aware: destinations in the organism's own live
+    // compartment are preferred (its comfort zone), not exclusive.
+    const score = compartmentId && it.compartment === compartmentId
+      ? dist * 0.55 : dist
+    if (score < bestScore) { bestScore = score; best = { ...it, dist } }
   }
   return best
 }
@@ -96,15 +110,15 @@ export class BehaviorActionAdapter {
 
     // Hard physiology needs.
     if (org.hydration < 0.3) {
-      const w = nearest(org.position, afford.water)
+      const w = nearest(org.position, afford.water, org.compartmentId)
       if (w) return { kind: 'water', target: w.position, targetId: w.id, animState: 'drink', urgency: 0.95, reason: 'thirst' }
     }
     if (org.hunger > 0.72) {
-      const f = nearest(org.position, afford.food)
+      const f = nearest(org.position, afford.food, org.compartmentId)
       if (f) return { kind: 'food', target: f.position, targetId: f.id, animState: 'feed', urgency: 0.9, reason: 'hunger' }
     }
     if (org.energy < 0.18 || org.sleepState === 'drowsy') {
-      const s = nearest(org.position, afford.shelter)
+      const s = nearest(org.position, afford.shelter, org.compartmentId)
       return {
         kind: 'rest', target: s?.position ?? org.position, targetId: s?.id ?? null,
         animState: 'sleep', urgency: 0.88, reason: 'exhaustion',
@@ -117,7 +131,7 @@ export class BehaviorActionAdapter {
       (org.chronotype === 'diurnal' && lightLevel < 0.25) ||
       (org.chronotype === 'nocturnal' && lightLevel > 0.8)
     if (nightMismatch && org.energy < 0.55 && mapped?.kind !== 'food' && mapped?.kind !== 'water') {
-      const s = nearest(org.position, afford.shelter)
+      const s = nearest(org.position, afford.shelter, org.compartmentId)
       return {
         kind: 'rest', target: s?.position ?? org.position, targetId: s?.id ?? null,
         animState: 'sleep', urgency: 0.7, reason: 'chronotype rest window',
@@ -129,12 +143,12 @@ export class BehaviorActionAdapter {
           const sensed = stimuli.find((s) => s.kind === 'food' || (s.sense === 'smell'))
           const f = sensed
             ? { id: sensed.id, position: sensed.position }
-            : nearest(org.position, afford.food)
+            : nearest(org.position, afford.food, org.compartmentId)
           if (f) return { kind: 'food', target: f.position, targetId: f.id, animState: 'feed', urgency: 0.6 + org.hunger * 0.3, reason: org.behavior }
           break
         }
         case 'water': {
-          const w = nearest(org.position, afford.water)
+          const w = nearest(org.position, afford.water, org.compartmentId)
           if (w) return { kind: 'water', target: w.position, targetId: w.id, animState: 'drink', urgency: 0.6 + (1 - org.hydration) * 0.3, reason: org.behavior }
           break
         }
@@ -148,10 +162,20 @@ export class BehaviorActionAdapter {
               urgency: 0.35 + sociability * 0.4, reason: org.behavior,
             }
           }
+          const gather = nearest(
+            org.position, afford.gathering ?? [], org.compartmentId)
+          if (gather) {
+            return {
+              kind: 'social', target: gather.position, targetId: gather.id,
+              animState: playfulness > 0.6 ? 'play' : 'display',
+              urgency: 0.3 + sociability * 0.35,
+              reason: 'gathering point',
+            }
+          }
           break
         }
         case 'shelter': {
-          const s = nearest(org.position, afford.shelter)
+          const s = nearest(org.position, afford.shelter, org.compartmentId)
           if (s) return { kind: 'shelter', target: s.position, targetId: s.id, animState: 'idle', urgency: 0.55, reason: org.behavior }
           break
         }
@@ -165,7 +189,7 @@ export class BehaviorActionAdapter {
           }
         }
         case 'perch': {
-          const p = nearest(org.position, afford.perch)
+          const p = nearest(org.position, afford.perch, org.compartmentId)
           if (p) return { kind: 'perch', target: p.position, targetId: p.id, animState: 'perch', urgency: 0.5, reason: org.behavior }
           break
         }
