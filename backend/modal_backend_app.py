@@ -148,6 +148,16 @@ RUNTIME_ENV = {
         "POKEBIO_AUTOMATION_OSIA", "1"),
     "POKEBIO_AUTOMATION_COMMUNICATION": os.environ.get(
         "POKEBIO_AUTOMATION_COMMUNICATION", "1"),
+    # Compute budget (Stephen directives 2026-12-13): efficiency
+    # first, never inhibit organism growth/communication. Carrying
+    # capacity is a generous environmental resource reference only
+    # (resource competition eases in well above current population;
+    # reproduction is never gated). Wall-time guard bounds billed
+    # container seconds per run. 0 disables the reference.
+    "POKEBIO_AUTOMATION_CARRYING_CAPACITY": os.environ.get(
+        "POKEBIO_AUTOMATION_CARRYING_CAPACITY", "300"),
+    "POKEBIO_AUTOMATION_MAX_RUN_SECONDS": os.environ.get(
+        "POKEBIO_AUTOMATION_MAX_RUN_SECONDS", "90"),
     # The deployed API is intended for Stephen's frontend/tools. Direct
     # non-browser access is unaffected by CORS; see the automation doc
     # for the current no-auth limitation.
@@ -204,7 +214,7 @@ _STATE_SCHEMA = 2
 _LOADABLE_SCHEMAS = {1, 2}
 _PEDIGREE_TREES_PATH = _AUTOMATION_DIR / "pedigree.trees"
 _SLOT_SECONDS = 15 * 60
-_MAX_RECENT_EVENTS = 200
+_MAX_RECENT_EVENTS = 50  # each entry carries continuity/build detail; 50 is ample audit history and bounds state size
 _MAX_EVENT_LOG_BYTES = 1_000_000
 
 _NOCTURNAL = {
@@ -660,6 +670,15 @@ def _build_model(prior_agents: list[dict[str, Any]], solar: dict[str, Any],
     communication_enabled = os.environ.get(
         "POKEBIO_AUTOMATION_COMMUNICATION", "0").strip().lower() in (
             "1", "true", "yes", "on")
+    try:
+        carrying_capacity = int(os.environ.get(
+            "POKEBIO_AUTOMATION_CARRYING_CAPACITY", "300"))
+    except ValueError:
+        carrying_capacity = 300
+    # Generous environmental reference; 0/negative disables. It
+    # never gates reproduction — see EcosystemModel docstring.
+    carrying_capacity = (max(100, min(1000, carrying_capacity))
+                         if carrying_capacity > 0 else None)
     for name, value in (
         ("autopoiesis", True),
         ("evolution", True),
@@ -683,6 +702,7 @@ def _build_model(prior_agents: list[dict[str, Any]], solar: dict[str, Any],
         ("environments", environments_enabled),
         ("osia", osia_enabled),
         ("communication", communication_enabled),
+        ("carrying_capacity", carrying_capacity),
     ):
         if name in params:
             kwargs[name] = value
@@ -974,12 +994,45 @@ def _advance_world(force: bool = False) -> dict[str, Any]:
         except ValueError:
             steps = 12
         steps = max(1, min(60, steps))
+        # Compute budget (2026-12-13): adapt batch size to observed
+        # run cost and population so billed container time stays
+        # bounded as the world grows; the in-run wall-time guard
+        # below is the hard bound. Fewer steps = slower sim clock,
+        # never skipped persistence.
+        try:
+            max_run_seconds = float(os.environ.get(
+                "POKEBIO_AUTOMATION_MAX_RUN_SECONDS", "90"))
+        except ValueError:
+            max_run_seconds = 90.0
+        max_run_seconds = max(15.0, min(240.0, max_run_seconds))
+        prior_duration = float(state.get("last_duration_s") or 0)
+        prior_population = sum(
+            1 for a in prior_agents if a.get("alive", True))
+        if prior_duration > 90 or prior_population >= 500:
+            steps = min(steps, 6)
+        elif prior_duration > 60 or prior_population >= 350:
+            steps = min(steps, 8)
+        steps_planned = steps
+        steps_done = 0
         run_result: dict[str, Any] = {}
-        if hasattr(model, "run"):
-            run_result = model.run(steps) or {}
-        else:
+        if hasattr(model, "step"):
             for _ in range(steps):
+                # Hard wall-time guard: stop stepping (minimum 4
+                # steps so the world always advances) once the run
+                # budget is spent; serialization/persistence below
+                # still completes inside the function timeout.
+                if steps_done >= 4 and \
+                        time.time() - started > max_run_seconds:
+                    break
                 model.step()
+                steps_done += 1
+            steps = steps_done
+            run_result = {
+                "metrics": (model.metrics_history[-1]
+                            if getattr(model, "metrics_history", None)
+                            else {})}
+        elif hasattr(model, "run"):
+            run_result = model.run(steps) or {}
         routine_after = _apply_waking_routines(
             model, solar, _serialize_agents(model))
 
@@ -1107,6 +1160,10 @@ def _advance_world(force: bool = False) -> dict[str, Any]:
             "continuity": continuity,
             "build": build_info,
             "duration_s": round(time.time() - started, 3),
+            "steps_planned": steps_planned,
+            "max_run_seconds": max_run_seconds,
+            "regulation": (run_result.get("metrics") or {}).get(
+                "regulation"),
         }
         recent = list(state.get("recent_events") or [])
         recent.append(event)
@@ -1125,6 +1182,8 @@ def _advance_world(force: bool = False) -> dict[str, Any]:
                 list(state.get("interpretations") or [])
                 + interpretations)[-100:],
             "metrics": run_result.get("metrics", {}),
+            "last_duration_s": event["duration_s"],
+            "last_population": alive,
             "secret_attached": _SECRET_PRESENT,
             "cloudflare_configured": bool(
                 os.environ.get("CLOUDFLARE_ACCOUNT_ID")

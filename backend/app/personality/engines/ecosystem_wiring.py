@@ -73,7 +73,8 @@ def attach_personalities(model: Any,
     return attached
 
 
-def personality_adjusted_rules(rules: list, agent: Any) -> list:
+def personality_adjusted_rules(rules: list, agent: Any,
+                               in_place: bool = False) -> list:
     """Scale each rule's preference by the agent's personality utility
     modifier. Returns the original list unchanged when the agent has
     no personality (parity path). Preference is clamped to the
@@ -92,6 +93,12 @@ def personality_adjusted_rules(rules: list, agent: Any) -> list:
         modifier = personality_utility_modifier(
             individual, rule.behavior, physiology=physiology)["modifier"]
         if modifier == 1.0:
+            adjusted.append(rule)
+        elif in_place:
+            # Caller owns fresh per-tick rule copies (genome-effects
+            # path): mutate instead of copying (budget audit).
+            rule.preference = max(0.0, min(1.0,
+                                           rule.preference * modifier))
             adjusted.append(rule)
         else:
             adjusted.append(rule.model_copy(update={

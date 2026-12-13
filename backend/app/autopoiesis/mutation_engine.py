@@ -112,7 +112,9 @@ def state_driven_rules(rules: list[BehaviorRule], state: PhysiologyState,
     """
     out: list[BehaviorRule] = []
     for rule in rules:
-        r = rule.model_copy(deep=True)
+        # BehaviorRule fields are all scalars: shallow copy is
+        # value-identical and far cheaper per tick (budget audit).
+        r = rule.model_copy()
         kind = NEED_FROM_STATE.get(rule.behavior)
         if kind == "hunger":
             r.physiological_need = state.hunger

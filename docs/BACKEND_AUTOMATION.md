@@ -213,13 +213,9 @@ separate and is not deleted by stopping the app.
   pays container startup plus the request itself.
 - **Automation:** CPU-only, 0.5 CPU / 1 GiB, timeout 300s,
   `scaledown_window=10s`, max 1 container, 96 scheduled wakes/day.
-  Observed forced runs took about 3.2s cold and 0.2s warm for the
-  simulation work itself, excluding platform startup/scale-down.
-  Even allowing roughly a minute of billed container time per wake,
-  that is about 1.6 small CPU-container hours/day, far below the
-  WorldForge GPU cost profile and intended to sit comfortably inside
-  Modal's $30/month free credit. Exact billing depends on Modal's
-  current CPU/memory rates and request volume.
+  See the compute-budget audit below for measured run durations and
+  projected credit usage (the earlier ~3s figure predates
+  personalities/environments/OSIA/communication and state growth).
 - **Workers AI:** a PPIL interpretation was previously measured at
   roughly 4 neurons. At the default cap, phase-transition runs use at
   most 3 calls; the absolute code ceiling is 5 calls/run, or 480
@@ -345,3 +341,78 @@ labelled as not the persistent world. Freshness caveat: the API
 container reloads the Volume at start and scales to zero after 60
 idle seconds, so `last_tick_at` — displayed in the UI — is the
 authoritative timestamp, not request time.
+
+
+## Compute budget audit + efficiency guardrails (2026-12-13)
+
+Stephen's directives: keep backend compute well inside the $30/month
+Modal credit (50% reserved for WorldForge GPU worlds), **without
+inhibiting organism growth, dynamic change or communication** — all
+features (OSIA, communication, environments, learning, ledger) stay
+on; efficiency lowers cost per organism instead.
+
+### Measured baseline (2026-12-13, population ~158)
+
+- Automation run `duration_s` (state `recent_events`): mean 18.4s
+  over 106 runs, **mean ~44.6s over the latest 10** (13–83s range)
+  as population grew 48 → 158. Simulation stepping itself is only
+  ~1.1s per 12 steps locally at pop ~155; the rest is state
+  load/serialize (world_state.json had grown to **11.2 MB**, of
+  which social state 5.2 MB across 263 historical organisms /
+  3,438 relationships), ledger merge, event-triggered Cloudflare
+  interpretation latency (billed while waiting), and Volume commit.
+- Modal list rates (Dec 2026): CPU $0.0000131/core-s, memory
+  $0.00000222/GiB-s → this container ≈ **$8.8e-6/s**. At ~60 billed
+  seconds/run (duration + startup + 10s scaledown): ≈ $0.00053/run,
+  **≈ $1.5/month ≈ 5% of the $30 credit** (≈10% of the
+  non-WorldForge half). Cost per organism ≈ $0.0000034/run.
+- Scaling (local, all features on, 12 steps): pop 155 → 1.15s,
+  pop 310 → 2.46s, pop 599 → 6.76s — near-linear to 2x population
+  after the optimizations below. Projected automation at 2x
+  population ≈ $2–2.5/month (~7–8% of credit).
+- What would actually threaten the limit: not organism count at
+  plausible scales — even a 300s timeout on every run caps
+  automation at ≈ $7.8/month (26%). The real risks are (a) runs
+  failing by timeout at population ≳1000 / state ≳25 MB, and
+  (b) the unauthenticated API (max 4 containers held warm
+  continuously ≈ $91/month). API auth remains the top budget item.
+
+### Efficiency optimizations (2026-12-13, parity OFF unchanged)
+
+- Social neighbour queries use a per-tick spatial grid (3x3 cells)
+  instead of O(n^2) population scans; group consolidation uses dict
+  lookups. Comfort scoring is exact-key cached. BehaviorRule copies
+  are shallow (all-scalar fields) and preference tilts mutate the
+  fresh per-tick copies in place. Net: 12-step sim at pop ~155
+  1.61s → 1.08s local (-33%).
+- State compaction: persisted social state prunes dead organisms
+  (genetics/pedigree persist separately; living relationships kept
+  in full), relationship count capped at 6,000 strongest, persisted
+  per-relationship history trimmed to 5, `recent_events` 200 → 50.
+  Existing caps audited: pedigree 5,000 records, social events
+  500/200 persisted, communication history capped, event log
+  rotated at 1 MB, interpretations ≤3/run (hard cap 5).
+- Social API caches parsed state/engine keyed by file mtime+size
+  (Observatory polls no longer re-parse multi-MB state per request)
+  and the network export is pruned to living organisms, capped at
+  1,000 strongest edges (history stripped from export) (`edges_total`/`edges_truncated` reported).
+
+### Guardrails that do not touch organism capacity
+
+- `POKEBIO_AUTOMATION_MAX_RUN_SECONDS=90`: in-run wall-time guard
+  stops stepping (minimum 4 steps) past the budget; persistence
+  always completes. Batch adapts down only at high observed cost
+  (prior duration >60s or pop ≥350 → 8 steps; >90s or ≥500 → 6).
+- `POKEBIO_AUTOMATION_CARRYING_CAPACITY=300` is a **generous
+  environmental resource reference, not a cap**: reproduction is
+  never gated, paused or culled. Above 80% of the reference (pop
+  240), experienced food and reproductive-drive build-up ease
+  toward floors (0.65x / 0.35x), alongside existing per-compartment
+  crowding pressure, so population finds its own equilibrium
+  through resources/comfort/mortality. At the current population
+  (~158) it has no effect at all. 0 disables.
+- Monitoring/alert thresholds: investigate if mean run duration
+  exceeds 90s, population exceeds 500, world_state.json exceeds
+  25 MB, or projected automation exceeds 15% of credit ($4.50/mo).
+  WorldForge reserve (50% of credit) stays protected by the
+  existing generation budget guard.

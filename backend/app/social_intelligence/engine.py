@@ -29,6 +29,11 @@ from .models import (
 )
 
 _MAX_EVENTS = 500
+# Compute/state bounds (2026-12-13 budget audit): persisted social
+# state and network export stay bounded as population grows.
+_MAX_PERSISTED_RELATIONSHIPS = 6000
+_MAX_NETWORK_EDGES = 1000
+_PERSISTED_REL_HISTORY = 5
 _SOCIAL_RADIUS = 12.0
 _OBSERVE_RADIUS = 15.0
 _TEACH_COST = 0.005          # energy cost to the teacher per lesson
@@ -59,6 +64,11 @@ class SocialIntelligenceEngine:
         self.traditions: dict[str, dict[str, Any]] = {}
         self.events: list[SocialEvent] = []
         self._event_counter = 0
+        # Spatial index (budget audit): rebuilt once per tick by
+        # begin_tick; neighbour queries scan 3x3 cells instead of
+        # the whole population (O(n^2) -> ~O(n) at fixed density).
+        self._grid: dict[tuple[int, int], list[tuple[int, Any]]] | None = None
+        self._grid_tick: int | None = None
         self.stats = {
             "social_events": 0, "positive_interactions": 0,
             "negative_interactions": 0, "observations": 0,
@@ -300,11 +310,38 @@ class SocialIntelligenceEngine:
         return clamp(factor, 0.8, 1.25)
 
     # -- OSIA-3/4: interactions + social learning, post-decision --------
+    _CELL = 15.0  # >= max query radius (_OBSERVE_RADIUS)
+
+    def begin_tick(self, tick: int, agents: list[Any]) -> None:
+        """Snapshot a spatial grid for this tick's neighbour queries.
+        Positions move during the tick; queries use tick-start
+        positions (deterministic; social radius is approximate by
+        design). Without begin_tick, _nearby falls back to the exact
+        scan (unit tests / direct engine use)."""
+        grid: dict[tuple[int, int], list[tuple[int, Any]]] = {}
+        for idx, o in enumerate(agents):
+            if o.alive:
+                key = (int(o.x // self._CELL), int(o.y // self._CELL))
+                grid.setdefault(key, []).append((idx, o))
+        self._grid = grid
+        self._grid_tick = tick
+
     def _nearby(self, agent: Any, agents: list[Any],
                 radius: float) -> list[Any]:
-        return [o for o in agents
-                if o is not agent and o.alive
-                and abs(o.x - agent.x) + abs(o.y - agent.y) <= radius]
+        if self._grid is None or radius > self._CELL:
+            return [o for o in agents
+                    if o is not agent and o.alive
+                    and abs(o.x - agent.x) + abs(o.y - agent.y) <= radius]
+        cx, cy = int(agent.x // self._CELL), int(agent.y // self._CELL)
+        found: list[tuple[int, Any]] = []
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                for idx, o in self._grid.get((cx + dx, cy + dy), ()):
+                    if o is not agent and o.alive and \
+                            abs(o.x - agent.x) + abs(o.y - agent.y) <= radius:
+                        found.append((idx, o))
+        found.sort(key=lambda pair: pair[0])  # original agent order
+        return [o for _idx, o in found]
 
     def post_interaction(self, agent: Any, agents: list[Any], tick: int,
                          *, fed: bool = False, drank: bool = False,
@@ -606,21 +643,20 @@ class SocialIntelligenceEngine:
         for agent in alive:
             members.setdefault(find(agent.id), []).append(agent.id)
         new_groups: dict[str, dict[str, Any]] = {}
+        by_id = {a.id: a for a in alive}
         for root, ids in sorted(members.items()):
             ids = sorted(ids)
             # Species-constrained: highly independent individuals do
             # not join groups even when affinity exists.
             ids = [i for i in ids
-                   if _traits(next(a for a in alive if a.id == i)).get(
-                       "independence", 0.5) < 0.9]
+                   if _traits(by_id[i]).get("independence", 0.5) < 0.9]
             if len(ids) < 3:
                 for i in ids:
                     if i in self.states:
                         self.states[i].group_id = ""
                 continue
             group_id = f"group_{ids[0]}"
-            species = sorted({next(a.species for a in alive if a.id == i)
-                              for i in ids})
+            species = sorted({by_id[i].species for i in ids})
             new_groups[group_id] = {
                 "id": group_id, "members": ids, "species": species,
                 "kind": ("mixed_species_community" if len(species) > 1
@@ -656,15 +692,38 @@ class SocialIntelligenceEngine:
             "isolation_ticks": state.isolation_ticks,
         }
 
-    def network_view(self) -> dict[str, Any]:
+    def network_view(self, living_ids: set[str] | None = None,
+                     max_edges: int = _MAX_NETWORK_EDGES) -> dict[str, Any]:
+        """Network export, pruned to living organisms when the caller
+        supplies them (historical/dead nodes are not exported) and
+        capped to the strongest edges — the Observatory payload must
+        stay bounded however large the relationship graph grows."""
+        states = {oid: s for oid, s in self.states.items()
+                  if living_ids is None or oid in living_ids}
         nodes = [{"id": oid, "species": s.species,
                   "group_id": s.group_id,
                   "dominant_emotion": s.emotion.dominant(),
                   "valence": round(s.emotion.valence, 4)}
-                 for oid, s in sorted(self.states.items())]
-        edges = [r.to_dict() for _, r in sorted(self.relationships.items())
-                 if r.interaction_count > 0 or r.kinship]
+                 for oid, s in sorted(states.items())]
+        rels = [r for r in self.relationships.values()
+                if (r.interaction_count > 0 or r.kinship)
+                and (living_ids is None
+                     or (r.source_id in living_ids
+                         and r.target_id in living_ids))]
+        rels.sort(key=lambda r: (-r.interaction_count, r.source_id,
+                                 r.target_id))
+        total_edges = len(rels)
+        edges = []
+        for r in rels[:max_edges]:
+            d = r.to_dict()
+            # Export slimming: history/memory ids are inspector
+            # detail, not network payload (was ~1 KB/edge).
+            d.pop("history", None)
+            d.pop("shared_memory_ids", None)
+            edges.append(d)
         return {"nodes": nodes, "edges": edges,
+                "edges_total": total_edges,
+                "edges_truncated": total_edges > len(edges),
                 "groups": list(self.groups.values()),
                 "traditions": list(self.traditions.values()),
                 "stats": dict(self.stats)}
@@ -682,14 +741,50 @@ class SocialIntelligenceEngine:
             "recent_events": [e.to_dict() for e in self.events[-20:]],
         }
 
-    def serialize(self) -> dict[str, Any]:
+    def serialize(self, living_ids: set[str] | None = None) -> dict[str, Any]:
+        """Persisted social state, bounded: when living_ids is given,
+        states/relationships of dead organisms are compacted away
+        (their genetics/pedigree persist elsewhere; living
+        relationships are preserved in full). Relationship count is
+        hard-capped to the strongest ties and per-relationship
+        history is trimmed, so state size cannot grow without bound
+        as generations accumulate."""
+        states = {oid: s for oid, s in self.states.items()
+                  if living_ids is None or oid in living_ids}
+        rels = [r for r in self.relationships.values()
+                if living_ids is None
+                or (r.source_id in living_ids
+                    and r.target_id in living_ids)]
+        if len(rels) > _MAX_PERSISTED_RELATIONSHIPS:
+            rels.sort(key=lambda r: (-r.interaction_count, r.source_id,
+                                     r.target_id))
+            rels = rels[:_MAX_PERSISTED_RELATIONSHIPS]
+        rel_dicts = []
+        for r in sorted(rels, key=lambda r: (r.source_id, r.target_id)):
+            d = r.to_dict()
+            d["history"] = d.get("history", [])[-_PERSISTED_REL_HISTORY:]
+            rel_dicts.append(d)
+        state_dicts = {}
+        for oid, state in sorted(states.items()):
+            d = state.to_dict()
+            # Persisted-history compaction: full history lives in the
+            # run; the durable record keeps the recent development
+            # trail and the strongest memories (significant persist).
+            d["development_history"] = d.get(
+                "development_history", [])[-20:]
+            memories = d.get("memories", [])
+            if len(memories) > 32:
+                memories = sorted(
+                    memories,
+                    key=lambda m: m.get("importance", 0)
+                    * m.get("strength", 0))[-32:]
+            d["memories"] = memories
+            state_dicts[oid] = d
         return {
             "schema": 1, "seed": self.seed,
             "event_counter": self._event_counter,
-            "states": {oid: s.to_dict()
-                       for oid, s in sorted(self.states.items())},
-            "relationships": [r.to_dict() for _, r in sorted(
-                self.relationships.items())],
+            "states": state_dicts,
+            "relationships": rel_dicts,
             "groups": self.groups,
             "traditions": self.traditions,
             "events": [e.to_dict() for e in self.events[-200:]],

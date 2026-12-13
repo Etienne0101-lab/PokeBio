@@ -525,7 +525,8 @@ def serialize_model_dynamics(model: Any, prior: dict[str, Any] | None,
         # Emotions/relationships/groups/traditions; cultural
         # knowledge stays separate from the genome.
         "social": (
-            model.social_engine.serialize()
+            model.social_engine.serialize(living_ids={
+                a.id for a in model.agents if a.alive})
             if getattr(model, "osia", False)
             and getattr(model, "social_engine", None) is not None
             else None),

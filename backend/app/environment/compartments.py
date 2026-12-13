@@ -186,6 +186,7 @@ class EnvironmentSystem:
                     if 0 <= nr < rows and 0 <= nc < cols:
                         comp.adjacent.append(self._grid[nr][nc])
         self.tick_count = 0
+        self._comfort_cache: dict[tuple, float] = {}
         self.stats = {"migrations": 0, "roam_decisions": 0,
                       "comfort_sum": 0.0, "comfort_samples": 0}
 
@@ -202,6 +203,20 @@ class EnvironmentSystem:
 
     # -- comfort --------------------------------------------------------
     def comfort_for(self, species: str, comp: Compartment) -> float:
+        # Exact-key cache (budget audit): comfort is pure given the
+        # compartment's live conditions + crowding, and is queried
+        # per agent per tick plus ~17 roam scores per agent. Keying
+        # on the rounded live conditions keeps results identical.
+        key = (species, comp.id, comp.occupancy,
+               round(comp.temperature_c, 3), round(comp.humidity, 4),
+               round(comp.light_level, 4),
+               round(comp.water_coverage, 4),
+               round(comp.vegetation_density, 4),
+               round(comp.food, 4), round(comp.water, 4),
+               round(comp.shelter, 4))
+        cached = self._comfort_cache.get(key)
+        if cached is not None:
+            return cached
         niche = niche_for(species)
         if niche is None:
             return 0.5
@@ -211,7 +226,11 @@ class EnvironmentSystem:
         pressure = comp.crowding_pressure
         if pressure > 0.7:
             comfort *= 1.0 - 0.25 * min(1.0, (pressure - 0.7) / 1.3)
-        return round(_clamp(comfort), 4)
+        result = round(_clamp(comfort), 4)
+        if len(self._comfort_cache) > 8192:
+            self._comfort_cache.clear()
+        self._comfort_cache[key] = result
+        return result
 
     # -- per-tick dynamics ----------------------------------------------
     def tick(self, agents: list[Any], ambient_light: float,

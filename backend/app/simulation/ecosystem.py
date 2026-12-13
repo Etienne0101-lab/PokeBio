@@ -172,7 +172,8 @@ class EcosystemModel:
                  communication: bool | dict[str, Any] = False,
                  communication_engine: Any = None,
                  osia: bool = False,
-                 social_engine: Any = None):
+                 social_engine: Any = None,
+                 carrying_capacity: int | None = None):
         """autopoiesis=True enables the v1.1 lifecycle (phases emerge,
         dormancy throttles, mutations are proposed/evaluated at
         boundaries, reproduction spawns inheriting offspring, deaths
@@ -245,7 +246,18 @@ class EcosystemModel:
         cultural transmission integrated with PPIL (implies
         personalities). social_engine injects a pre-built/restored
         SocialIntelligenceEngine (automation persistence). Default
-        False: bit-identical, no social state exists."""
+        False: bit-identical, no social state exists.
+        carrying_capacity (environmental resource reference,
+        optional): NOT a population cap — reproduction is never
+        gated, paused or culled (Stephen directive 2026-12-13:
+        do not inhibit growth/dynamic change/communication).
+        It is the population scale at which natural resource
+        competition (experienced food, reproductive-drive build-up
+        rate) begins to ease in, generously and with floors, so
+        the population finds its own equilibrium through the
+        resources/comfort/mortality already modelled — alongside
+        per-compartment crowding pressure. Default None:
+        bit-identical legacy behaviour."""
         # Normalize first: evolution implies the lifecycle, so every
         # later `if autopoiesis:` in this constructor sees it.
         autopoiesis = autopoiesis or evolution
@@ -347,6 +359,14 @@ class EcosystemModel:
             self._communication_max_events = max(
                 1, int(communication.get("max_events", 5)))
             communication = True
+        # Population regulation (inert when None): soft carrying
+        # capacity; see docstring. No RNG consumed at build.
+        self.carrying_capacity = (
+            max(1, int(carrying_capacity))
+            if carrying_capacity is not None else None)
+        self.regulation_stats = {"births": 0}
+        self._density_food_factor = 1.0
+        self._regulation_factor = 1.0
         self.communication = bool(communication)
         self.communication_engine = (
             communication_engine if self.communication else None)
@@ -525,6 +545,25 @@ class EcosystemModel:
         self.canonical_evolution_events.append(event)
 
     # -- one tick: spec §13.3 lifecycle ---------------------------------
+    # -- population regulation (carrying capacity, opt-in) -------------
+    def living_population(self) -> int:
+        return sum(1 for a in self.agents if a.alive)
+
+    def regulation_factor(self, alive: int | None = None) -> float:
+        """Resource-competition factor in [0.35, 1]: 1.0 at/below
+        80% of the environmental carrying-capacity reference,
+        easing to a 0.35 floor at 130% — competition pressure,
+        never a reproduction gate and never zero. Always 1.0 when
+        unset (parity path)."""
+        if self.carrying_capacity is None:
+            return 1.0
+        if alive is None:
+            alive = self.living_population()
+        density = alive / self.carrying_capacity
+        if density <= 0.8:
+            return 1.0
+        return max(0.35, 1.0 - 0.65 * min(1.0, (density - 0.8) / 0.5))
+
     def step(self) -> None:
         self.step_count += 1
         hab = self.habitat
@@ -533,6 +572,18 @@ class EcosystemModel:
         food_avail = hab.food_available
         if self.autopoiesis and self.nutrient_pool > 0:
             food_avail = min(1.0, food_avail + min(0.3, self.nutrient_pool * 0.02))
+        # Population regulation: resource competition near carrying
+        # capacity mildly scales experienced food (floor 0.65x, so
+        # competition pressures condition without a starvation
+        # cliff). Inert when regulation is off.
+        self._density_food_factor = 1.0
+        self._regulation_factor = self.regulation_factor()
+        if self.carrying_capacity is not None:
+            density = self.living_population() / self.carrying_capacity
+            if density > 0.8:
+                pressure = min(1.0, (density - 0.8) / 0.2)
+                self._density_food_factor = 1.0 - 0.35 * pressure
+                food_avail *= self._density_food_factor
         # 1-3. environment / resources / sensory inputs (habitat is static
         #    per-run in v1.0; day/night light varies sinusoidally, deterministic)
         # PPIL 1.3: with day_night on, light comes from the fluid
@@ -552,6 +603,8 @@ class EcosystemModel:
                             + self.step_count / self._env_season_ticks) % 1.0
             self.env_system.tick(self.agents, hab_light,
                                  season_phase=season_phase)
+        if self.osia and self.social_engine is not None:
+            self.social_engine.begin_tick(self.step_count, self.agents)
         newborns: list[Agent] = []
         for agent in self.agents:
             if not agent.alive:
@@ -594,7 +647,8 @@ class EcosystemModel:
                     "water_available": round(
                         0.4 + 0.6 * env_comp.water, 3),
                     "food_available": round(
-                        0.45 + 0.55 * env_comp.food, 3),
+                        (0.45 + 0.55 * env_comp.food)
+                        * self._density_food_factor, 3),
                     "shelter_available": round(env_comp.shelter, 3),
                     "vegetation_density": round(
                         env_comp.vegetation_density, 3)})
@@ -727,20 +781,26 @@ class EcosystemModel:
                     ensure_personality, personality_adjusted_rules)
                 ensure_personality(agent, self.seed,
                                    registry=self.trait_registry)
-                rules = personality_adjusted_rules(rules, agent)
+                rules = personality_adjusted_rules(
+                    rules, agent, in_place=self.genome_effects)
             if sleep is not None:
                 # Sleep/circadian utility tilt (instincts unscaled).
                 from .daynight import sleep_utility_factor
                 from ..services.behavior_engine import INSTINCTS
                 traits = (agent.personality.traits
                           if agent.personality is not None else None)
-                rules = [r if r.behavior in INSTINCTS else r.model_copy(
-                    update={"preference": max(0.0, min(1.0,
-                        r.preference * sleep_utility_factor(
+                for _i, r in enumerate(rules):
+                    if r.behavior not in INSTINCTS:
+                        factor = sleep_utility_factor(
                             r.behavior, sleep, drive, traits,
                             hunger=agent.state.hunger,
-                            hydration=agent.state.hydration)))})
-                    for r in rules]
+                            hydration=agent.state.hydration)
+                        pref = max(0.0, min(1.0, r.preference * factor))
+                        if self.genome_effects:
+                            r.preference = pref
+                        else:
+                            rules[_i] = r.model_copy(
+                                update={"preference": pref})
             if env_comfort is not None:
                 # Environment utility tilt (instincts unscaled):
                 # discomfort drives exploration/investigation toward
@@ -757,27 +817,43 @@ class EcosystemModel:
                                     "groom"):
                         return settle_factor
                     return 1.0
-                rules = [r if r.behavior in _INST else r.model_copy(
-                    update={"preference": max(0.0, min(1.0,
-                        r.preference * _env_factor(r.behavior)))})
-                    for r in rules]
+                for _i, r in enumerate(rules):
+                    if r.behavior not in _INST:
+                        pref = max(0.0, min(1.0,
+                            r.preference * _env_factor(r.behavior)))
+                        if self.genome_effects:
+                            r.preference = pref
+                        else:
+                            rules[_i] = r.model_copy(
+                                update={"preference": pref})
             if self.osia and self.social_engine is not None:
                 # OSIA emotion/relationship/facilitation tilt,
                 # bounded 0.8..1.25, instincts unscaled.
                 from ..services.behavior_engine import INSTINCTS as _INST2
-                rules = [r if r.behavior in _INST2 else r.model_copy(
-                    update={"preference": max(0.0, min(1.0,
-                        r.preference * self.social_engine.utility_factor(
-                            agent, r.behavior, self.agents)))})
-                    for r in rules]
+                for _i, r in enumerate(rules):
+                    if r.behavior not in _INST2:
+                        pref = max(0.0, min(1.0, r.preference
+                            * self.social_engine.utility_factor(
+                                agent, r.behavior, self.agents)))
+                        if self.genome_effects:
+                            r.preference = pref
+                        else:
+                            rules[_i] = r.model_copy(
+                                update={"preference": pref})
             if self.evolution and agent.learned_weights:
                 # Social learning (M1): learned tendencies nudge the
                 # preference of the observed behavior. Learned weights
                 # are NOT the genome — they decay, are never inherited,
                 # and only ever adjust a preference, never a rule.
-                rules = [r.model_copy(update={"preference": min(
-                    1.0, r.preference + agent.learned_weights.get(r.behavior, 0.0) * 0.2)})
-                    for r in rules]
+                for _i, r in enumerate(rules):
+                    pref = min(1.0, r.preference
+                               + agent.learned_weights.get(
+                                   r.behavior, 0.0) * 0.2)
+                    if self.genome_effects:
+                        r.preference = pref
+                    else:
+                        rules[_i] = r.model_copy(
+                            update={"preference": pref})
             if asleep:
                 # Asleep: rest, reduced responsiveness. Threat above
                 # already forced arousal, so instinct still wins.
@@ -865,8 +941,16 @@ class EcosystemModel:
                 # Evolution M1: only adults build drive — juveniles never
                 # enter the reproduce guard, so breeding stays adult-only
                 # without a special case in the lifecycle.
+                drive_rate = 0.005
+                if self.carrying_capacity is not None:
+                    # Resource-mediated drive build-up: well above the
+                    # environmental reference
+                    # organisms become reproductively ready more
+                    # slowly (floor 25% of the base rate — pressure,
+                    # not sterility).
+                    drive_rate *= 0.35 + 0.65 * self._regulation_factor
                 agent.state.reproductive_drive = min(
-                    1.0, agent.state.reproductive_drive + 0.005)
+                    1.0, agent.state.reproductive_drive + drive_rate)
             if dormant:
                 # Dormant organisms do not move, interact, or hunt.
                 if agent.state.energy <= 0.0:
@@ -1152,6 +1236,7 @@ class EcosystemModel:
         agent.lc.last_repro_step = self.step_count
         agent.lc.offspring += 1
         self.autopoiesis_stats["offspring"] += 1
+        self.regulation_stats["births"] += 1
         self.autopoiesis_events.append(
             {"step": self.step_count, "type": "reproduction",
              "agent": agent.id, "species": agent.species,
@@ -1352,6 +1437,7 @@ class EcosystemModel:
             mate.lc.last_repro_step = self.step_count
         agent.lc.offspring += 1
         self.autopoiesis_stats["offspring"] += 1
+        self.regulation_stats["births"] += 1
         self.evolution_stats["pairings"] += 1
         self.evolution_stats["fertilizations"] += 1
         self.evolution_events.append(
@@ -1544,6 +1630,12 @@ class EcosystemModel:
                 "mean_comfort": summary["mean_comfort"],
                 "migrations": summary["stats"]["migrations"],
                 "occupied_compartments": len(summary["occupancy"])}
+        if self.carrying_capacity is not None:
+            metrics["regulation"] = {
+                "carrying_capacity": self.carrying_capacity,
+                "density": round(len(alive) / self.carrying_capacity, 4),
+                "factor": round(self.regulation_factor(len(alive)), 4),
+                "births": self.regulation_stats["births"]}
         if self.osia and self.social_engine is not None:
             social = self.social_engine.summary()
             metrics["social"] = {

@@ -19,26 +19,56 @@ from fastapi import APIRouter, HTTPException, Query
 router = APIRouter(tags=["social-intelligence"])
 
 
-def _social_payload() -> dict[str, Any] | None:
+# Parsed-state cache (2026-12-13 budget audit): world_state.json is
+# multi-MB; the Observatory polls every ~20s and previously every
+# request re-read, re-parsed and re-restored the whole social graph.
+# Cache keyed by (mtime_ns, size) — a committed automation run
+# changes both, so freshness is unchanged.
+_CACHE: dict[str, Any] = {"key": None, "social": None, "living": None,
+                          "engine": None}
+
+
+def _load_state() -> tuple[dict[str, Any] | None, set[str] | None]:
     base = os.environ.get("POKEBIO_STATE_DIR", "/state")
     path = Path(base) / "automation" / "world_state.json"
     try:
+        stat = path.stat()
+        key = (stat.st_mtime_ns, stat.st_size)
+    except Exception:
+        return None, None
+    if _CACHE["key"] == key:
+        return _CACHE["social"], _CACHE["living"]
+    try:
         state = json.loads(path.read_text())
     except Exception:
-        return None
+        return None, None
     dynamics = state.get("dynamics") if isinstance(state, dict) else None
     social = dynamics.get("social") if isinstance(dynamics, dict) else None
-    return social if isinstance(social, dict) else None
+    agents = state.get("agents") or []
+    living = ({str(a["id"]) for a in agents
+               if isinstance(a, dict) and a.get("alive", True)
+               and a.get("id")} if agents else None)
+    social = social if isinstance(social, dict) else None
+    _CACHE.update(key=key, social=social, living=living, engine=None)
+    return social, living
+
+
+def _social_payload() -> dict[str, Any] | None:
+    return _load_state()[0]
 
 
 def _engine():
-    payload = _social_payload()
+    payload, _living = _load_state()
     if payload is None:
         return None
+    if _CACHE["engine"] is not None:
+        return _CACHE["engine"]
     from ..social_intelligence import SocialIntelligenceEngine
     engine = SocialIntelligenceEngine(seed=int(payload.get("seed", 42) or 42))
     result = engine.restore(payload)
-    return engine if result.get("restored") else None
+    engine = engine if result.get("restored") else None
+    _CACHE["engine"] = engine
+    return engine
 
 
 def _unavailable() -> dict[str, Any]:
@@ -64,7 +94,8 @@ def social_network() -> dict[str, Any]:
     engine = _engine()
     if engine is None:
         return _unavailable()
-    return {"enabled": True, **engine.network_view()}
+    _payload, living = _load_state()
+    return {"enabled": True, **engine.network_view(living_ids=living)}
 
 
 @router.get("/social/groups")

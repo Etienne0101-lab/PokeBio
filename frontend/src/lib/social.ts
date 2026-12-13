@@ -265,18 +265,32 @@ export interface NetworkEdge {
   vector: RelVector
   types: string[]
   interactions?: number
+  affinity?: number
+}
+
+/** Overall bond strength 0..1 for opacity/weight ranking. */
+export function edgeStrength(e: NetworkEdge): number {
+  const v = e.vector
+  return Math.min(1, Math.max(
+    Math.abs(e.affinity ?? 0), v.trust ?? 0, v.affection ?? 0,
+    v.hostility ?? 0, v.fear ?? 0, (v.familiarity ?? 0) * 0.8,
+    v.cooperation ?? 0))
 }
 
 export function normalizeNetwork(payload: unknown): { nodes: NetworkNode[]; edges: NetworkEdge[] } {
   const root = isObj(payload) ? payload : {}
   const rawEdges = asArray(root.edges ?? root.relationships ?? root.links, ['edges', 'relationships'])
   const edges: NetworkEdge[] = rawEdges.map((raw) => ({
-    source: str(raw.source ?? raw.from ?? raw.organism_a ?? raw.a_id ?? raw.sender_id) ?? '',
-    target: str(raw.target ?? raw.to ?? raw.organism_b ?? raw.b_id ?? raw.receiver_id) ?? '',
+    // Live backend shape is source_id/target_id with a flat vector.
+    source: str(raw.source_id ?? raw.source ?? raw.from_id ?? raw.from
+      ?? raw.organism_a ?? raw.a_id ?? raw.sender_id) ?? '',
+    target: str(raw.target_id ?? raw.target ?? raw.to_id ?? raw.to
+      ?? raw.organism_b ?? raw.b_id ?? raw.receiver_id) ?? '',
     vector: relVector(raw),
     types: (Array.isArray(raw.types) ? raw.types : [raw.type ?? raw.relationship_type])
       .map((t) => str(t)).filter((t): t is string => Boolean(t)),
     interactions: num(raw.interaction_count ?? raw.interactions),
+    affinity: num(raw.affinity),
   })).filter((e) => e.source && e.target && e.source !== e.target)
 
   const degree = new Map<string, number>()
@@ -369,7 +383,8 @@ export function normalizeOrganismSocial(payload: unknown, fallbackId = ''): Orga
   const emotions = numRecord(emotion.discrete ?? emotion.dimensions ?? emotion)
   delete emotions.valence; delete emotions.arousal; delete emotions.dominance
   const rels = asArray(root.relationships, ['relationships']).map((raw) => ({
-    otherId: str(raw.other_id ?? raw.target ?? raw.organism_b ?? raw.id) ?? 'unknown',
+    // Live shape: source_id is this organism, target_id the other.
+    otherId: str(raw.other_id ?? raw.target_id ?? raw.target ?? raw.organism_b ?? raw.id) ?? 'unknown',
     otherSpecies: str(raw.other_species ?? raw.species),
     vector: relVector(raw),
     types: (Array.isArray(raw.types) ? raw.types : [raw.type ?? raw.relationship_type])
