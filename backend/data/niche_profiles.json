@@ -1,0 +1,8239 @@
+{
+ "classification": "evidence_derived_model_parameters_not_canon",
+ "count": 151,
+ "generation": 1,
+ "profiles": [
+  {
+   "altitude_m": {
+    "max": 1050.0,
+    "min": 0.0,
+    "preferred": 150.0
+   },
+   "confidence": 0.8,
+   "dex": 1,
+   "habitat": "grassland",
+   "humidity": {
+    "max": 1,
+    "min": 0.35,
+    "preferred": 0.7
+   },
+   "light_level_preferred": 0.8,
+   "locomotion_family": "quadrupedal",
+   "preferred_biomes": [
+    "grassland",
+    "temperate_forest"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Plantae (general) / TRY trait database",
+     "Mutualistic plant-animal systems"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "photosynthetic seed; sun + moisture",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.62,
+   "species": "bulbasaur",
+   "temperature_c": {
+    "max": 33.0,
+    "min": 15.0,
+    "preferred": 24.0
+   },
+   "terrain": "grassland",
+   "types": [
+    "grass",
+    "poison"
+   ],
+   "vegetation_density_preferred": 0.8,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.3
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1050.0,
+    "min": 0.0,
+    "preferred": 150.0
+   },
+   "confidence": 0.8,
+   "dex": 2,
+   "habitat": "grassland",
+   "humidity": {
+    "max": 1,
+    "min": 0.35,
+    "preferred": 0.7
+   },
+   "light_level_preferred": 0.85,
+   "locomotion_family": "quadrupedal",
+   "preferred_biomes": [
+    "grassland",
+    "temperate_forest"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Plantae / flowering plants",
+     "Plantae (general)",
+     "Venomous animals (snakes, wasps, jellyfish)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "photosynthetic line",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.64,
+   "species": "ivysaur",
+   "temperature_c": {
+    "max": 33.0,
+    "min": 15.0,
+    "preferred": 24.0
+   },
+   "terrain": "grassland",
+   "types": [
+    "grass",
+    "poison"
+   ],
+   "vegetation_density_preferred": 0.85,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.3
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1050.0,
+    "min": 0.0,
+    "preferred": 150.0
+   },
+   "confidence": 0.8,
+   "dex": 3,
+   "habitat": "grassland",
+   "humidity": {
+    "max": 1,
+    "min": 0.4,
+    "preferred": 0.75
+   },
+   "light_level_preferred": 0.85,
+   "locomotion_family": "quadrupedal",
+   "preferred_biomes": [
+    "grassland",
+    "temperate_forest",
+    "wetland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Rafflesia / large-flowered plants",
+     "Plantae (general)",
+     "Venomous animals (snakes, wasps, jellyfish)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "photosynthetic line; flower tracks sun",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.66,
+   "species": "venusaur",
+   "temperature_c": {
+    "max": 34.0,
+    "min": 16.0,
+    "preferred": 25.0
+   },
+   "terrain": "grassland",
+   "types": [
+    "grass",
+    "poison"
+   ],
+   "vegetation_density_preferred": 0.9,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.3
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 2100.0,
+    "min": 500.0,
+    "preferred": 1200.0
+   },
+   "confidence": 0.8,
+   "dex": 4,
+   "habitat": "mountain",
+   "humidity": {
+    "max": 0.6,
+    "min": 0,
+    "preferred": 0.25
+   },
+   "light_level_preferred": 0.8,
+   "locomotion_family": "bipedal",
+   "preferred_biomes": [
+    "volcanic",
+    "grassland",
+    "rocky_highland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Thermogenic organisms (e.g. Arum spp., brown adipose tissue)",
+     "Lacertilia (lizards)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "tail-flame fire lizard; warm and dry, water-averse",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.4,
+   "species": "charmander",
+   "temperature_c": {
+    "max": 43.0,
+    "min": 21.0,
+    "preferred": 32.0
+   },
+   "terrain": "rocky",
+   "types": [
+    "fire"
+   ],
+   "vegetation_density_preferred": 0.25,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.05
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 2100.0,
+    "min": 500.0,
+    "preferred": 1200.0
+   },
+   "confidence": 0.8,
+   "dex": 5,
+   "habitat": "mountain",
+   "humidity": {
+    "max": 0.6,
+    "min": 0,
+    "preferred": 0.25
+   },
+   "light_level_preferred": 0.8,
+   "locomotion_family": "bipedal",
+   "preferred_biomes": [
+    "volcanic",
+    "rocky_highland",
+    "grassland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Varanus (monitor lizards)",
+     "Thermogenic organisms (Arum spp., brown adipose tissue)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "fire line; warm dry rocky habitat",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.4,
+   "species": "charmeleon",
+   "temperature_c": {
+    "max": 44.0,
+    "min": 22.0,
+    "preferred": 33.0
+   },
+   "terrain": "rocky",
+   "types": [
+    "fire"
+   ],
+   "vegetation_density_preferred": 0.25,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.05
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 2100.0,
+    "min": 500.0,
+    "preferred": 1200.0
+   },
+   "confidence": 0.8,
+   "dex": 6,
+   "habitat": "mountain",
+   "humidity": {
+    "max": 0.65,
+    "min": 0,
+    "preferred": 0.3
+   },
+   "light_level_preferred": 0.88,
+   "locomotion_family": "bipedal",
+   "preferred_biomes": [
+    "volcanic",
+    "rocky_highland",
+    "grassland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Pterosauria (pterosaurs)",
+     "Thermogenic organisms (Arum spp., brown adipose tissue)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "fire/flying; warm highland thermals",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.4,
+   "species": "charizard",
+   "temperature_c": {
+    "max": 41.0,
+    "min": 19.0,
+    "preferred": 30.0
+   },
+   "terrain": "rocky",
+   "types": [
+    "fire",
+    "flying"
+   ],
+   "vegetation_density_preferred": 0.25,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.1
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 920.0,
+    "min": 0.0,
+    "preferred": 20.0
+   },
+   "confidence": 0.8,
+   "dex": 7,
+   "habitat": "waters-edge",
+   "humidity": {
+    "max": 1,
+    "min": 0.65,
+    "preferred": 1.0
+   },
+   "light_level_preferred": 0.75,
+   "locomotion_family": "bipedal",
+   "preferred_biomes": [
+    "pond_lake",
+    "coastal",
+    "river"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Testudines (turtles)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "pond turtle; shallow fresh water",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": {
+    "max": 13.0,
+    "min": 0.0,
+    "preferred": 3.0
+   },
+   "shelter_preferred": 0.5,
+   "species": "squirtle",
+   "temperature_c": {
+    "max": 29.0,
+    "min": 11.0,
+    "preferred": 20.0
+   },
+   "terrain": "shore",
+   "types": [
+    "water"
+   ],
+   "vegetation_density_preferred": 0.5,
+   "water": {
+    "depth_m_max": 7.0,
+    "depth_m_preferred": 2.0,
+    "proximity_preferred": 0.95
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 920.0,
+    "min": 0.0,
+    "preferred": 20.0
+   },
+   "confidence": 0.8,
+   "dex": 8,
+   "habitat": "waters-edge",
+   "humidity": {
+    "max": 1,
+    "min": 0.65,
+    "preferred": 1.0
+   },
+   "light_level_preferred": 0.75,
+   "locomotion_family": "bipedal",
+   "preferred_biomes": [
+    "pond_lake",
+    "coastal",
+    "river"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Testudines (turtles)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "squirtle line",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": {
+    "max": 18.0,
+    "min": 0.0,
+    "preferred": 8.0
+   },
+   "shelter_preferred": 0.5,
+   "species": "wartortle",
+   "temperature_c": {
+    "max": 29.0,
+    "min": 11.0,
+    "preferred": 20.0
+   },
+   "terrain": "shore",
+   "types": [
+    "water"
+   ],
+   "vegetation_density_preferred": 0.5,
+   "water": {
+    "depth_m_max": 10.0,
+    "depth_m_preferred": 4.0,
+    "proximity_preferred": 0.95
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 920.0,
+    "min": 0.0,
+    "preferred": 20.0
+   },
+   "confidence": 0.8,
+   "dex": 9,
+   "habitat": "waters-edge",
+   "humidity": {
+    "max": 1,
+    "min": 0.65,
+    "preferred": 1.0
+   },
+   "light_level_preferred": 0.75,
+   "locomotion_family": "bipedal",
+   "preferred_biomes": [
+    "coastal",
+    "pond_lake",
+    "deep_water"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Chelydridae (snapping turtles)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "squirtle line; larger water bodies",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": {
+    "max": 25.0,
+    "min": 3.0,
+    "preferred": 15.0
+   },
+   "shelter_preferred": 0.5,
+   "species": "blastoise",
+   "temperature_c": {
+    "max": 29.0,
+    "min": 11.0,
+    "preferred": 20.0
+   },
+   "terrain": "shore",
+   "types": [
+    "water"
+   ],
+   "vegetation_density_preferred": 0.5,
+   "water": {
+    "depth_m_max": 20.0,
+    "depth_m_preferred": 8.0,
+    "proximity_preferred": 1.0
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1100.0,
+    "min": 0.0,
+    "preferred": 200.0
+   },
+   "confidence": 0.55,
+   "dex": 10,
+   "habitat": "forest",
+   "humidity": {
+    "max": 1,
+    "min": 0.4,
+    "preferred": 0.75
+   },
+   "light_level_preferred": 0.55,
+   "locomotion_family": "insectoid",
+   "preferred_biomes": [
+    "temperate_forest",
+    "canopy",
+    "grassland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Lepidoptera larvae"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.7,
+   "species": "caterpie",
+   "temperature_c": {
+    "max": 30.0,
+    "min": 12.0,
+    "preferred": 21.0
+   },
+   "terrain": "forest_floor",
+   "types": [
+    "bug"
+   ],
+   "vegetation_density_preferred": 1.0,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.4
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1100.0,
+    "min": 0.0,
+    "preferred": 200.0
+   },
+   "confidence": 0.55,
+   "dex": 11,
+   "habitat": "forest",
+   "humidity": {
+    "max": 1,
+    "min": 0.4,
+    "preferred": 0.75
+   },
+   "light_level_preferred": 0.55,
+   "locomotion_family": "insectoid",
+   "preferred_biomes": [
+    "temperate_forest",
+    "canopy",
+    "grassland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Lepidoptera pupae (chrysalis)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.7,
+   "species": "metapod",
+   "temperature_c": {
+    "max": 30.0,
+    "min": 12.0,
+    "preferred": 21.0
+   },
+   "terrain": "forest_floor",
+   "types": [
+    "bug"
+   ],
+   "vegetation_density_preferred": 1.0,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.4
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1400.0,
+    "min": 0.0,
+    "preferred": 500.0
+   },
+   "confidence": 0.55,
+   "dex": 12,
+   "habitat": "forest",
+   "humidity": {
+    "max": 1,
+    "min": 0.4,
+    "preferred": 0.75
+   },
+   "light_level_preferred": 0.62,
+   "locomotion_family": "insectoid",
+   "preferred_biomes": [
+    "temperate_forest",
+    "canopy",
+    "grassland",
+    "rocky_highland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Lepidoptera (butterflies)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.7,
+   "species": "butterfree",
+   "temperature_c": {
+    "max": 30.0,
+    "min": 12.0,
+    "preferred": 21.0
+   },
+   "terrain": "forest_floor",
+   "types": [
+    "bug",
+    "flying"
+   ],
+   "vegetation_density_preferred": 1.0,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.4
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1100.0,
+    "min": 0.0,
+    "preferred": 200.0
+   },
+   "confidence": 0.55,
+   "dex": 13,
+   "habitat": "forest",
+   "humidity": {
+    "max": 1,
+    "min": 0.47,
+    "preferred": 0.82
+   },
+   "light_level_preferred": 0.55,
+   "locomotion_family": "insectoid",
+   "preferred_biomes": [
+    "temperate_forest",
+    "canopy",
+    "grassland",
+    "wetland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Lepidoptera larvae (hairy caterpillars)",
+     "Venomous animals (snakes, wasps, jellyfish)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.7,
+   "species": "weedle",
+   "temperature_c": {
+    "max": 30.0,
+    "min": 12.0,
+    "preferred": 21.0
+   },
+   "terrain": "forest_floor",
+   "types": [
+    "bug",
+    "poison"
+   ],
+   "vegetation_density_preferred": 1.0,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.4
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1100.0,
+    "min": 0.0,
+    "preferred": 200.0
+   },
+   "confidence": 0.55,
+   "dex": 14,
+   "habitat": "forest",
+   "humidity": {
+    "max": 1,
+    "min": 0.47,
+    "preferred": 0.82
+   },
+   "light_level_preferred": 0.55,
+   "locomotion_family": "insectoid",
+   "preferred_biomes": [
+    "temperate_forest",
+    "canopy",
+    "grassland",
+    "wetland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Hymenoptera pupae (wasp cocoon)",
+     "Venomous animals (snakes, wasps, jellyfish)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.7,
+   "species": "kakuna",
+   "temperature_c": {
+    "max": 30.0,
+    "min": 12.0,
+    "preferred": 21.0
+   },
+   "terrain": "forest_floor",
+   "types": [
+    "bug",
+    "poison"
+   ],
+   "vegetation_density_preferred": 1.0,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.4
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1100.0,
+    "min": 0.0,
+    "preferred": 200.0
+   },
+   "confidence": 0.55,
+   "dex": 15,
+   "habitat": "forest",
+   "humidity": {
+    "max": 1,
+    "min": 0.47,
+    "preferred": 0.82
+   },
+   "light_level_preferred": 0.55,
+   "locomotion_family": "insectoid",
+   "preferred_biomes": [
+    "temperate_forest",
+    "canopy",
+    "grassland",
+    "wetland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Vespidae (social wasps)",
+     "Venomous animals (snakes, wasps, jellyfish)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.7,
+   "species": "beedrill",
+   "temperature_c": {
+    "max": 30.0,
+    "min": 12.0,
+    "preferred": 21.0
+   },
+   "terrain": "forest_floor",
+   "types": [
+    "bug",
+    "poison"
+   ],
+   "vegetation_density_preferred": 1.0,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.4
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1400.0,
+    "min": 0.0,
+    "preferred": 500.0
+   },
+   "confidence": 0.55,
+   "dex": 16,
+   "habitat": "forest",
+   "humidity": {
+    "max": 1,
+    "min": 0.3,
+    "preferred": 0.65
+   },
+   "light_level_preferred": 0.62,
+   "locomotion_family": "avian",
+   "preferred_biomes": [
+    "temperate_forest",
+    "canopy",
+    "grassland",
+    "rocky_highland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Columbidae / passerines"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.62,
+   "species": "pidgey",
+   "temperature_c": {
+    "max": 30.0,
+    "min": 12.0,
+    "preferred": 21.0
+   },
+   "terrain": "forest_floor",
+   "types": [
+    "normal",
+    "flying"
+   ],
+   "vegetation_density_preferred": 0.8,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.4
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1400.0,
+    "min": 0.0,
+    "preferred": 500.0
+   },
+   "confidence": 0.55,
+   "dex": 17,
+   "habitat": "forest",
+   "humidity": {
+    "max": 1,
+    "min": 0.3,
+    "preferred": 0.65
+   },
+   "light_level_preferred": 0.62,
+   "locomotion_family": "avian",
+   "preferred_biomes": [
+    "temperate_forest",
+    "canopy",
+    "grassland",
+    "rocky_highland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Falco / Accipiter (raptors)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.62,
+   "species": "pidgeotto",
+   "temperature_c": {
+    "max": 30.0,
+    "min": 12.0,
+    "preferred": 21.0
+   },
+   "terrain": "forest_floor",
+   "types": [
+    "normal",
+    "flying"
+   ],
+   "vegetation_density_preferred": 0.8,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.4
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1400.0,
+    "min": 0.0,
+    "preferred": 500.0
+   },
+   "confidence": 0.55,
+   "dex": 18,
+   "habitat": "forest",
+   "humidity": {
+    "max": 1,
+    "min": 0.3,
+    "preferred": 0.65
+   },
+   "light_level_preferred": 0.62,
+   "locomotion_family": "avian",
+   "preferred_biomes": [
+    "temperate_forest",
+    "canopy",
+    "grassland",
+    "rocky_highland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Falco / Accipiter (raptors)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.62,
+   "species": "pidgeot",
+   "temperature_c": {
+    "max": 30.0,
+    "min": 12.0,
+    "preferred": 21.0
+   },
+   "terrain": "forest_floor",
+   "types": [
+    "normal",
+    "flying"
+   ],
+   "vegetation_density_preferred": 0.8,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.4
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1050.0,
+    "min": 0.0,
+    "preferred": 150.0
+   },
+   "confidence": 0.55,
+   "dex": 19,
+   "habitat": "grassland",
+   "humidity": {
+    "max": 0.85,
+    "min": 0.15,
+    "preferred": 0.5
+   },
+   "light_level_preferred": 0.85,
+   "locomotion_family": "quadrupedal",
+   "preferred_biomes": [
+    "grassland",
+    "temperate_forest",
+    "wetland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Rattus (rats)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.52,
+   "species": "rattata",
+   "temperature_c": {
+    "max": 32.0,
+    "min": 14.0,
+    "preferred": 23.0
+   },
+   "terrain": "grassland",
+   "types": [
+    "normal"
+   ],
+   "vegetation_density_preferred": 0.55,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.3
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1050.0,
+    "min": 0.0,
+    "preferred": 150.0
+   },
+   "confidence": 0.55,
+   "dex": 20,
+   "habitat": "grassland",
+   "humidity": {
+    "max": 0.85,
+    "min": 0.15,
+    "preferred": 0.5
+   },
+   "light_level_preferred": 0.85,
+   "locomotion_family": "quadrupedal",
+   "preferred_biomes": [
+    "grassland",
+    "temperate_forest",
+    "wetland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Rattus / large rodents"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.52,
+   "species": "raticate",
+   "temperature_c": {
+    "max": 32.0,
+    "min": 14.0,
+    "preferred": 23.0
+   },
+   "terrain": "grassland",
+   "types": [
+    "normal"
+   ],
+   "vegetation_density_preferred": 0.55,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.3
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1800.0,
+    "min": 200.0,
+    "preferred": 900.0
+   },
+   "confidence": 0.55,
+   "dex": 21,
+   "habitat": "rough-terrain",
+   "humidity": {
+    "max": 0.7,
+    "min": 0,
+    "preferred": 0.35
+   },
+   "light_level_preferred": 0.92,
+   "locomotion_family": "avian",
+   "preferred_biomes": [
+    "rocky_highland",
+    "desert",
+    "grassland",
+    "temperate_forest"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Passerines (sparrows/starlings)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.38,
+   "species": "spearow",
+   "temperature_c": {
+    "max": 28.0,
+    "min": 10.0,
+    "preferred": 19.0
+   },
+   "terrain": "rocky",
+   "types": [
+    "normal",
+    "flying"
+   ],
+   "vegetation_density_preferred": 0.2,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.1
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1800.0,
+    "min": 200.0,
+    "preferred": 900.0
+   },
+   "confidence": 0.55,
+   "dex": 22,
+   "habitat": "rough-terrain",
+   "humidity": {
+    "max": 0.7,
+    "min": 0,
+    "preferred": 0.35
+   },
+   "light_level_preferred": 0.92,
+   "locomotion_family": "avian",
+   "preferred_biomes": [
+    "rocky_highland",
+    "desert",
+    "grassland",
+    "temperate_forest"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Ciconiidae / Anhingidae (storks, darters)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.38,
+   "species": "fearow",
+   "temperature_c": {
+    "max": 28.0,
+    "min": 10.0,
+    "preferred": 19.0
+   },
+   "terrain": "rocky",
+   "types": [
+    "normal",
+    "flying"
+   ],
+   "vegetation_density_preferred": 0.2,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.1
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1050.0,
+    "min": 0.0,
+    "preferred": 150.0
+   },
+   "confidence": 0.55,
+   "dex": 23,
+   "habitat": "grassland",
+   "humidity": {
+    "max": 1,
+    "min": 0.3,
+    "preferred": 0.65
+   },
+   "light_level_preferred": 0.85,
+   "locomotion_family": "serpentine",
+   "preferred_biomes": [
+    "grassland",
+    "temperate_forest",
+    "wetland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Serpentes (snakes)",
+     "Venomous animals (snakes, wasps, jellyfish)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.52,
+   "species": "ekans",
+   "temperature_c": {
+    "max": 32.0,
+    "min": 14.0,
+    "preferred": 23.0
+   },
+   "terrain": "grassland",
+   "types": [
+    "poison"
+   ],
+   "vegetation_density_preferred": 0.55,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.3
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1050.0,
+    "min": 0.0,
+    "preferred": 150.0
+   },
+   "confidence": 0.55,
+   "dex": 24,
+   "habitat": "grassland",
+   "humidity": {
+    "max": 1,
+    "min": 0.3,
+    "preferred": 0.65
+   },
+   "light_level_preferred": 0.85,
+   "locomotion_family": "serpentine",
+   "preferred_biomes": [
+    "grassland",
+    "temperate_forest",
+    "wetland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Naja (cobras)",
+     "Venomous animals (snakes, wasps, jellyfish)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.52,
+   "species": "arbok",
+   "temperature_c": {
+    "max": 32.0,
+    "min": 14.0,
+    "preferred": 23.0
+   },
+   "terrain": "grassland",
+   "types": [
+    "poison"
+   ],
+   "vegetation_density_preferred": 0.55,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.3
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1100.0,
+    "min": 0.0,
+    "preferred": 200.0
+   },
+   "confidence": 0.8,
+   "dex": 25,
+   "habitat": "forest",
+   "humidity": {
+    "max": 0.95,
+    "min": 0.25,
+    "preferred": 0.6
+   },
+   "light_level_preferred": 0.6,
+   "locomotion_family": "bipedal",
+   "preferred_biomes": [
+    "temperate_forest",
+    "grassland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Electrophorus electricus",
+     "Amblyraja radiata / elasmobranchs",
+     "Mus musculus / small rodents"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "forest forager",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.6,
+   "species": "pikachu",
+   "temperature_c": {
+    "max": 30.0,
+    "min": 12.0,
+    "preferred": 21.0
+   },
+   "terrain": "forest_floor",
+   "types": [
+    "electric"
+   ],
+   "vegetation_density_preferred": 0.75,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.4
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1100.0,
+    "min": 0.0,
+    "preferred": 200.0
+   },
+   "confidence": 0.55,
+   "dex": 26,
+   "habitat": "forest",
+   "humidity": {
+    "max": 1,
+    "min": 0.3,
+    "preferred": 0.65
+   },
+   "light_level_preferred": 0.55,
+   "locomotion_family": "bipedal",
+   "preferred_biomes": [
+    "temperate_forest",
+    "canopy",
+    "grassland",
+    "urban_edge"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Rodentia (rodents)",
+     "Electrophorus / electric fish"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.62,
+   "species": "raichu",
+   "temperature_c": {
+    "max": 30.0,
+    "min": 12.0,
+    "preferred": 21.0
+   },
+   "terrain": "forest_floor",
+   "types": [
+    "electric"
+   ],
+   "vegetation_density_preferred": 0.8,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.4
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1500.0,
+    "min": 0.0,
+    "preferred": 600.0
+   },
+   "confidence": 0.8,
+   "dex": 27,
+   "habitat": "rough-terrain",
+   "humidity": {
+    "max": 0.5,
+    "min": 0,
+    "preferred": 0.15
+   },
+   "light_level_preferred": 0.85,
+   "locomotion_family": "bipedal",
+   "preferred_biomes": [
+    "desert",
+    "grassland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Dasypodidae (armadillos) / pangolins"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "desert armadillo analogue; arid",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.32,
+   "species": "sandshrew",
+   "temperature_c": {
+    "max": 39.0,
+    "min": 21.0,
+    "preferred": 30.0
+   },
+   "terrain": "rocky",
+   "types": [
+    "ground"
+   ],
+   "vegetation_density_preferred": 0.05,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.05
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1500.0,
+    "min": 0.0,
+    "preferred": 600.0
+   },
+   "confidence": 0.8,
+   "dex": 28,
+   "habitat": "rough-terrain",
+   "humidity": {
+    "max": 0.5,
+    "min": 0,
+    "preferred": 0.15
+   },
+   "light_level_preferred": 0.85,
+   "locomotion_family": "bipedal",
+   "preferred_biomes": [
+    "desert",
+    "rocky_highland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Manis (pangolins)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "desert line",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.32,
+   "species": "sandslash",
+   "temperature_c": {
+    "max": 39.0,
+    "min": 21.0,
+    "preferred": 30.0
+   },
+   "terrain": "rocky",
+   "types": [
+    "ground"
+   ],
+   "vegetation_density_preferred": 0.05,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.05
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1050.0,
+    "min": 0.0,
+    "preferred": 150.0
+   },
+   "confidence": 0.55,
+   "dex": 29,
+   "habitat": "grassland",
+   "humidity": {
+    "max": 1,
+    "min": 0.3,
+    "preferred": 0.65
+   },
+   "light_level_preferred": 0.85,
+   "locomotion_family": "quadrupedal",
+   "preferred_biomes": [
+    "grassland",
+    "temperate_forest",
+    "wetland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Lagomorpha / small mammals",
+     "Venomous animals (snakes, wasps, jellyfish)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.52,
+   "species": "nidoran-f",
+   "temperature_c": {
+    "max": 32.0,
+    "min": 14.0,
+    "preferred": 23.0
+   },
+   "terrain": "grassland",
+   "types": [
+    "poison"
+   ],
+   "vegetation_density_preferred": 0.55,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.3
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1050.0,
+    "min": 0.0,
+    "preferred": 150.0
+   },
+   "confidence": 0.55,
+   "dex": 30,
+   "habitat": "grassland",
+   "humidity": {
+    "max": 1,
+    "min": 0.3,
+    "preferred": 0.65
+   },
+   "light_level_preferred": 0.85,
+   "locomotion_family": "quadrupedal",
+   "preferred_biomes": [
+    "grassland",
+    "temperate_forest",
+    "wetland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Lagomorpha / small mammals",
+     "Venomous animals (snakes, wasps, jellyfish)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.52,
+   "species": "nidorina",
+   "temperature_c": {
+    "max": 32.0,
+    "min": 14.0,
+    "preferred": 23.0
+   },
+   "terrain": "grassland",
+   "types": [
+    "poison"
+   ],
+   "vegetation_density_preferred": 0.55,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.3
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1050.0,
+    "min": 0.0,
+    "preferred": 150.0
+   },
+   "confidence": 0.55,
+   "dex": 31,
+   "habitat": "grassland",
+   "humidity": {
+    "max": 0.9,
+    "min": 0.2,
+    "preferred": 0.55
+   },
+   "light_level_preferred": 0.85,
+   "locomotion_family": "bipedal",
+   "preferred_biomes": [
+    "grassland",
+    "temperate_forest",
+    "wetland",
+    "desert"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Large terrestrial mammals",
+     "Venomous animals (snakes, wasps, jellyfish)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.49,
+   "species": "nidoqueen",
+   "temperature_c": {
+    "max": 33.5,
+    "min": 15.5,
+    "preferred": 24.5
+   },
+   "terrain": "grassland",
+   "types": [
+    "poison",
+    "ground"
+   ],
+   "vegetation_density_preferred": 0.48,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.3
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1050.0,
+    "min": 0.0,
+    "preferred": 150.0
+   },
+   "confidence": 0.55,
+   "dex": 32,
+   "habitat": "grassland",
+   "humidity": {
+    "max": 1,
+    "min": 0.3,
+    "preferred": 0.65
+   },
+   "light_level_preferred": 0.85,
+   "locomotion_family": "quadrupedal",
+   "preferred_biomes": [
+    "grassland",
+    "temperate_forest",
+    "wetland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Lagomorpha / small mammals",
+     "Venomous animals (snakes, wasps, jellyfish)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.52,
+   "species": "nidoran-m",
+   "temperature_c": {
+    "max": 32.0,
+    "min": 14.0,
+    "preferred": 23.0
+   },
+   "terrain": "grassland",
+   "types": [
+    "poison"
+   ],
+   "vegetation_density_preferred": 0.55,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.3
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1050.0,
+    "min": 0.0,
+    "preferred": 150.0
+   },
+   "confidence": 0.55,
+   "dex": 33,
+   "habitat": "grassland",
+   "humidity": {
+    "max": 1,
+    "min": 0.3,
+    "preferred": 0.65
+   },
+   "light_level_preferred": 0.85,
+   "locomotion_family": "quadrupedal",
+   "preferred_biomes": [
+    "grassland",
+    "temperate_forest",
+    "wetland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Rhinocerotidae / horned mammals",
+     "Venomous animals (snakes, wasps, jellyfish)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.52,
+   "species": "nidorino",
+   "temperature_c": {
+    "max": 32.0,
+    "min": 14.0,
+    "preferred": 23.0
+   },
+   "terrain": "grassland",
+   "types": [
+    "poison"
+   ],
+   "vegetation_density_preferred": 0.55,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.3
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1050.0,
+    "min": 0.0,
+    "preferred": 150.0
+   },
+   "confidence": 0.55,
+   "dex": 34,
+   "habitat": "grassland",
+   "humidity": {
+    "max": 0.9,
+    "min": 0.2,
+    "preferred": 0.55
+   },
+   "light_level_preferred": 0.85,
+   "locomotion_family": "bipedal",
+   "preferred_biomes": [
+    "grassland",
+    "temperate_forest",
+    "wetland",
+    "desert"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Large terrestrial mammals",
+     "Venomous animals (snakes, wasps, jellyfish)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.49,
+   "species": "nidoking",
+   "temperature_c": {
+    "max": 33.5,
+    "min": 15.5,
+    "preferred": 24.5
+   },
+   "terrain": "grassland",
+   "types": [
+    "poison",
+    "ground"
+   ],
+   "vegetation_density_preferred": 0.48,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.3
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 2100.0,
+    "min": 500.0,
+    "preferred": 1200.0
+   },
+   "confidence": 0.55,
+   "dex": 35,
+   "habitat": "mountain",
+   "humidity": {
+    "max": 0.75,
+    "min": 0.05,
+    "preferred": 0.4
+   },
+   "light_level_preferred": 0.8,
+   "locomotion_family": "bipedal",
+   "preferred_biomes": [
+    "rocky_highland",
+    "cave",
+    "grassland",
+    "temperate_forest"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Small nocturnal mammals",
+     "No biological analogue (fairy)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.46,
+   "species": "clefairy",
+   "temperature_c": {
+    "max": 23.0,
+    "min": 5.0,
+    "preferred": 14.0
+   },
+   "terrain": "rocky",
+   "types": [
+    "fairy"
+   ],
+   "vegetation_density_preferred": 0.4,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.15
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 2100.0,
+    "min": 500.0,
+    "preferred": 1200.0
+   },
+   "confidence": 0.55,
+   "dex": 36,
+   "habitat": "mountain",
+   "humidity": {
+    "max": 0.75,
+    "min": 0.05,
+    "preferred": 0.4
+   },
+   "light_level_preferred": 0.8,
+   "locomotion_family": "bipedal",
+   "preferred_biomes": [
+    "rocky_highland",
+    "cave",
+    "grassland",
+    "temperate_forest"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Small nocturnal mammals",
+     "No biological analogue (fairy)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.46,
+   "species": "clefable",
+   "temperature_c": {
+    "max": 23.0,
+    "min": 5.0,
+    "preferred": 14.0
+   },
+   "terrain": "rocky",
+   "types": [
+    "fairy"
+   ],
+   "vegetation_density_preferred": 0.4,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.15
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1050.0,
+    "min": 0.0,
+    "preferred": 150.0
+   },
+   "confidence": 0.55,
+   "dex": 37,
+   "habitat": "grassland",
+   "humidity": {
+    "max": 0.57,
+    "min": 0,
+    "preferred": 0.22
+   },
+   "light_level_preferred": 0.85,
+   "locomotion_family": "quadrupedal",
+   "preferred_biomes": [
+    "grassland",
+    "temperate_forest",
+    "wetland",
+    "volcanic"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Vulpes (foxes)",
+     "Thermogenic organisms (Arum spp., brown adipose tissue)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.52,
+   "species": "vulpix",
+   "temperature_c": {
+    "max": 45.0,
+    "min": 23.0,
+    "preferred": 34.0
+   },
+   "terrain": "grassland",
+   "types": [
+    "fire"
+   ],
+   "vegetation_density_preferred": 0.55,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.0
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1050.0,
+    "min": 0.0,
+    "preferred": 150.0
+   },
+   "confidence": 0.55,
+   "dex": 38,
+   "habitat": "grassland",
+   "humidity": {
+    "max": 0.57,
+    "min": 0,
+    "preferred": 0.22
+   },
+   "light_level_preferred": 0.85,
+   "locomotion_family": "quadrupedal",
+   "preferred_biomes": [
+    "grassland",
+    "temperate_forest",
+    "wetland",
+    "volcanic"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Vulpes (foxes)",
+     "Thermogenic organisms (Arum spp., brown adipose tissue)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.52,
+   "species": "ninetales",
+   "temperature_c": {
+    "max": 45.0,
+    "min": 23.0,
+    "preferred": 34.0
+   },
+   "terrain": "grassland",
+   "types": [
+    "fire"
+   ],
+   "vegetation_density_preferred": 0.55,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.0
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1050.0,
+    "min": 0.0,
+    "preferred": 150.0
+   },
+   "confidence": 0.55,
+   "dex": 39,
+   "habitat": "grassland",
+   "humidity": {
+    "max": 0.85,
+    "min": 0.15,
+    "preferred": 0.5
+   },
+   "light_level_preferred": 0.85,
+   "locomotion_family": "bipedal",
+   "preferred_biomes": [
+    "grassland",
+    "temperate_forest",
+    "wetland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Inflating animals (pufferfish, frogs)",
+     "No biological analogue (fairy)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.55,
+   "species": "jigglypuff",
+   "temperature_c": {
+    "max": 32.0,
+    "min": 14.0,
+    "preferred": 23.0
+   },
+   "terrain": "grassland",
+   "types": [
+    "normal",
+    "fairy"
+   ],
+   "vegetation_density_preferred": 0.62,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.3
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1050.0,
+    "min": 0.0,
+    "preferred": 150.0
+   },
+   "confidence": 0.55,
+   "dex": 40,
+   "habitat": "grassland",
+   "humidity": {
+    "max": 0.85,
+    "min": 0.15,
+    "preferred": 0.5
+   },
+   "light_level_preferred": 0.85,
+   "locomotion_family": "bipedal",
+   "preferred_biomes": [
+    "grassland",
+    "temperate_forest",
+    "wetland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Inflating animals (pufferfish, frogs)",
+     "No biological analogue (fairy)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.55,
+   "species": "wigglytuff",
+   "temperature_c": {
+    "max": 32.0,
+    "min": 14.0,
+    "preferred": 23.0
+   },
+   "terrain": "grassland",
+   "types": [
+    "normal",
+    "fairy"
+   ],
+   "vegetation_density_preferred": 0.62,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.3
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1500.0,
+    "min": 0.0,
+    "preferred": 600.0
+   },
+   "confidence": 0.8,
+   "dex": 41,
+   "habitat": "cave",
+   "humidity": {
+    "max": 1,
+    "min": 0.4,
+    "preferred": 0.75
+   },
+   "light_level_preferred": 0.02,
+   "locomotion_family": "avian",
+   "preferred_biomes": [
+    "cave"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Chiroptera (bats)",
+     "Venomous animals (snakes, wasps, jellyfish)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "cave colony bat; darkness",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.57,
+   "species": "zubat",
+   "temperature_c": {
+    "max": 21.0,
+    "min": 3.0,
+    "preferred": 12.0
+   },
+   "terrain": "cave_floor",
+   "types": [
+    "poison",
+    "flying"
+   ],
+   "vegetation_density_preferred": 0.05,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.3
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1500.0,
+    "min": 0.0,
+    "preferred": 600.0
+   },
+   "confidence": 0.8,
+   "dex": 42,
+   "habitat": "cave",
+   "humidity": {
+    "max": 1,
+    "min": 0.4,
+    "preferred": 0.75
+   },
+   "light_level_preferred": 0.02,
+   "locomotion_family": "avian",
+   "preferred_biomes": [
+    "cave",
+    "temperate_forest"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Chiroptera (bats)",
+     "Venomous animals (snakes, wasps, jellyfish)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "cave bat line",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.57,
+   "species": "golbat",
+   "temperature_c": {
+    "max": 21.0,
+    "min": 3.0,
+    "preferred": 12.0
+   },
+   "terrain": "cave_floor",
+   "types": [
+    "poison",
+    "flying"
+   ],
+   "vegetation_density_preferred": 0.05,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.3
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1050.0,
+    "min": 0.0,
+    "preferred": 150.0
+   },
+   "confidence": 0.8,
+   "dex": 43,
+   "habitat": "grassland",
+   "humidity": {
+    "max": 1,
+    "min": 0.45,
+    "preferred": 0.8
+   },
+   "light_level_preferred": 0.3,
+   "locomotion_family": "plant",
+   "preferred_biomes": [
+    "temperate_forest",
+    "grassland",
+    "wetland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Plantae / geophytes"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "nocturnal plant; humid shade, buries by day",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.6,
+   "species": "oddish",
+   "temperature_c": {
+    "max": 28.0,
+    "min": 10.0,
+    "preferred": 19.0
+   },
+   "terrain": "grassland",
+   "types": [
+    "grass",
+    "poison"
+   ],
+   "vegetation_density_preferred": 0.75,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.3
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1050.0,
+    "min": 0.0,
+    "preferred": 150.0
+   },
+   "confidence": 0.8,
+   "dex": 44,
+   "habitat": "grassland",
+   "humidity": {
+    "max": 1,
+    "min": 0.47,
+    "preferred": 0.82
+   },
+   "light_level_preferred": 0.3,
+   "locomotion_family": "plant",
+   "preferred_biomes": [
+    "temperate_forest",
+    "wetland",
+    "grassland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Rafflesia / carrion flowers",
+     "Plantae (general)",
+     "Venomous animals (snakes, wasps, jellyfish)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "oddish line; humid shade",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.62,
+   "species": "gloom",
+   "temperature_c": {
+    "max": 28.0,
+    "min": 10.0,
+    "preferred": 19.0
+   },
+   "terrain": "grassland",
+   "types": [
+    "grass",
+    "poison"
+   ],
+   "vegetation_density_preferred": 0.8,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.3
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1050.0,
+    "min": 0.0,
+    "preferred": 150.0
+   },
+   "confidence": 0.8,
+   "dex": 45,
+   "habitat": "grassland",
+   "humidity": {
+    "max": 1,
+    "min": 0.5,
+    "preferred": 0.85
+   },
+   "light_level_preferred": 0.4,
+   "locomotion_family": "plant",
+   "preferred_biomes": [
+    "wetland",
+    "temperate_forest",
+    "grassland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Rafflesia arnoldii",
+     "Plantae (general)",
+     "Venomous animals (snakes, wasps, jellyfish)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "rainforest flower; warm humid",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.64,
+   "species": "vileplume",
+   "temperature_c": {
+    "max": 30.0,
+    "min": 12.0,
+    "preferred": 21.0
+   },
+   "terrain": "grassland",
+   "types": [
+    "grass",
+    "poison"
+   ],
+   "vegetation_density_preferred": 0.85,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.3
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1100.0,
+    "min": 0.0,
+    "preferred": 200.0
+   },
+   "confidence": 0.55,
+   "dex": 46,
+   "habitat": "forest",
+   "humidity": {
+    "max": 1,
+    "min": 0.47,
+    "preferred": 0.82
+   },
+   "light_level_preferred": 0.6,
+   "locomotion_family": "insectoid",
+   "preferred_biomes": [
+    "temperate_forest",
+    "canopy",
+    "grassland",
+    "wetland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Ophiocordyceps (entomopathogenic fungi)",
+     "Plantae (general)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.7,
+   "species": "paras",
+   "temperature_c": {
+    "max": 30.0,
+    "min": 12.0,
+    "preferred": 21.0
+   },
+   "terrain": "forest_floor",
+   "types": [
+    "bug",
+    "grass"
+   ],
+   "vegetation_density_preferred": 1.0,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.4
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1100.0,
+    "min": 0.0,
+    "preferred": 200.0
+   },
+   "confidence": 0.55,
+   "dex": 47,
+   "habitat": "forest",
+   "humidity": {
+    "max": 1,
+    "min": 0.47,
+    "preferred": 0.82
+   },
+   "light_level_preferred": 0.6,
+   "locomotion_family": "insectoid",
+   "preferred_biomes": [
+    "temperate_forest",
+    "canopy",
+    "grassland",
+    "wetland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Ophiocordyceps (entomopathogenic fungi)",
+     "Plantae (general)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.7,
+   "species": "parasect",
+   "temperature_c": {
+    "max": 30.0,
+    "min": 12.0,
+    "preferred": 21.0
+   },
+   "terrain": "forest_floor",
+   "types": [
+    "bug",
+    "grass"
+   ],
+   "vegetation_density_preferred": 1.0,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.4
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1100.0,
+    "min": 0.0,
+    "preferred": 200.0
+   },
+   "confidence": 0.55,
+   "dex": 48,
+   "habitat": "forest",
+   "humidity": {
+    "max": 1,
+    "min": 0.47,
+    "preferred": 0.82
+   },
+   "light_level_preferred": 0.55,
+   "locomotion_family": "insectoid",
+   "preferred_biomes": [
+    "temperate_forest",
+    "canopy",
+    "grassland",
+    "wetland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Lepidoptera larvae / compound eyes",
+     "Venomous animals (snakes, wasps, jellyfish)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.7,
+   "species": "venonat",
+   "temperature_c": {
+    "max": 30.0,
+    "min": 12.0,
+    "preferred": 21.0
+   },
+   "terrain": "forest_floor",
+   "types": [
+    "bug",
+    "poison"
+   ],
+   "vegetation_density_preferred": 1.0,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.4
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1100.0,
+    "min": 0.0,
+    "preferred": 200.0
+   },
+   "confidence": 0.55,
+   "dex": 49,
+   "habitat": "forest",
+   "humidity": {
+    "max": 1,
+    "min": 0.47,
+    "preferred": 0.82
+   },
+   "light_level_preferred": 0.55,
+   "locomotion_family": "insectoid",
+   "preferred_biomes": [
+    "temperate_forest",
+    "canopy",
+    "grassland",
+    "wetland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Lepidoptera (moths)",
+     "Venomous animals (snakes, wasps, jellyfish)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.7,
+   "species": "venomoth",
+   "temperature_c": {
+    "max": 30.0,
+    "min": 12.0,
+    "preferred": 21.0
+   },
+   "terrain": "forest_floor",
+   "types": [
+    "bug",
+    "poison"
+   ],
+   "vegetation_density_preferred": 1.0,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.4
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1200.0,
+    "min": 0.0,
+    "preferred": 300.0
+   },
+   "confidence": 0.8,
+   "dex": 50,
+   "habitat": "cave",
+   "humidity": {
+    "max": 0.85,
+    "min": 0.15,
+    "preferred": 0.5
+   },
+   "light_level_preferred": 0.05,
+   "locomotion_family": "serpentine",
+   "preferred_biomes": [
+    "grassland",
+    "cave"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Talpidae (moles)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "subterranean; soil-dwelling",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.55,
+   "species": "diglett",
+   "temperature_c": {
+    "max": 24.0,
+    "min": 6.0,
+    "preferred": 15.0
+   },
+   "terrain": "cave_floor",
+   "types": [
+    "ground"
+   ],
+   "vegetation_density_preferred": 0.0,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.3
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1200.0,
+    "min": 0.0,
+    "preferred": 300.0
+   },
+   "confidence": 0.8,
+   "dex": 51,
+   "habitat": "cave",
+   "humidity": {
+    "max": 0.85,
+    "min": 0.15,
+    "preferred": 0.5
+   },
+   "light_level_preferred": 0.05,
+   "locomotion_family": "serpentine",
+   "preferred_biomes": [
+    "grassland",
+    "cave"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Talpidae (moles)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "subterranean line",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.55,
+   "species": "dugtrio",
+   "temperature_c": {
+    "max": 24.0,
+    "min": 6.0,
+    "preferred": 15.0
+   },
+   "terrain": "cave_floor",
+   "types": [
+    "ground"
+   ],
+   "vegetation_density_preferred": 0.0,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.3
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 950.0,
+    "min": 0.0,
+    "preferred": 50.0
+   },
+   "confidence": 0.55,
+   "dex": 52,
+   "habitat": "urban",
+   "humidity": {
+    "max": 0.8,
+    "min": 0.1,
+    "preferred": 0.45
+   },
+   "light_level_preferred": 0.7,
+   "locomotion_family": "quadrupedal",
+   "preferred_biomes": [
+    "urban_edge",
+    "grassland",
+    "temperate_forest"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Felis (small cats)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.38,
+   "species": "meowth",
+   "temperature_c": {
+    "max": 31.0,
+    "min": 13.0,
+    "preferred": 22.0
+   },
+   "terrain": "urban_edge",
+   "types": [
+    "normal"
+   ],
+   "vegetation_density_preferred": 0.2,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.2
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 950.0,
+    "min": 0.0,
+    "preferred": 50.0
+   },
+   "confidence": 0.55,
+   "dex": 53,
+   "habitat": "urban",
+   "humidity": {
+    "max": 0.8,
+    "min": 0.1,
+    "preferred": 0.45
+   },
+   "light_level_preferred": 0.7,
+   "locomotion_family": "quadrupedal",
+   "preferred_biomes": [
+    "urban_edge",
+    "grassland",
+    "temperate_forest"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Large Felidae (panthers)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.38,
+   "species": "persian",
+   "temperature_c": {
+    "max": 31.0,
+    "min": 13.0,
+    "preferred": 22.0
+   },
+   "terrain": "urban_edge",
+   "types": [
+    "normal"
+   ],
+   "vegetation_density_preferred": 0.2,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.2
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 920.0,
+    "min": 0.0,
+    "preferred": 20.0
+   },
+   "confidence": 0.55,
+   "dex": 54,
+   "habitat": "waters-edge",
+   "humidity": {
+    "max": 1,
+    "min": 0.65,
+    "preferred": 1.0
+   },
+   "light_level_preferred": 0.75,
+   "locomotion_family": "bipedal",
+   "preferred_biomes": [
+    "wetland",
+    "pond_lake",
+    "river",
+    "coastal"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Anatidae (ducks)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": {
+    "max": 12.0,
+    "min": 0.0,
+    "preferred": 2.0
+   },
+   "shelter_preferred": 0.5,
+   "species": "psyduck",
+   "temperature_c": {
+    "max": 29.0,
+    "min": 11.0,
+    "preferred": 20.0
+   },
+   "terrain": "shore",
+   "types": [
+    "water"
+   ],
+   "vegetation_density_preferred": 0.5,
+   "water": {
+    "depth_m_max": 11.2,
+    "depth_m_preferred": 4.5,
+    "proximity_preferred": 1.0
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 920.0,
+    "min": 0.0,
+    "preferred": 20.0
+   },
+   "confidence": 0.55,
+   "dex": 55,
+   "habitat": "waters-edge",
+   "humidity": {
+    "max": 1,
+    "min": 0.65,
+    "preferred": 1.0
+   },
+   "light_level_preferred": 0.75,
+   "locomotion_family": "bipedal",
+   "preferred_biomes": [
+    "wetland",
+    "pond_lake",
+    "river",
+    "coastal"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Lutrinae (otters) / platypus"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": {
+    "max": 12.0,
+    "min": 0.0,
+    "preferred": 2.0
+   },
+   "shelter_preferred": 0.5,
+   "species": "golduck",
+   "temperature_c": {
+    "max": 29.0,
+    "min": 11.0,
+    "preferred": 20.0
+   },
+   "terrain": "shore",
+   "types": [
+    "water"
+   ],
+   "vegetation_density_preferred": 0.5,
+   "water": {
+    "depth_m_max": 11.2,
+    "depth_m_preferred": 4.5,
+    "proximity_preferred": 1.0
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 2100.0,
+    "min": 500.0,
+    "preferred": 1200.0
+   },
+   "confidence": 0.55,
+   "dex": 56,
+   "habitat": "mountain",
+   "humidity": {
+    "max": 0.75,
+    "min": 0.05,
+    "preferred": 0.4
+   },
+   "light_level_preferred": 0.8,
+   "locomotion_family": "bipedal",
+   "preferred_biomes": [
+    "rocky_highland",
+    "cave",
+    "grassland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Primates (monkeys)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.4,
+   "species": "mankey",
+   "temperature_c": {
+    "max": 23.0,
+    "min": 5.0,
+    "preferred": 14.0
+   },
+   "terrain": "rocky",
+   "types": [
+    "fighting"
+   ],
+   "vegetation_density_preferred": 0.25,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.15
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 2100.0,
+    "min": 500.0,
+    "preferred": 1200.0
+   },
+   "confidence": 0.55,
+   "dex": 57,
+   "habitat": "mountain",
+   "humidity": {
+    "max": 0.75,
+    "min": 0.05,
+    "preferred": 0.4
+   },
+   "light_level_preferred": 0.8,
+   "locomotion_family": "bipedal",
+   "preferred_biomes": [
+    "rocky_highland",
+    "cave",
+    "grassland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Primates (baboons)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.4,
+   "species": "primeape",
+   "temperature_c": {
+    "max": 23.0,
+    "min": 5.0,
+    "preferred": 14.0
+   },
+   "terrain": "rocky",
+   "types": [
+    "fighting"
+   ],
+   "vegetation_density_preferred": 0.25,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.15
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1050.0,
+    "min": 0.0,
+    "preferred": 150.0
+   },
+   "confidence": 0.55,
+   "dex": 58,
+   "habitat": "grassland",
+   "humidity": {
+    "max": 0.57,
+    "min": 0,
+    "preferred": 0.22
+   },
+   "light_level_preferred": 0.85,
+   "locomotion_family": "quadrupedal",
+   "preferred_biomes": [
+    "grassland",
+    "temperate_forest",
+    "wetland",
+    "volcanic"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Canis (dogs)",
+     "Thermogenic organisms (Arum spp., brown adipose tissue)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.52,
+   "species": "growlithe",
+   "temperature_c": {
+    "max": 45.0,
+    "min": 23.0,
+    "preferred": 34.0
+   },
+   "terrain": "grassland",
+   "types": [
+    "fire"
+   ],
+   "vegetation_density_preferred": 0.55,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.0
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1050.0,
+    "min": 0.0,
+    "preferred": 150.0
+   },
+   "confidence": 0.55,
+   "dex": 59,
+   "habitat": "grassland",
+   "humidity": {
+    "max": 0.57,
+    "min": 0,
+    "preferred": 0.22
+   },
+   "light_level_preferred": 0.85,
+   "locomotion_family": "quadrupedal",
+   "preferred_biomes": [
+    "grassland",
+    "temperate_forest",
+    "wetland",
+    "volcanic"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Large Canidae (wolves)",
+     "Thermogenic organisms (Arum spp., brown adipose tissue)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.52,
+   "species": "arcanine",
+   "temperature_c": {
+    "max": 45.0,
+    "min": 23.0,
+    "preferred": 34.0
+   },
+   "terrain": "grassland",
+   "types": [
+    "fire"
+   ],
+   "vegetation_density_preferred": 0.55,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.0
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 920.0,
+    "min": 0.0,
+    "preferred": 20.0
+   },
+   "confidence": 0.55,
+   "dex": 60,
+   "habitat": "waters-edge",
+   "humidity": {
+    "max": 1,
+    "min": 0.65,
+    "preferred": 1.0
+   },
+   "light_level_preferred": 0.75,
+   "locomotion_family": "aquatic",
+   "preferred_biomes": [
+    "wetland",
+    "pond_lake",
+    "river",
+    "coastal"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Anuran larvae (tadpoles)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": {
+    "max": 12.0,
+    "min": 0.0,
+    "preferred": 2.0
+   },
+   "shelter_preferred": 0.5,
+   "species": "poliwag",
+   "temperature_c": {
+    "max": 29.0,
+    "min": 11.0,
+    "preferred": 20.0
+   },
+   "terrain": "shore",
+   "types": [
+    "water"
+   ],
+   "vegetation_density_preferred": 0.5,
+   "water": {
+    "depth_m_max": 11.2,
+    "depth_m_preferred": 4.5,
+    "proximity_preferred": 1.0
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 920.0,
+    "min": 0.0,
+    "preferred": 20.0
+   },
+   "confidence": 0.55,
+   "dex": 61,
+   "habitat": "waters-edge",
+   "humidity": {
+    "max": 1,
+    "min": 0.65,
+    "preferred": 1.0
+   },
+   "light_level_preferred": 0.75,
+   "locomotion_family": "bipedal",
+   "preferred_biomes": [
+    "wetland",
+    "pond_lake",
+    "river",
+    "coastal"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Anura (frogs, metamorphosing)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": {
+    "max": 12.0,
+    "min": 0.0,
+    "preferred": 2.0
+   },
+   "shelter_preferred": 0.5,
+   "species": "poliwhirl",
+   "temperature_c": {
+    "max": 29.0,
+    "min": 11.0,
+    "preferred": 20.0
+   },
+   "terrain": "shore",
+   "types": [
+    "water"
+   ],
+   "vegetation_density_preferred": 0.5,
+   "water": {
+    "depth_m_max": 11.2,
+    "depth_m_preferred": 4.5,
+    "proximity_preferred": 1.0
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 920.0,
+    "min": 0.0,
+    "preferred": 20.0
+   },
+   "confidence": 0.55,
+   "dex": 62,
+   "habitat": "waters-edge",
+   "humidity": {
+    "max": 1,
+    "min": 0.65,
+    "preferred": 1.0
+   },
+   "light_level_preferred": 0.75,
+   "locomotion_family": "bipedal",
+   "preferred_biomes": [
+    "wetland",
+    "pond_lake",
+    "river",
+    "coastal"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Anura (frogs)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": {
+    "max": 12.0,
+    "min": 0.0,
+    "preferred": 2.0
+   },
+   "shelter_preferred": 0.5,
+   "species": "poliwrath",
+   "temperature_c": {
+    "max": 29.0,
+    "min": 11.0,
+    "preferred": 20.0
+   },
+   "terrain": "shore",
+   "types": [
+    "water",
+    "fighting"
+   ],
+   "vegetation_density_preferred": 0.5,
+   "water": {
+    "depth_m_max": 11.2,
+    "depth_m_preferred": 4.5,
+    "proximity_preferred": 1.0
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1050.0,
+    "min": 0.0,
+    "preferred": 150.0
+   },
+   "confidence": 0.55,
+   "dex": 63,
+   "habitat": "grassland",
+   "humidity": {
+    "max": 0.85,
+    "min": 0.15,
+    "preferred": 0.5
+   },
+   "light_level_preferred": 0.65,
+   "locomotion_family": "bipedal",
+   "preferred_biomes": [
+    "grassland",
+    "temperate_forest",
+    "wetland",
+    "cave"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Corvidae / cephalopods (cognition analogues)",
+     "Chiroptera (bats) / sleep physiology"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.52,
+   "species": "abra",
+   "temperature_c": {
+    "max": 32.0,
+    "min": 14.0,
+    "preferred": 23.0
+   },
+   "terrain": "grassland",
+   "types": [
+    "psychic"
+   ],
+   "vegetation_density_preferred": 0.55,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.3
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 950.0,
+    "min": 0.0,
+    "preferred": 50.0
+   },
+   "confidence": 0.55,
+   "dex": 64,
+   "habitat": "urban",
+   "humidity": {
+    "max": 0.8,
+    "min": 0.1,
+    "preferred": 0.45
+   },
+   "light_level_preferred": 0.5,
+   "locomotion_family": "bipedal",
+   "preferred_biomes": [
+    "urban_edge",
+    "grassland",
+    "temperate_forest",
+    "cave"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Corvidae / cephalopods (cognition analogues)",
+     "Corvidae / cephalopods (cognition analogues)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.38,
+   "species": "kadabra",
+   "temperature_c": {
+    "max": 31.0,
+    "min": 13.0,
+    "preferred": 22.0
+   },
+   "terrain": "urban_edge",
+   "types": [
+    "psychic"
+   ],
+   "vegetation_density_preferred": 0.2,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.2
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 950.0,
+    "min": 0.0,
+    "preferred": 50.0
+   },
+   "confidence": 0.55,
+   "dex": 65,
+   "habitat": "urban",
+   "humidity": {
+    "max": 0.8,
+    "min": 0.1,
+    "preferred": 0.45
+   },
+   "light_level_preferred": 0.5,
+   "locomotion_family": "bipedal",
+   "preferred_biomes": [
+    "urban_edge",
+    "grassland",
+    "temperate_forest",
+    "cave"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Corvidae / cephalopods (cognition analogues)",
+     "Corvidae / cephalopods (cognition analogues)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.38,
+   "species": "alakazam",
+   "temperature_c": {
+    "max": 31.0,
+    "min": 13.0,
+    "preferred": 22.0
+   },
+   "terrain": "urban_edge",
+   "types": [
+    "psychic"
+   ],
+   "vegetation_density_preferred": 0.2,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.2
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 2100.0,
+    "min": 500.0,
+    "preferred": 1200.0
+   },
+   "confidence": 0.55,
+   "dex": 66,
+   "habitat": "mountain",
+   "humidity": {
+    "max": 0.75,
+    "min": 0.05,
+    "preferred": 0.4
+   },
+   "light_level_preferred": 0.8,
+   "locomotion_family": "bipedal",
+   "preferred_biomes": [
+    "rocky_highland",
+    "cave",
+    "grassland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Primates / cursorial mammals"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.4,
+   "species": "machop",
+   "temperature_c": {
+    "max": 23.0,
+    "min": 5.0,
+    "preferred": 14.0
+   },
+   "terrain": "rocky",
+   "types": [
+    "fighting"
+   ],
+   "vegetation_density_preferred": 0.25,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.15
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 2100.0,
+    "min": 500.0,
+    "preferred": 1200.0
+   },
+   "confidence": 0.55,
+   "dex": 67,
+   "habitat": "mountain",
+   "humidity": {
+    "max": 0.75,
+    "min": 0.05,
+    "preferred": 0.4
+   },
+   "light_level_preferred": 0.8,
+   "locomotion_family": "bipedal",
+   "preferred_biomes": [
+    "rocky_highland",
+    "cave",
+    "grassland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Primates / cursorial mammals"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.4,
+   "species": "machoke",
+   "temperature_c": {
+    "max": 23.0,
+    "min": 5.0,
+    "preferred": 14.0
+   },
+   "terrain": "rocky",
+   "types": [
+    "fighting"
+   ],
+   "vegetation_density_preferred": 0.25,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.15
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 2100.0,
+    "min": 500.0,
+    "preferred": 1200.0
+   },
+   "confidence": 0.55,
+   "dex": 68,
+   "habitat": "mountain",
+   "humidity": {
+    "max": 0.75,
+    "min": 0.05,
+    "preferred": 0.4
+   },
+   "light_level_preferred": 0.8,
+   "locomotion_family": "bipedal",
+   "preferred_biomes": [
+    "rocky_highland",
+    "cave",
+    "grassland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Primates / cursorial mammals"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.4,
+   "species": "machamp",
+   "temperature_c": {
+    "max": 23.0,
+    "min": 5.0,
+    "preferred": 14.0
+   },
+   "terrain": "rocky",
+   "types": [
+    "fighting"
+   ],
+   "vegetation_density_preferred": 0.25,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.15
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1100.0,
+    "min": 0.0,
+    "preferred": 200.0
+   },
+   "confidence": 0.55,
+   "dex": 69,
+   "habitat": "forest",
+   "humidity": {
+    "max": 1,
+    "min": 0.53,
+    "preferred": 0.88
+   },
+   "light_level_preferred": 0.65,
+   "locomotion_family": "plant",
+   "preferred_biomes": [
+    "temperate_forest",
+    "canopy",
+    "grassland",
+    "wetland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Nepenthes (pitcher plants)",
+     "Plantae (general)",
+     "Venomous animals (snakes, wasps, jellyfish)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.7,
+   "species": "bellsprout",
+   "temperature_c": {
+    "max": 30.0,
+    "min": 12.0,
+    "preferred": 21.0
+   },
+   "terrain": "forest_floor",
+   "types": [
+    "grass",
+    "poison"
+   ],
+   "vegetation_density_preferred": 1.0,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.4
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1100.0,
+    "min": 0.0,
+    "preferred": 200.0
+   },
+   "confidence": 0.55,
+   "dex": 70,
+   "habitat": "forest",
+   "humidity": {
+    "max": 1,
+    "min": 0.53,
+    "preferred": 0.88
+   },
+   "light_level_preferred": 0.65,
+   "locomotion_family": "plant",
+   "preferred_biomes": [
+    "temperate_forest",
+    "canopy",
+    "grassland",
+    "wetland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Nepenthes (pitcher plants)",
+     "Plantae (general)",
+     "Venomous animals (snakes, wasps, jellyfish)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.7,
+   "species": "weepinbell",
+   "temperature_c": {
+    "max": 30.0,
+    "min": 12.0,
+    "preferred": 21.0
+   },
+   "terrain": "forest_floor",
+   "types": [
+    "grass",
+    "poison"
+   ],
+   "vegetation_density_preferred": 1.0,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.4
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1100.0,
+    "min": 0.0,
+    "preferred": 200.0
+   },
+   "confidence": 0.55,
+   "dex": 71,
+   "habitat": "forest",
+   "humidity": {
+    "max": 1,
+    "min": 0.53,
+    "preferred": 0.88
+   },
+   "light_level_preferred": 0.65,
+   "locomotion_family": "plant",
+   "preferred_biomes": [
+    "temperate_forest",
+    "canopy",
+    "grassland",
+    "wetland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Nepenthes (pitcher plants)",
+     "Plantae (general)",
+     "Venomous animals (snakes, wasps, jellyfish)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.7,
+   "species": "victreebel",
+   "temperature_c": {
+    "max": 30.0,
+    "min": 12.0,
+    "preferred": 21.0
+   },
+   "terrain": "forest_floor",
+   "types": [
+    "grass",
+    "poison"
+   ],
+   "vegetation_density_preferred": 1.0,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.4
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 900.0,
+    "min": 0.0,
+    "preferred": 0.0
+   },
+   "confidence": 0.8,
+   "dex": 72,
+   "habitat": "sea",
+   "humidity": {
+    "max": 1,
+    "min": 0.65,
+    "preferred": 1.0
+   },
+   "light_level_preferred": 0.4,
+   "locomotion_family": "multilimbed",
+   "preferred_biomes": [
+    "deep_water",
+    "coastal"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Scyphozoa (jellyfish)",
+     "Venomous animals (snakes, wasps, jellyfish)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "jellyfish analogue; open sea",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": {
+    "max": 40.0,
+    "min": 23.0,
+    "preferred": 35.0
+   },
+   "shelter_preferred": 0.34,
+   "species": "tentacool",
+   "temperature_c": {
+    "max": 27.0,
+    "min": 9.0,
+    "preferred": 18.0
+   },
+   "terrain": "open_water",
+   "types": [
+    "water",
+    "poison"
+   ],
+   "vegetation_density_preferred": 0.1,
+   "water": {
+    "depth_m_max": 30.0,
+    "depth_m_preferred": 12.0,
+    "proximity_preferred": 1.0
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 900.0,
+    "min": 0.0,
+    "preferred": 0.0
+   },
+   "confidence": 0.8,
+   "dex": 73,
+   "habitat": "sea",
+   "humidity": {
+    "max": 1,
+    "min": 0.65,
+    "preferred": 1.0
+   },
+   "light_level_preferred": 0.35,
+   "locomotion_family": "multilimbed",
+   "preferred_biomes": [
+    "deep_water",
+    "coastal"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Scyphozoa (large jellyfish)",
+     "Venomous animals (snakes, wasps, jellyfish)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "jellyfish line; deep sea",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": {
+    "max": 40.0,
+    "min": 23.0,
+    "preferred": 35.0
+   },
+   "shelter_preferred": 0.34,
+   "species": "tentacruel",
+   "temperature_c": {
+    "max": 27.0,
+    "min": 9.0,
+    "preferred": 18.0
+   },
+   "terrain": "open_water",
+   "types": [
+    "water",
+    "poison"
+   ],
+   "vegetation_density_preferred": 0.1,
+   "water": {
+    "depth_m_max": 50.0,
+    "depth_m_preferred": 20.0,
+    "proximity_preferred": 1.0
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 2500.0,
+    "min": 900.0,
+    "preferred": 1600.0
+   },
+   "confidence": 0.55,
+   "dex": 74,
+   "habitat": "mountain",
+   "humidity": {
+    "max": 0.5,
+    "min": 0,
+    "preferred": 0.15
+   },
+   "light_level_preferred": 0.55,
+   "locomotion_family": "floating",
+   "preferred_biomes": [
+    "rocky_highland",
+    "cave",
+    "grassland",
+    "desert"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Stone-mimic animals / lithophiles"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.3,
+   "species": "geodude",
+   "temperature_c": {
+    "max": 24.5,
+    "min": 6.5,
+    "preferred": 15.5
+   },
+   "terrain": "rocky",
+   "types": [
+    "rock",
+    "ground"
+   ],
+   "vegetation_density_preferred": 0.0,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.15
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 2500.0,
+    "min": 900.0,
+    "preferred": 1600.0
+   },
+   "confidence": 0.55,
+   "dex": 75,
+   "habitat": "mountain",
+   "humidity": {
+    "max": 0.5,
+    "min": 0,
+    "preferred": 0.15
+   },
+   "light_level_preferred": 0.8,
+   "locomotion_family": "multilimbed",
+   "preferred_biomes": [
+    "rocky_highland",
+    "cave",
+    "grassland",
+    "desert"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Stone-mimic animals"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.3,
+   "species": "graveler",
+   "temperature_c": {
+    "max": 24.5,
+    "min": 6.5,
+    "preferred": 15.5
+   },
+   "terrain": "rocky",
+   "types": [
+    "rock",
+    "ground"
+   ],
+   "vegetation_density_preferred": 0.0,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.15
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 2500.0,
+    "min": 900.0,
+    "preferred": 1600.0
+   },
+   "confidence": 0.55,
+   "dex": 76,
+   "habitat": "mountain",
+   "humidity": {
+    "max": 0.5,
+    "min": 0,
+    "preferred": 0.15
+   },
+   "light_level_preferred": 0.8,
+   "locomotion_family": "bipedal",
+   "preferred_biomes": [
+    "rocky_highland",
+    "cave",
+    "grassland",
+    "desert"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Stone-mimic animals"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.3,
+   "species": "golem",
+   "temperature_c": {
+    "max": 24.5,
+    "min": 6.5,
+    "preferred": 15.5
+   },
+   "terrain": "rocky",
+   "types": [
+    "rock",
+    "ground"
+   ],
+   "vegetation_density_preferred": 0.0,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.15
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1050.0,
+    "min": 0.0,
+    "preferred": 150.0
+   },
+   "confidence": 0.8,
+   "dex": 77,
+   "habitat": "grassland",
+   "humidity": {
+    "max": 0.65,
+    "min": 0,
+    "preferred": 0.3
+   },
+   "light_level_preferred": 0.85,
+   "locomotion_family": "quadrupedal",
+   "preferred_biomes": [
+    "grassland",
+    "volcanic"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Equus (horses)",
+     "Thermogenic organisms (Arum spp., brown adipose tissue)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "fire horse of warm plains",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.52,
+   "species": "ponyta",
+   "temperature_c": {
+    "max": 39.0,
+    "min": 17.0,
+    "preferred": 28.0
+   },
+   "terrain": "grassland",
+   "types": [
+    "fire"
+   ],
+   "vegetation_density_preferred": 0.55,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.1
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1050.0,
+    "min": 0.0,
+    "preferred": 150.0
+   },
+   "confidence": 0.8,
+   "dex": 78,
+   "habitat": "grassland",
+   "humidity": {
+    "max": 0.65,
+    "min": 0,
+    "preferred": 0.3
+   },
+   "light_level_preferred": 0.85,
+   "locomotion_family": "quadrupedal",
+   "preferred_biomes": [
+    "grassland",
+    "volcanic"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Equus (horses)",
+     "Thermogenic organisms (Arum spp., brown adipose tissue)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "fire horse line",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.52,
+   "species": "rapidash",
+   "temperature_c": {
+    "max": 40.0,
+    "min": 18.0,
+    "preferred": 29.0
+   },
+   "terrain": "grassland",
+   "types": [
+    "fire"
+   ],
+   "vegetation_density_preferred": 0.55,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.1
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 920.0,
+    "min": 0.0,
+    "preferred": 20.0
+   },
+   "confidence": 0.55,
+   "dex": 79,
+   "habitat": "waters-edge",
+   "humidity": {
+    "max": 1,
+    "min": 0.65,
+    "preferred": 1.0
+   },
+   "light_level_preferred": 0.65,
+   "locomotion_family": "quadrupedal",
+   "preferred_biomes": [
+    "wetland",
+    "pond_lake",
+    "river",
+    "coastal"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Salamanders / slow ectotherms",
+     "Corvidae / cephalopods (cognition analogues)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": {
+    "max": 12.0,
+    "min": 0.0,
+    "preferred": 2.0
+   },
+   "shelter_preferred": 0.5,
+   "species": "slowpoke",
+   "temperature_c": {
+    "max": 29.0,
+    "min": 11.0,
+    "preferred": 20.0
+   },
+   "terrain": "shore",
+   "types": [
+    "water",
+    "psychic"
+   ],
+   "vegetation_density_preferred": 0.5,
+   "water": {
+    "depth_m_max": 11.2,
+    "depth_m_preferred": 4.5,
+    "proximity_preferred": 1.0
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 920.0,
+    "min": 0.0,
+    "preferred": 20.0
+   },
+   "confidence": 0.55,
+   "dex": 80,
+   "habitat": "waters-edge",
+   "humidity": {
+    "max": 1,
+    "min": 0.65,
+    "preferred": 1.0
+   },
+   "light_level_preferred": 0.65,
+   "locomotion_family": "bipedal",
+   "preferred_biomes": [
+    "wetland",
+    "pond_lake",
+    "river",
+    "coastal"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Hermit crabs (Paguroidea)",
+     "Corvidae / cephalopods (cognition analogues)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": {
+    "max": 12.0,
+    "min": 0.0,
+    "preferred": 2.0
+   },
+   "shelter_preferred": 0.5,
+   "species": "slowbro",
+   "temperature_c": {
+    "max": 29.0,
+    "min": 11.0,
+    "preferred": 20.0
+   },
+   "terrain": "shore",
+   "types": [
+    "water",
+    "psychic"
+   ],
+   "vegetation_density_preferred": 0.5,
+   "water": {
+    "depth_m_max": 11.2,
+    "depth_m_preferred": 4.5,
+    "proximity_preferred": 1.0
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1500.0,
+    "min": 0.0,
+    "preferred": 600.0
+   },
+   "confidence": 0.55,
+   "dex": 81,
+   "habitat": "rough-terrain",
+   "humidity": {
+    "max": 0.65,
+    "min": 0,
+    "preferred": 0.3
+   },
+   "light_level_preferred": 0.55,
+   "locomotion_family": "floating",
+   "preferred_biomes": [
+    "rocky_highland",
+    "desert",
+    "grassland",
+    "temperate_forest"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Magnetotactic bacteria",
+     "Electrophorus / electric fish"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.38,
+   "species": "magnemite",
+   "temperature_c": {
+    "max": 28.0,
+    "min": 10.0,
+    "preferred": 19.0
+   },
+   "terrain": "rocky",
+   "types": [
+    "electric",
+    "steel"
+   ],
+   "vegetation_density_preferred": 0.2,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.1
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1500.0,
+    "min": 0.0,
+    "preferred": 600.0
+   },
+   "confidence": 0.55,
+   "dex": 82,
+   "habitat": "rough-terrain",
+   "humidity": {
+    "max": 0.65,
+    "min": 0,
+    "preferred": 0.3
+   },
+   "light_level_preferred": 0.55,
+   "locomotion_family": "floating",
+   "preferred_biomes": [
+    "rocky_highland",
+    "desert",
+    "grassland",
+    "temperate_forest"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Magnetotactic bacteria",
+     "Electrophorus / electric fish"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.38,
+   "species": "magneton",
+   "temperature_c": {
+    "max": 28.0,
+    "min": 10.0,
+    "preferred": 19.0
+   },
+   "terrain": "rocky",
+   "types": [
+    "electric",
+    "steel"
+   ],
+   "vegetation_density_preferred": 0.2,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.1
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1400.0,
+    "min": 0.0,
+    "preferred": 500.0
+   },
+   "confidence": 0.55,
+   "dex": 83,
+   "habitat": "grassland",
+   "humidity": {
+    "max": 0.85,
+    "min": 0.15,
+    "preferred": 0.5
+   },
+   "light_level_preferred": 0.92,
+   "locomotion_family": "avian",
+   "preferred_biomes": [
+    "grassland",
+    "temperate_forest",
+    "wetland",
+    "canopy"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Anatidae (ducks)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.52,
+   "species": "farfetchd",
+   "temperature_c": {
+    "max": 32.0,
+    "min": 14.0,
+    "preferred": 23.0
+   },
+   "terrain": "grassland",
+   "types": [
+    "normal",
+    "flying"
+   ],
+   "vegetation_density_preferred": 0.55,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.3
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1400.0,
+    "min": 0.0,
+    "preferred": 500.0
+   },
+   "confidence": 0.55,
+   "dex": 84,
+   "habitat": "grassland",
+   "humidity": {
+    "max": 0.85,
+    "min": 0.15,
+    "preferred": 0.5
+   },
+   "light_level_preferred": 0.92,
+   "locomotion_family": "avian",
+   "preferred_biomes": [
+    "grassland",
+    "temperate_forest",
+    "wetland",
+    "canopy"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Struthioniformes (ratites)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.52,
+   "species": "doduo",
+   "temperature_c": {
+    "max": 32.0,
+    "min": 14.0,
+    "preferred": 23.0
+   },
+   "terrain": "grassland",
+   "types": [
+    "normal",
+    "flying"
+   ],
+   "vegetation_density_preferred": 0.55,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.3
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1400.0,
+    "min": 0.0,
+    "preferred": 500.0
+   },
+   "confidence": 0.55,
+   "dex": 85,
+   "habitat": "grassland",
+   "humidity": {
+    "max": 0.85,
+    "min": 0.15,
+    "preferred": 0.5
+   },
+   "light_level_preferred": 0.92,
+   "locomotion_family": "avian",
+   "preferred_biomes": [
+    "grassland",
+    "temperate_forest",
+    "wetland",
+    "canopy"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Struthioniformes (ratites)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.52,
+   "species": "dodrio",
+   "temperature_c": {
+    "max": 32.0,
+    "min": 14.0,
+    "preferred": 23.0
+   },
+   "terrain": "grassland",
+   "types": [
+    "normal",
+    "flying"
+   ],
+   "vegetation_density_preferred": 0.55,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.3
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 900.0,
+    "min": 0.0,
+    "preferred": 0.0
+   },
+   "confidence": 0.8,
+   "dex": 86,
+   "habitat": "sea",
+   "humidity": {
+    "max": 1,
+    "min": 0.65,
+    "preferred": 1.0
+   },
+   "light_level_preferred": 0.6,
+   "locomotion_family": "aquatic",
+   "preferred_biomes": [
+    "coastal",
+    "tundra"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Phocidae (seals)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "ice seal; cold shore",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": {
+    "max": 40.0,
+    "min": 18.0,
+    "preferred": 30.0
+   },
+   "shelter_preferred": 0.34,
+   "species": "seel",
+   "temperature_c": {
+    "max": 11.0,
+    "min": -7.0,
+    "preferred": 2.0
+   },
+   "terrain": "open_water",
+   "types": [
+    "water"
+   ],
+   "vegetation_density_preferred": 0.1,
+   "water": {
+    "depth_m_max": 12.5,
+    "depth_m_preferred": 5.0,
+    "proximity_preferred": 0.9
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 900.0,
+    "min": 0.0,
+    "preferred": 0.0
+   },
+   "confidence": 0.8,
+   "dex": 87,
+   "habitat": "sea",
+   "humidity": {
+    "max": 1,
+    "min": 0.65,
+    "preferred": 1.0
+   },
+   "light_level_preferred": 0.6,
+   "locomotion_family": "aquatic",
+   "preferred_biomes": [
+    "coastal",
+    "deep_water",
+    "tundra"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Phocidae (seals) / dugongs",
+     "Notothenioids (antarctic fish) / freeze-tolerant insects"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "ice seal line; cold sea",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": {
+    "max": 40.0,
+    "min": 21.0,
+    "preferred": 33.0
+   },
+   "shelter_preferred": 0.34,
+   "species": "dewgong",
+   "temperature_c": {
+    "max": 11.0,
+    "min": -11.0,
+    "preferred": 0.0
+   },
+   "terrain": "open_water",
+   "types": [
+    "water",
+    "ice"
+   ],
+   "vegetation_density_preferred": 0.1,
+   "water": {
+    "depth_m_max": 25.0,
+    "depth_m_preferred": 10.0,
+    "proximity_preferred": 1.0
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 950.0,
+    "min": 0.0,
+    "preferred": 50.0
+   },
+   "confidence": 0.8,
+   "dex": 88,
+   "habitat": "urban",
+   "humidity": {
+    "max": 1,
+    "min": 0.5,
+    "preferred": 0.85
+   },
+   "light_level_preferred": 0.3,
+   "locomotion_family": "amorphous",
+   "preferred_biomes": [
+    "wetland",
+    "urban_edge"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Slime moulds / microbial mats",
+     "Venomous animals (snakes, wasps, jellyfish)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "sludge dweller; wet polluted places",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.38,
+   "species": "grimer",
+   "temperature_c": {
+    "max": 31.0,
+    "min": 13.0,
+    "preferred": 22.0
+   },
+   "terrain": "urban_edge",
+   "types": [
+    "poison"
+   ],
+   "vegetation_density_preferred": 0.2,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.6
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 950.0,
+    "min": 0.0,
+    "preferred": 50.0
+   },
+   "confidence": 0.8,
+   "dex": 89,
+   "habitat": "urban",
+   "humidity": {
+    "max": 1,
+    "min": 0.5,
+    "preferred": 0.85
+   },
+   "light_level_preferred": 0.3,
+   "locomotion_family": "amorphous",
+   "preferred_biomes": [
+    "wetland",
+    "urban_edge"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Slime moulds / microbial mats",
+     "Venomous animals (snakes, wasps, jellyfish)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "sludge line",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.38,
+   "species": "muk",
+   "temperature_c": {
+    "max": 31.0,
+    "min": 13.0,
+    "preferred": 22.0
+   },
+   "terrain": "urban_edge",
+   "types": [
+    "poison"
+   ],
+   "vegetation_density_preferred": 0.2,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.6
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 900.0,
+    "min": 0.0,
+    "preferred": 0.0
+   },
+   "confidence": 0.55,
+   "dex": 90,
+   "habitat": "sea",
+   "humidity": {
+    "max": 1,
+    "min": 0.65,
+    "preferred": 1.0
+   },
+   "light_level_preferred": 0.6,
+   "locomotion_family": "aquatic",
+   "preferred_biomes": [
+    "deep_water",
+    "coastal",
+    "pond_lake",
+    "river"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Bivalvia (clams/oysters)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": {
+    "max": 40.0,
+    "min": 23.0,
+    "preferred": 35.0
+   },
+   "shelter_preferred": 0.34,
+   "species": "shellder",
+   "temperature_c": {
+    "max": 27.0,
+    "min": 9.0,
+    "preferred": 18.0
+   },
+   "terrain": "open_water",
+   "types": [
+    "water"
+   ],
+   "vegetation_density_preferred": 0.1,
+   "water": {
+    "depth_m_max": 57.5,
+    "depth_m_preferred": 23.0,
+    "proximity_preferred": 1.0
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 900.0,
+    "min": 0.0,
+    "preferred": 0.0
+   },
+   "confidence": 0.55,
+   "dex": 91,
+   "habitat": "sea",
+   "humidity": {
+    "max": 1,
+    "min": 0.65,
+    "preferred": 1.0
+   },
+   "light_level_preferred": 0.6,
+   "locomotion_family": "aquatic",
+   "preferred_biomes": [
+    "deep_water",
+    "coastal",
+    "pond_lake",
+    "river"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Bivalvia (spiny oysters)",
+     "Notothenioids (antarctic fish) / freeze-tolerant insects"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": {
+    "max": 40.0,
+    "min": 23.0,
+    "preferred": 35.0
+   },
+   "shelter_preferred": 0.34,
+   "species": "cloyster",
+   "temperature_c": {
+    "max": 19.5,
+    "min": -2.5,
+    "preferred": 8.5
+   },
+   "terrain": "open_water",
+   "types": [
+    "water",
+    "ice"
+   ],
+   "vegetation_density_preferred": 0.1,
+   "water": {
+    "depth_m_max": 57.5,
+    "depth_m_preferred": 23.0,
+    "proximity_preferred": 1.0
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1200.0,
+    "min": 0.0,
+    "preferred": 300.0
+   },
+   "confidence": 0.8,
+   "dex": 92,
+   "habitat": "cave",
+   "humidity": {
+    "max": 1,
+    "min": 0.3,
+    "preferred": 0.65
+   },
+   "light_level_preferred": 0.1,
+   "locomotion_family": "floating",
+   "preferred_biomes": [
+    "cave",
+    "urban_edge"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Venomous animals (snakes, wasps, jellyfish)",
+     "No biological analogue (gas ghost)",
+     "No biological analogue (ghost)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "gas ghost; dark places",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.57,
+   "species": "gastly",
+   "temperature_c": {
+    "max": 18.0,
+    "min": 0.0,
+    "preferred": 9.0
+   },
+   "terrain": "cave_floor",
+   "types": [
+    "ghost",
+    "poison"
+   ],
+   "vegetation_density_preferred": 0.05,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.3
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1200.0,
+    "min": 0.0,
+    "preferred": 300.0
+   },
+   "confidence": 0.8,
+   "dex": 93,
+   "habitat": "cave",
+   "humidity": {
+    "max": 1,
+    "min": 0.42,
+    "preferred": 0.77
+   },
+   "light_level_preferred": 0.1,
+   "locomotion_family": "floating",
+   "preferred_biomes": [
+    "cave",
+    "urban_edge"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Venomous animals (snakes, wasps, jellyfish)",
+     "No biological analogue (ghost)",
+     "No biological analogue (ghost)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "ghost line; fears light portrayal",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.57,
+   "species": "haunter",
+   "temperature_c": {
+    "max": 18.0,
+    "min": 0.0,
+    "preferred": 9.0
+   },
+   "terrain": "cave_floor",
+   "types": [
+    "ghost",
+    "poison"
+   ],
+   "vegetation_density_preferred": 0.05,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.3
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1200.0,
+    "min": 0.0,
+    "preferred": 300.0
+   },
+   "confidence": 0.8,
+   "dex": 94,
+   "habitat": "cave",
+   "humidity": {
+    "max": 1,
+    "min": 0.42,
+    "preferred": 0.77
+   },
+   "light_level_preferred": 0.1,
+   "locomotion_family": "floating",
+   "preferred_biomes": [
+    "cave",
+    "urban_edge",
+    "temperate_forest"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Venomous animals (snakes, wasps, jellyfish)",
+     "No biological analogue (ghost)",
+     "No biological analogue (ghost)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "shadow dweller",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.57,
+   "species": "gengar",
+   "temperature_c": {
+    "max": 18.0,
+    "min": 0.0,
+    "preferred": 9.0
+   },
+   "terrain": "cave_floor",
+   "types": [
+    "ghost",
+    "poison"
+   ],
+   "vegetation_density_preferred": 0.05,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.3
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1600.0,
+    "min": 0.0,
+    "preferred": 700.0
+   },
+   "confidence": 0.8,
+   "dex": 95,
+   "habitat": "cave",
+   "humidity": {
+    "max": 0.65,
+    "min": 0,
+    "preferred": 0.3
+   },
+   "light_level_preferred": 0.05,
+   "locomotion_family": "serpentine",
+   "preferred_biomes": [
+    "cave",
+    "rocky_highland",
+    "desert"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Serpentes (large snakes)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "subterranean rock serpent; dry dark tunnels",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.57,
+   "species": "onix",
+   "temperature_c": {
+    "max": 25.0,
+    "min": 7.0,
+    "preferred": 16.0
+   },
+   "terrain": "cave_floor",
+   "types": [
+    "rock",
+    "ground"
+   ],
+   "vegetation_density_preferred": 0.05,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.3
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1050.0,
+    "min": 0.0,
+    "preferred": 150.0
+   },
+   "confidence": 0.55,
+   "dex": 96,
+   "habitat": "grassland",
+   "humidity": {
+    "max": 0.85,
+    "min": 0.15,
+    "preferred": 0.5
+   },
+   "light_level_preferred": 0.65,
+   "locomotion_family": "bipedal",
+   "preferred_biomes": [
+    "grassland",
+    "temperate_forest",
+    "wetland",
+    "cave"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Tapiridae (tapirs)",
+     "Corvidae / cephalopods (cognition analogues)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.52,
+   "species": "drowzee",
+   "temperature_c": {
+    "max": 32.0,
+    "min": 14.0,
+    "preferred": 23.0
+   },
+   "terrain": "grassland",
+   "types": [
+    "psychic"
+   ],
+   "vegetation_density_preferred": 0.55,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.3
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1050.0,
+    "min": 0.0,
+    "preferred": 150.0
+   },
+   "confidence": 0.55,
+   "dex": 97,
+   "habitat": "grassland",
+   "humidity": {
+    "max": 0.85,
+    "min": 0.15,
+    "preferred": 0.5
+   },
+   "light_level_preferred": 0.65,
+   "locomotion_family": "bipedal",
+   "preferred_biomes": [
+    "grassland",
+    "temperate_forest",
+    "wetland",
+    "cave"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Tapiridae (tapirs)",
+     "Corvidae / cephalopods (cognition analogues)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.52,
+   "species": "hypno",
+   "temperature_c": {
+    "max": 32.0,
+    "min": 14.0,
+    "preferred": 23.0
+   },
+   "terrain": "grassland",
+   "types": [
+    "psychic"
+   ],
+   "vegetation_density_preferred": 0.55,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.3
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 920.0,
+    "min": 0.0,
+    "preferred": 20.0
+   },
+   "confidence": 0.55,
+   "dex": 98,
+   "habitat": "waters-edge",
+   "humidity": {
+    "max": 1,
+    "min": 0.65,
+    "preferred": 1.0
+   },
+   "light_level_preferred": 0.75,
+   "locomotion_family": "multilimbed",
+   "preferred_biomes": [
+    "wetland",
+    "pond_lake",
+    "river",
+    "coastal"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Brachyura (true crabs)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": {
+    "max": 12.0,
+    "min": 0.0,
+    "preferred": 2.0
+   },
+   "shelter_preferred": 0.5,
+   "species": "krabby",
+   "temperature_c": {
+    "max": 29.0,
+    "min": 11.0,
+    "preferred": 20.0
+   },
+   "terrain": "shore",
+   "types": [
+    "water"
+   ],
+   "vegetation_density_preferred": 0.5,
+   "water": {
+    "depth_m_max": 11.2,
+    "depth_m_preferred": 4.5,
+    "proximity_preferred": 1.0
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 920.0,
+    "min": 0.0,
+    "preferred": 20.0
+   },
+   "confidence": 0.55,
+   "dex": 99,
+   "habitat": "waters-edge",
+   "humidity": {
+    "max": 1,
+    "min": 0.65,
+    "preferred": 1.0
+   },
+   "light_level_preferred": 0.75,
+   "locomotion_family": "multilimbed",
+   "preferred_biomes": [
+    "wetland",
+    "pond_lake",
+    "river",
+    "coastal"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Brachyura (fiddler crabs)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": {
+    "max": 12.0,
+    "min": 0.0,
+    "preferred": 2.0
+   },
+   "shelter_preferred": 0.5,
+   "species": "kingler",
+   "temperature_c": {
+    "max": 29.0,
+    "min": 11.0,
+    "preferred": 20.0
+   },
+   "terrain": "shore",
+   "types": [
+    "water"
+   ],
+   "vegetation_density_preferred": 0.5,
+   "water": {
+    "depth_m_max": 11.2,
+    "depth_m_preferred": 4.5,
+    "proximity_preferred": 1.0
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 950.0,
+    "min": 0.0,
+    "preferred": 50.0
+   },
+   "confidence": 0.55,
+   "dex": 100,
+   "habitat": "urban",
+   "humidity": {
+    "max": 0.8,
+    "min": 0.1,
+    "preferred": 0.45
+   },
+   "light_level_preferred": 0.7,
+   "locomotion_family": "amorphous",
+   "preferred_biomes": [
+    "urban_edge",
+    "grassland",
+    "temperate_forest"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Electrophorus / electric fish",
+     "Batesian mimicry (mimic organisms)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.38,
+   "species": "voltorb",
+   "temperature_c": {
+    "max": 31.0,
+    "min": 13.0,
+    "preferred": 22.0
+   },
+   "terrain": "urban_edge",
+   "types": [
+    "electric"
+   ],
+   "vegetation_density_preferred": 0.2,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.2
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 950.0,
+    "min": 0.0,
+    "preferred": 50.0
+   },
+   "confidence": 0.55,
+   "dex": 101,
+   "habitat": "urban",
+   "humidity": {
+    "max": 0.8,
+    "min": 0.1,
+    "preferred": 0.45
+   },
+   "light_level_preferred": 0.7,
+   "locomotion_family": "amorphous",
+   "preferred_biomes": [
+    "urban_edge",
+    "grassland",
+    "temperate_forest"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Electrophorus / electric fish",
+     "Batesian mimicry (mimic organisms)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.38,
+   "species": "electrode",
+   "temperature_c": {
+    "max": 31.0,
+    "min": 13.0,
+    "preferred": 22.0
+   },
+   "terrain": "urban_edge",
+   "types": [
+    "electric"
+   ],
+   "vegetation_density_preferred": 0.2,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.2
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1100.0,
+    "min": 0.0,
+    "preferred": 200.0
+   },
+   "confidence": 0.55,
+   "dex": 102,
+   "habitat": "forest",
+   "humidity": {
+    "max": 1,
+    "min": 0.45,
+    "preferred": 0.8
+   },
+   "light_level_preferred": 0.55,
+   "locomotion_family": "plant",
+   "preferred_biomes": [
+    "temperate_forest",
+    "canopy",
+    "grassland",
+    "wetland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Plantae (general)",
+     "Plant seeds / eggs",
+     "Corvidae / cephalopods (cognition analogues)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.7,
+   "species": "exeggcute",
+   "temperature_c": {
+    "max": 30.0,
+    "min": 12.0,
+    "preferred": 21.0
+   },
+   "terrain": "forest_floor",
+   "types": [
+    "grass",
+    "psychic"
+   ],
+   "vegetation_density_preferred": 1.0,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.4
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1100.0,
+    "min": 0.0,
+    "preferred": 200.0
+   },
+   "confidence": 0.55,
+   "dex": 103,
+   "habitat": "forest",
+   "humidity": {
+    "max": 1,
+    "min": 0.45,
+    "preferred": 0.8
+   },
+   "light_level_preferred": 0.55,
+   "locomotion_family": "plant",
+   "preferred_biomes": [
+    "temperate_forest",
+    "canopy",
+    "grassland",
+    "wetland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Arecaceae (palm trees)",
+     "Plantae (general)",
+     "Corvidae / cephalopods (cognition analogues)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.7,
+   "species": "exeggutor",
+   "temperature_c": {
+    "max": 30.0,
+    "min": 12.0,
+    "preferred": 21.0
+   },
+   "terrain": "forest_floor",
+   "types": [
+    "grass",
+    "psychic"
+   ],
+   "vegetation_density_preferred": 1.0,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.4
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 2100.0,
+    "min": 500.0,
+    "preferred": 1200.0
+   },
+   "confidence": 0.55,
+   "dex": 104,
+   "habitat": "mountain",
+   "humidity": {
+    "max": 0.55,
+    "min": 0,
+    "preferred": 0.2
+   },
+   "light_level_preferred": 0.8,
+   "locomotion_family": "bipedal",
+   "preferred_biomes": [
+    "rocky_highland",
+    "cave",
+    "grassland",
+    "desert"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Small terrestrial mammals"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.34,
+   "species": "cubone",
+   "temperature_c": {
+    "max": 26.0,
+    "min": 8.0,
+    "preferred": 17.0
+   },
+   "terrain": "rocky",
+   "types": [
+    "ground"
+   ],
+   "vegetation_density_preferred": 0.1,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.15
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 2100.0,
+    "min": 500.0,
+    "preferred": 1200.0
+   },
+   "confidence": 0.55,
+   "dex": 105,
+   "habitat": "mountain",
+   "humidity": {
+    "max": 0.55,
+    "min": 0,
+    "preferred": 0.2
+   },
+   "light_level_preferred": 0.8,
+   "locomotion_family": "bipedal",
+   "preferred_biomes": [
+    "rocky_highland",
+    "cave",
+    "grassland",
+    "desert"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Small terrestrial mammals"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.34,
+   "species": "marowak",
+   "temperature_c": {
+    "max": 26.0,
+    "min": 8.0,
+    "preferred": 17.0
+   },
+   "terrain": "rocky",
+   "types": [
+    "ground"
+   ],
+   "vegetation_density_preferred": 0.1,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.15
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 950.0,
+    "min": 0.0,
+    "preferred": 50.0
+   },
+   "confidence": 0.55,
+   "dex": 106,
+   "habitat": "urban",
+   "humidity": {
+    "max": 0.8,
+    "min": 0.1,
+    "preferred": 0.45
+   },
+   "light_level_preferred": 0.7,
+   "locomotion_family": "bipedal",
+   "preferred_biomes": [
+    "urban_edge",
+    "grassland",
+    "temperate_forest",
+    "rocky_highland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Macropodidae (kangaroos)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.38,
+   "species": "hitmonlee",
+   "temperature_c": {
+    "max": 31.0,
+    "min": 13.0,
+    "preferred": 22.0
+   },
+   "terrain": "urban_edge",
+   "types": [
+    "fighting"
+   ],
+   "vegetation_density_preferred": 0.2,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.2
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 950.0,
+    "min": 0.0,
+    "preferred": 50.0
+   },
+   "confidence": 0.55,
+   "dex": 107,
+   "habitat": "urban",
+   "humidity": {
+    "max": 0.8,
+    "min": 0.1,
+    "preferred": 0.45
+   },
+   "light_level_preferred": 0.7,
+   "locomotion_family": "bipedal",
+   "preferred_biomes": [
+    "urban_edge",
+    "grassland",
+    "temperate_forest",
+    "rocky_highland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Primates"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.38,
+   "species": "hitmonchan",
+   "temperature_c": {
+    "max": 31.0,
+    "min": 13.0,
+    "preferred": 22.0
+   },
+   "terrain": "urban_edge",
+   "types": [
+    "fighting"
+   ],
+   "vegetation_density_preferred": 0.2,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.2
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1050.0,
+    "min": 0.0,
+    "preferred": 150.0
+   },
+   "confidence": 0.55,
+   "dex": 108,
+   "habitat": "grassland",
+   "humidity": {
+    "max": 0.85,
+    "min": 0.15,
+    "preferred": 0.5
+   },
+   "light_level_preferred": 0.85,
+   "locomotion_family": "bipedal",
+   "preferred_biomes": [
+    "grassland",
+    "temperate_forest",
+    "wetland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Myrmecophaga (anteaters) / chameleons"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.52,
+   "species": "lickitung",
+   "temperature_c": {
+    "max": 32.0,
+    "min": 14.0,
+    "preferred": 23.0
+   },
+   "terrain": "grassland",
+   "types": [
+    "normal"
+   ],
+   "vegetation_density_preferred": 0.55,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.3
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 950.0,
+    "min": 0.0,
+    "preferred": 50.0
+   },
+   "confidence": 0.8,
+   "dex": 109,
+   "habitat": "urban",
+   "humidity": {
+    "max": 0.95,
+    "min": 0.25,
+    "preferred": 0.6
+   },
+   "light_level_preferred": 0.4,
+   "locomotion_family": "floating",
+   "preferred_biomes": [
+    "urban_edge",
+    "volcanic"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Venomous animals (snakes, wasps, jellyfish)",
+     "Methanogenic archaea / gas microbes"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "gas organism; industrial air",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.38,
+   "species": "koffing",
+   "temperature_c": {
+    "max": 31.0,
+    "min": 13.0,
+    "preferred": 22.0
+   },
+   "terrain": "urban_edge",
+   "types": [
+    "poison"
+   ],
+   "vegetation_density_preferred": 0.2,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.2
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 950.0,
+    "min": 0.0,
+    "preferred": 50.0
+   },
+   "confidence": 0.8,
+   "dex": 110,
+   "habitat": "urban",
+   "humidity": {
+    "max": 0.95,
+    "min": 0.25,
+    "preferred": 0.6
+   },
+   "light_level_preferred": 0.4,
+   "locomotion_family": "floating",
+   "preferred_biomes": [
+    "urban_edge",
+    "volcanic"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Venomous animals (snakes, wasps, jellyfish)",
+     "Methanogenic archaea / gas microbes"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "gas line",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.38,
+   "species": "weezing",
+   "temperature_c": {
+    "max": 31.0,
+    "min": 13.0,
+    "preferred": 22.0
+   },
+   "terrain": "urban_edge",
+   "types": [
+    "poison"
+   ],
+   "vegetation_density_preferred": 0.2,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.2
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1700.0,
+    "min": 100.0,
+    "preferred": 800.0
+   },
+   "confidence": 0.55,
+   "dex": 111,
+   "habitat": "rough-terrain",
+   "humidity": {
+    "max": 0.42,
+    "min": 0,
+    "preferred": 0.07
+   },
+   "light_level_preferred": 0.85,
+   "locomotion_family": "quadrupedal",
+   "preferred_biomes": [
+    "rocky_highland",
+    "desert",
+    "grassland",
+    "cave"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Rhinocerotidae (rhinos)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.3,
+   "species": "rhyhorn",
+   "temperature_c": {
+    "max": 31.0,
+    "min": 13.0,
+    "preferred": 22.0
+   },
+   "terrain": "rocky",
+   "types": [
+    "ground",
+    "rock"
+   ],
+   "vegetation_density_preferred": 0.0,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.1
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1700.0,
+    "min": 100.0,
+    "preferred": 800.0
+   },
+   "confidence": 0.55,
+   "dex": 112,
+   "habitat": "rough-terrain",
+   "humidity": {
+    "max": 0.42,
+    "min": 0,
+    "preferred": 0.07
+   },
+   "light_level_preferred": 0.85,
+   "locomotion_family": "bipedal",
+   "preferred_biomes": [
+    "rocky_highland",
+    "desert",
+    "grassland",
+    "cave"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Rhinocerotidae (rhinos)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.3,
+   "species": "rhydon",
+   "temperature_c": {
+    "max": 31.0,
+    "min": 13.0,
+    "preferred": 22.0
+   },
+   "terrain": "rocky",
+   "types": [
+    "ground",
+    "rock"
+   ],
+   "vegetation_density_preferred": 0.0,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.1
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 950.0,
+    "min": 0.0,
+    "preferred": 50.0
+   },
+   "confidence": 0.55,
+   "dex": 113,
+   "habitat": "urban",
+   "humidity": {
+    "max": 0.8,
+    "min": 0.1,
+    "preferred": 0.45
+   },
+   "light_level_preferred": 0.7,
+   "locomotion_family": "bipedal",
+   "preferred_biomes": [
+    "urban_edge",
+    "grassland",
+    "temperate_forest"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Egg-carrying animals (seahorses, midwife toads)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.38,
+   "species": "chansey",
+   "temperature_c": {
+    "max": 31.0,
+    "min": 13.0,
+    "preferred": 22.0
+   },
+   "terrain": "urban_edge",
+   "types": [
+    "normal"
+   ],
+   "vegetation_density_preferred": 0.2,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.2
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1050.0,
+    "min": 0.0,
+    "preferred": 150.0
+   },
+   "confidence": 0.8,
+   "dex": 114,
+   "habitat": "grassland",
+   "humidity": {
+    "max": 1,
+    "min": 0.5,
+    "preferred": 0.85
+   },
+   "light_level_preferred": 0.5,
+   "locomotion_family": "plant",
+   "preferred_biomes": [
+    "temperate_forest",
+    "wetland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Climbing vines (lianas)",
+     "Plantae (general)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "vine mass; humid forest",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.68,
+   "species": "tangela",
+   "temperature_c": {
+    "max": 32.0,
+    "min": 14.0,
+    "preferred": 23.0
+   },
+   "terrain": "grassland",
+   "types": [
+    "grass"
+   ],
+   "vegetation_density_preferred": 0.95,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.3
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1050.0,
+    "min": 0.0,
+    "preferred": 150.0
+   },
+   "confidence": 0.55,
+   "dex": 115,
+   "habitat": "grassland",
+   "humidity": {
+    "max": 0.85,
+    "min": 0.15,
+    "preferred": 0.5
+   },
+   "light_level_preferred": 0.85,
+   "locomotion_family": "bipedal",
+   "preferred_biomes": [
+    "grassland",
+    "temperate_forest",
+    "wetland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Macropodidae (kangaroos)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.52,
+   "species": "kangaskhan",
+   "temperature_c": {
+    "max": 32.0,
+    "min": 14.0,
+    "preferred": 23.0
+   },
+   "terrain": "grassland",
+   "types": [
+    "normal"
+   ],
+   "vegetation_density_preferred": 0.55,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.3
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 900.0,
+    "min": 0.0,
+    "preferred": 0.0
+   },
+   "confidence": 0.55,
+   "dex": 116,
+   "habitat": "sea",
+   "humidity": {
+    "max": 1,
+    "min": 0.65,
+    "preferred": 1.0
+   },
+   "light_level_preferred": 0.6,
+   "locomotion_family": "aquatic",
+   "preferred_biomes": [
+    "deep_water",
+    "coastal",
+    "pond_lake",
+    "river"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Hippocampus (seahorses)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": {
+    "max": 40.0,
+    "min": 23.0,
+    "preferred": 35.0
+   },
+   "shelter_preferred": 0.34,
+   "species": "horsea",
+   "temperature_c": {
+    "max": 27.0,
+    "min": 9.0,
+    "preferred": 18.0
+   },
+   "terrain": "open_water",
+   "types": [
+    "water"
+   ],
+   "vegetation_density_preferred": 0.1,
+   "water": {
+    "depth_m_max": 57.5,
+    "depth_m_preferred": 23.0,
+    "proximity_preferred": 1.0
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 900.0,
+    "min": 0.0,
+    "preferred": 0.0
+   },
+   "confidence": 0.55,
+   "dex": 117,
+   "habitat": "sea",
+   "humidity": {
+    "max": 1,
+    "min": 0.65,
+    "preferred": 1.0
+   },
+   "light_level_preferred": 0.6,
+   "locomotion_family": "aquatic",
+   "preferred_biomes": [
+    "deep_water",
+    "coastal",
+    "pond_lake",
+    "river"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Hippocampus (seahorses)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": {
+    "max": 40.0,
+    "min": 23.0,
+    "preferred": 35.0
+   },
+   "shelter_preferred": 0.34,
+   "species": "seadra",
+   "temperature_c": {
+    "max": 27.0,
+    "min": 9.0,
+    "preferred": 18.0
+   },
+   "terrain": "open_water",
+   "types": [
+    "water"
+   ],
+   "vegetation_density_preferred": 0.1,
+   "water": {
+    "depth_m_max": 57.5,
+    "depth_m_preferred": 23.0,
+    "proximity_preferred": 1.0
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 920.0,
+    "min": 0.0,
+    "preferred": 20.0
+   },
+   "confidence": 0.55,
+   "dex": 118,
+   "habitat": "waters-edge",
+   "humidity": {
+    "max": 1,
+    "min": 0.65,
+    "preferred": 1.0
+   },
+   "light_level_preferred": 0.75,
+   "locomotion_family": "aquatic",
+   "preferred_biomes": [
+    "wetland",
+    "pond_lake",
+    "river",
+    "coastal"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Cyprinidae (goldfish/koi)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": {
+    "max": 12.0,
+    "min": 0.0,
+    "preferred": 2.0
+   },
+   "shelter_preferred": 0.5,
+   "species": "goldeen",
+   "temperature_c": {
+    "max": 29.0,
+    "min": 11.0,
+    "preferred": 20.0
+   },
+   "terrain": "shore",
+   "types": [
+    "water"
+   ],
+   "vegetation_density_preferred": 0.5,
+   "water": {
+    "depth_m_max": 11.2,
+    "depth_m_preferred": 4.5,
+    "proximity_preferred": 1.0
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 920.0,
+    "min": 0.0,
+    "preferred": 20.0
+   },
+   "confidence": 0.55,
+   "dex": 119,
+   "habitat": "waters-edge",
+   "humidity": {
+    "max": 1,
+    "min": 0.65,
+    "preferred": 1.0
+   },
+   "light_level_preferred": 0.75,
+   "locomotion_family": "aquatic",
+   "preferred_biomes": [
+    "wetland",
+    "pond_lake",
+    "river",
+    "coastal"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Cyprinidae (koi)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": {
+    "max": 12.0,
+    "min": 0.0,
+    "preferred": 2.0
+   },
+   "shelter_preferred": 0.5,
+   "species": "seaking",
+   "temperature_c": {
+    "max": 29.0,
+    "min": 11.0,
+    "preferred": 20.0
+   },
+   "terrain": "shore",
+   "types": [
+    "water"
+   ],
+   "vegetation_density_preferred": 0.5,
+   "water": {
+    "depth_m_max": 11.2,
+    "depth_m_preferred": 4.5,
+    "proximity_preferred": 1.0
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 900.0,
+    "min": 0.0,
+    "preferred": 0.0
+   },
+   "confidence": 0.55,
+   "dex": 120,
+   "habitat": "sea",
+   "humidity": {
+    "max": 1,
+    "min": 0.65,
+    "preferred": 1.0
+   },
+   "light_level_preferred": 0.6,
+   "locomotion_family": "multilimbed",
+   "preferred_biomes": [
+    "deep_water",
+    "coastal",
+    "pond_lake",
+    "river"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Asteroidea (starfish)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": {
+    "max": 40.0,
+    "min": 23.0,
+    "preferred": 35.0
+   },
+   "shelter_preferred": 0.34,
+   "species": "staryu",
+   "temperature_c": {
+    "max": 27.0,
+    "min": 9.0,
+    "preferred": 18.0
+   },
+   "terrain": "open_water",
+   "types": [
+    "water"
+   ],
+   "vegetation_density_preferred": 0.1,
+   "water": {
+    "depth_m_max": 57.5,
+    "depth_m_preferred": 23.0,
+    "proximity_preferred": 1.0
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 900.0,
+    "min": 0.0,
+    "preferred": 0.0
+   },
+   "confidence": 0.55,
+   "dex": 121,
+   "habitat": "sea",
+   "humidity": {
+    "max": 1,
+    "min": 0.65,
+    "preferred": 1.0
+   },
+   "light_level_preferred": 0.5,
+   "locomotion_family": "multilimbed",
+   "preferred_biomes": [
+    "deep_water",
+    "coastal",
+    "pond_lake",
+    "river"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Asteroidea (starfish)",
+     "Corvidae / cephalopods (cognition analogues)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": {
+    "max": 40.0,
+    "min": 23.0,
+    "preferred": 35.0
+   },
+   "shelter_preferred": 0.34,
+   "species": "starmie",
+   "temperature_c": {
+    "max": 27.0,
+    "min": 9.0,
+    "preferred": 18.0
+   },
+   "terrain": "open_water",
+   "types": [
+    "water",
+    "psychic"
+   ],
+   "vegetation_density_preferred": 0.1,
+   "water": {
+    "depth_m_max": 57.5,
+    "depth_m_preferred": 23.0,
+    "proximity_preferred": 1.0
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 950.0,
+    "min": 0.0,
+    "preferred": 50.0
+   },
+   "confidence": 0.55,
+   "dex": 122,
+   "habitat": "urban",
+   "humidity": {
+    "max": 0.8,
+    "min": 0.1,
+    "preferred": 0.45
+   },
+   "light_level_preferred": 0.5,
+   "locomotion_family": "bipedal",
+   "preferred_biomes": [
+    "urban_edge",
+    "grassland",
+    "temperate_forest",
+    "cave"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Primates",
+     "Corvidae / cephalopods (cognition analogues)",
+     "No biological analogue (fairy)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.41,
+   "species": "mr-mime",
+   "temperature_c": {
+    "max": 31.0,
+    "min": 13.0,
+    "preferred": 22.0
+   },
+   "terrain": "urban_edge",
+   "types": [
+    "psychic",
+    "fairy"
+   ],
+   "vegetation_density_preferred": 0.28,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.2
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1350.0,
+    "min": 0.0,
+    "preferred": 450.0
+   },
+   "confidence": 0.55,
+   "dex": 123,
+   "habitat": "grassland",
+   "humidity": {
+    "max": 0.95,
+    "min": 0.25,
+    "preferred": 0.6
+   },
+   "light_level_preferred": 0.92,
+   "locomotion_family": "insectoid",
+   "preferred_biomes": [
+    "grassland",
+    "temperate_forest",
+    "wetland",
+    "canopy"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Mantodea (mantises)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.62,
+   "species": "scyther",
+   "temperature_c": {
+    "max": 32.0,
+    "min": 14.0,
+    "preferred": 23.0
+   },
+   "terrain": "grassland",
+   "types": [
+    "bug",
+    "flying"
+   ],
+   "vegetation_density_preferred": 0.8,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.3
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 950.0,
+    "min": 0.0,
+    "preferred": 50.0
+   },
+   "confidence": 0.8,
+   "dex": 124,
+   "habitat": "urban",
+   "humidity": {
+    "max": 0.95,
+    "min": 0.25,
+    "preferred": 0.6
+   },
+   "light_level_preferred": 0.6,
+   "locomotion_family": "bipedal",
+   "preferred_biomes": [
+    "tundra",
+    "cave"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Notothenioids (antarctic fish) / freeze-tolerant insects",
+     "Primates",
+     "Corvidae / cephalopods (cognition analogues)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "ice type; cold habitat",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.38,
+   "species": "jynx",
+   "temperature_c": {
+    "max": 9.0,
+    "min": -13.0,
+    "preferred": -2.0
+   },
+   "terrain": "urban_edge",
+   "types": [
+    "ice",
+    "psychic"
+   ],
+   "vegetation_density_preferred": 0.2,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.2
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1050.0,
+    "min": 0.0,
+    "preferred": 150.0
+   },
+   "confidence": 0.55,
+   "dex": 125,
+   "habitat": "grassland",
+   "humidity": {
+    "max": 0.85,
+    "min": 0.15,
+    "preferred": 0.5
+   },
+   "light_level_preferred": 0.85,
+   "locomotion_family": "bipedal",
+   "preferred_biomes": [
+    "grassland",
+    "temperate_forest",
+    "wetland",
+    "urban_edge"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Large terrestrial mammals",
+     "Electrophorus / electric fish"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.52,
+   "species": "electabuzz",
+   "temperature_c": {
+    "max": 32.0,
+    "min": 14.0,
+    "preferred": 23.0
+   },
+   "terrain": "grassland",
+   "types": [
+    "electric"
+   ],
+   "vegetation_density_preferred": 0.55,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.3
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 2100.0,
+    "min": 500.0,
+    "preferred": 1200.0
+   },
+   "confidence": 0.8,
+   "dex": 126,
+   "habitat": "mountain",
+   "humidity": {
+    "max": 0.5,
+    "min": 0,
+    "preferred": 0.15
+   },
+   "light_level_preferred": 0.8,
+   "locomotion_family": "bipedal",
+   "preferred_biomes": [
+    "volcanic"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Large birds / reptiles",
+     "Thermogenic organisms (Arum spp., brown adipose tissue)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "volcano dweller",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.4,
+   "species": "magmar",
+   "temperature_c": {
+    "max": 51.0,
+    "min": 29.0,
+    "preferred": 40.0
+   },
+   "terrain": "rocky",
+   "types": [
+    "fire"
+   ],
+   "vegetation_density_preferred": 0.25,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.0
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1100.0,
+    "min": 0.0,
+    "preferred": 200.0
+   },
+   "confidence": 0.55,
+   "dex": 127,
+   "habitat": "forest",
+   "humidity": {
+    "max": 1,
+    "min": 0.4,
+    "preferred": 0.75
+   },
+   "light_level_preferred": 0.55,
+   "locomotion_family": "insectoid",
+   "preferred_biomes": [
+    "temperate_forest",
+    "canopy",
+    "grassland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Lucanidae (stag beetles)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.7,
+   "species": "pinsir",
+   "temperature_c": {
+    "max": 30.0,
+    "min": 12.0,
+    "preferred": 21.0
+   },
+   "terrain": "forest_floor",
+   "types": [
+    "bug"
+   ],
+   "vegetation_density_preferred": 1.0,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.4
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1050.0,
+    "min": 0.0,
+    "preferred": 150.0
+   },
+   "confidence": 0.55,
+   "dex": 128,
+   "habitat": "grassland",
+   "humidity": {
+    "max": 0.85,
+    "min": 0.15,
+    "preferred": 0.5
+   },
+   "light_level_preferred": 0.85,
+   "locomotion_family": "quadrupedal",
+   "preferred_biomes": [
+    "grassland",
+    "temperate_forest",
+    "wetland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Bos (bulls)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "habitat_type_locomotion_derivation",
+    "rationale": null,
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.52,
+   "species": "tauros",
+   "temperature_c": {
+    "max": 32.0,
+    "min": 14.0,
+    "preferred": 23.0
+   },
+   "terrain": "grassland",
+   "types": [
+    "normal"
+   ],
+   "vegetation_density_preferred": 0.55,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.3
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 920.0,
+    "min": 0.0,
+    "preferred": 20.0
+   },
+   "confidence": 0.8,
+   "dex": 129,
+   "habitat": "waters-edge",
+   "humidity": {
+    "max": 1,
+    "min": 0.65,
+    "preferred": 1.0
+   },
+   "light_level_preferred": 0.75,
+   "locomotion_family": "aquatic",
+   "preferred_biomes": [
+    "pond_lake",
+    "river"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Cyprinidae (carp)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "weak swimmer of ponds and rivers",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": {
+    "max": 15.0,
+    "min": 0.0,
+    "preferred": 5.0
+   },
+   "shelter_preferred": 0.5,
+   "species": "magikarp",
+   "temperature_c": {
+    "max": 29.0,
+    "min": 11.0,
+    "preferred": 20.0
+   },
+   "terrain": "shore",
+   "types": [
+    "water"
+   ],
+   "vegetation_density_preferred": 0.5,
+   "water": {
+    "depth_m_max": 8.0,
+    "depth_m_preferred": 3.0,
+    "proximity_preferred": 1.0
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1200.0,
+    "min": 0.0,
+    "preferred": 300.0
+   },
+   "confidence": 0.8,
+   "dex": 130,
+   "habitat": "sea",
+   "humidity": {
+    "max": 1,
+    "min": 0.6,
+    "preferred": 0.95
+   },
+   "light_level_preferred": 0.45,
+   "locomotion_family": "aquatic",
+   "preferred_biomes": [
+    "deep_water",
+    "river",
+    "pond_lake"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Large predatory fish (e.g. Esox, Sphyraena)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "large aquatic predator; deep water",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": {
+    "max": 30.0,
+    "min": 8.0,
+    "preferred": 20.0
+   },
+   "shelter_preferred": 0.34,
+   "species": "gyarados",
+   "temperature_c": {
+    "max": 26.0,
+    "min": 8.0,
+    "preferred": 17.0
+   },
+   "terrain": "open_water",
+   "types": [
+    "water",
+    "flying"
+   ],
+   "vegetation_density_preferred": 0.1,
+   "water": {
+    "depth_m_max": 62.5,
+    "depth_m_preferred": 25.0,
+    "proximity_preferred": 1.0
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 900.0,
+    "min": 0.0,
+    "preferred": 0.0
+   },
+   "confidence": 0.8,
+   "dex": 131,
+   "habitat": "sea",
+   "humidity": {
+    "max": 1,
+    "min": 0.65,
+    "preferred": 1.0
+   },
+   "light_level_preferred": 0.6,
+   "locomotion_family": "aquatic",
+   "preferred_biomes": [
+    "coastal",
+    "deep_water"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Plesiosauria / sea turtles",
+     "Notothenioids (antarctic fish) / freeze-tolerant insects"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "cold-sea transport Pok\u00e9mon; open salt water",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": {
+    "max": 40.0,
+    "min": 23.0,
+    "preferred": 35.0
+   },
+   "shelter_preferred": 0.34,
+   "species": "lapras",
+   "temperature_c": {
+    "max": 21.0,
+    "min": -1.0,
+    "preferred": 10.0
+   },
+   "terrain": "open_water",
+   "types": [
+    "water",
+    "ice"
+   ],
+   "vegetation_density_preferred": 0.1,
+   "water": {
+    "depth_m_max": 37.5,
+    "depth_m_preferred": 15.0,
+    "proximity_preferred": 1.0
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 950.0,
+    "min": 0.0,
+    "preferred": 50.0
+   },
+   "confidence": 0.8,
+   "dex": 132,
+   "habitat": "urban",
+   "humidity": {
+    "max": 0.8,
+    "min": 0.1,
+    "preferred": 0.45
+   },
+   "light_level_preferred": 0.7,
+   "locomotion_family": "amorphous",
+   "preferred_biomes": [
+    "cave",
+    "grassland",
+    "urban_edge"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Amoebozoa / slime moulds"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "amorphous generalist",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.38,
+   "species": "ditto",
+   "temperature_c": {
+    "max": 31.0,
+    "min": 13.0,
+    "preferred": 22.0
+   },
+   "terrain": "urban_edge",
+   "types": [
+    "normal"
+   ],
+   "vegetation_density_preferred": 0.2,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.2
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 950.0,
+    "min": 0.0,
+    "preferred": 50.0
+   },
+   "confidence": 0.8,
+   "dex": 133,
+   "habitat": "urban",
+   "humidity": {
+    "max": 0.8,
+    "min": 0.1,
+    "preferred": 0.45
+   },
+   "light_level_preferred": 0.7,
+   "locomotion_family": "quadrupedal",
+   "preferred_biomes": [
+    "grassland",
+    "temperate_forest"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Small canid/felid mammals"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "adaptable generalist",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.38,
+   "species": "eevee",
+   "temperature_c": {
+    "max": 31.0,
+    "min": 13.0,
+    "preferred": 22.0
+   },
+   "terrain": "urban_edge",
+   "types": [
+    "normal"
+   ],
+   "vegetation_density_preferred": 0.2,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.2
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 950.0,
+    "min": 0.0,
+    "preferred": 50.0
+   },
+   "confidence": 0.8,
+   "dex": 134,
+   "habitat": "urban",
+   "humidity": {
+    "max": 1,
+    "min": 0.35,
+    "preferred": 0.7
+   },
+   "light_level_preferred": 0.7,
+   "locomotion_family": "quadrupedal",
+   "preferred_biomes": [
+    "pond_lake",
+    "river",
+    "coastal"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Lutrinae (otters)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "water eeveelution",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": {
+    "max": 15.0,
+    "min": 0.0,
+    "preferred": 5.0
+   },
+   "shelter_preferred": 0.38,
+   "species": "vaporeon",
+   "temperature_c": {
+    "max": 31.0,
+    "min": 13.0,
+    "preferred": 22.0
+   },
+   "terrain": "urban_edge",
+   "types": [
+    "water"
+   ],
+   "vegetation_density_preferred": 0.2,
+   "water": {
+    "depth_m_max": 10.0,
+    "depth_m_preferred": 4.0,
+    "proximity_preferred": 1.0
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 950.0,
+    "min": 0.0,
+    "preferred": 50.0
+   },
+   "confidence": 0.8,
+   "dex": 135,
+   "habitat": "urban",
+   "humidity": {
+    "max": 0.8,
+    "min": 0.1,
+    "preferred": 0.45
+   },
+   "light_level_preferred": 0.7,
+   "locomotion_family": "quadrupedal",
+   "preferred_biomes": [
+    "grassland",
+    "temperate_forest"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Small canid mammals",
+     "Electrophorus / electric fish"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "electric eeveelution; open ground",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.38,
+   "species": "jolteon",
+   "temperature_c": {
+    "max": 31.0,
+    "min": 13.0,
+    "preferred": 22.0
+   },
+   "terrain": "urban_edge",
+   "types": [
+    "electric"
+   ],
+   "vegetation_density_preferred": 0.2,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.2
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 950.0,
+    "min": 0.0,
+    "preferred": 50.0
+   },
+   "confidence": 0.8,
+   "dex": 136,
+   "habitat": "urban",
+   "humidity": {
+    "max": 0.65,
+    "min": 0,
+    "preferred": 0.3
+   },
+   "light_level_preferred": 0.7,
+   "locomotion_family": "quadrupedal",
+   "preferred_biomes": [
+    "grassland",
+    "volcanic"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Small canid mammals",
+     "Thermogenic organisms (Arum spp., brown adipose tissue)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "fire eeveelution",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.38,
+   "species": "flareon",
+   "temperature_c": {
+    "max": 41.0,
+    "min": 19.0,
+    "preferred": 30.0
+   },
+   "terrain": "urban_edge",
+   "types": [
+    "fire"
+   ],
+   "vegetation_density_preferred": 0.2,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.1
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 950.0,
+    "min": 0.0,
+    "preferred": 50.0
+   },
+   "confidence": 0.8,
+   "dex": 137,
+   "habitat": "urban",
+   "humidity": {
+    "max": 0.8,
+    "min": 0.1,
+    "preferred": 0.45
+   },
+   "light_level_preferred": 0.6,
+   "locomotion_family": "floating",
+   "preferred_biomes": [
+    "urban_edge"
+   ],
+   "provenance": {
+    "analogue_organisms": [],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "artificial digital organism; built environment",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.38,
+   "species": "porygon",
+   "temperature_c": {
+    "max": 31.0,
+    "min": 13.0,
+    "preferred": 22.0
+   },
+   "terrain": "urban_edge",
+   "types": [
+    "normal"
+   ],
+   "vegetation_density_preferred": 0.2,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.2
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1300.0,
+    "min": 0.0,
+    "preferred": 400.0
+   },
+   "confidence": 0.8,
+   "dex": 138,
+   "habitat": "sea",
+   "humidity": {
+    "max": 1,
+    "min": 0.53,
+    "preferred": 0.88
+   },
+   "light_level_preferred": 0.25,
+   "locomotion_family": "multilimbed",
+   "preferred_biomes": [
+    "deep_water",
+    "coastal"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Ammonoidea (ammonites, extinct)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "ancient deep-sea cephalopod analogue",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": {
+    "max": 40.0,
+    "min": 23.0,
+    "preferred": 35.0
+   },
+   "shelter_preferred": 0.3,
+   "species": "omanyte",
+   "temperature_c": {
+    "max": 27.0,
+    "min": 9.0,
+    "preferred": 18.0
+   },
+   "terrain": "open_water",
+   "types": [
+    "rock",
+    "water"
+   ],
+   "vegetation_density_preferred": 0.0,
+   "water": {
+    "depth_m_max": 75.0,
+    "depth_m_preferred": 30.0,
+    "proximity_preferred": 1.0
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1300.0,
+    "min": 0.0,
+    "preferred": 400.0
+   },
+   "confidence": 0.8,
+   "dex": 139,
+   "habitat": "sea",
+   "humidity": {
+    "max": 1,
+    "min": 0.53,
+    "preferred": 0.88
+   },
+   "light_level_preferred": 0.2,
+   "locomotion_family": "multilimbed",
+   "preferred_biomes": [
+    "deep_water",
+    "coastal"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Ammonoidea (ammonites, extinct)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "omanyte line; deep sea",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": {
+    "max": 40.0,
+    "min": 23.0,
+    "preferred": 35.0
+   },
+   "shelter_preferred": 0.3,
+   "species": "omastar",
+   "temperature_c": {
+    "max": 27.0,
+    "min": 9.0,
+    "preferred": 18.0
+   },
+   "terrain": "open_water",
+   "types": [
+    "rock",
+    "water"
+   ],
+   "vegetation_density_preferred": 0.0,
+   "water": {
+    "depth_m_max": 87.5,
+    "depth_m_preferred": 35.0,
+    "proximity_preferred": 1.0
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1300.0,
+    "min": 0.0,
+    "preferred": 400.0
+   },
+   "confidence": 0.8,
+   "dex": 140,
+   "habitat": "sea",
+   "humidity": {
+    "max": 1,
+    "min": 0.53,
+    "preferred": 0.88
+   },
+   "light_level_preferred": 0.6,
+   "locomotion_family": "multilimbed",
+   "preferred_biomes": [
+    "coastal",
+    "deep_water"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Xiphosura (horseshoe crabs)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "ancient shore arthropod analogue",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": {
+    "max": 40.0,
+    "min": 20.0,
+    "preferred": 32.0
+   },
+   "shelter_preferred": 0.3,
+   "species": "kabuto",
+   "temperature_c": {
+    "max": 27.0,
+    "min": 9.0,
+    "preferred": 18.0
+   },
+   "terrain": "open_water",
+   "types": [
+    "rock",
+    "water"
+   ],
+   "vegetation_density_preferred": 0.0,
+   "water": {
+    "depth_m_max": 20.0,
+    "depth_m_preferred": 8.0,
+    "proximity_preferred": 0.95
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1300.0,
+    "min": 0.0,
+    "preferred": 400.0
+   },
+   "confidence": 0.8,
+   "dex": 141,
+   "habitat": "sea",
+   "humidity": {
+    "max": 1,
+    "min": 0.53,
+    "preferred": 0.88
+   },
+   "light_level_preferred": 0.6,
+   "locomotion_family": "bipedal",
+   "preferred_biomes": [
+    "coastal",
+    "wetland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Eurypterida (sea scorpions, extinct)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "kabuto line; shore hunter",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": {
+    "max": 40.0,
+    "min": 18.0,
+    "preferred": 30.0
+   },
+   "shelter_preferred": 0.3,
+   "species": "kabutops",
+   "temperature_c": {
+    "max": 27.0,
+    "min": 9.0,
+    "preferred": 18.0
+   },
+   "terrain": "open_water",
+   "types": [
+    "rock",
+    "water"
+   ],
+   "vegetation_density_preferred": 0.0,
+   "water": {
+    "depth_m_max": 12.5,
+    "depth_m_preferred": 5.0,
+    "proximity_preferred": 0.85
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 2400.0,
+    "min": 800.0,
+    "preferred": 1500.0
+   },
+   "confidence": 0.8,
+   "dex": 142,
+   "habitat": "mountain",
+   "humidity": {
+    "max": 0.6,
+    "min": 0,
+    "preferred": 0.25
+   },
+   "light_level_preferred": 0.88,
+   "locomotion_family": "avian",
+   "preferred_biomes": [
+    "rocky_highland",
+    "coastal"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Pterosauria (pterosaurs, extinct)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "ancient soaring predator; cliffs",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.32,
+   "species": "aerodactyl",
+   "temperature_c": {
+    "max": 29.0,
+    "min": 11.0,
+    "preferred": 20.0
+   },
+   "terrain": "rocky",
+   "types": [
+    "rock",
+    "flying"
+   ],
+   "vegetation_density_preferred": 0.05,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.15
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 2100.0,
+    "min": 500.0,
+    "preferred": 1200.0
+   },
+   "confidence": 0.8,
+   "dex": 143,
+   "habitat": "mountain",
+   "humidity": {
+    "max": 0.75,
+    "min": 0.05,
+    "preferred": 0.4
+   },
+   "light_level_preferred": 0.55,
+   "locomotion_family": "bipedal",
+   "preferred_biomes": [
+    "temperate_forest",
+    "grassland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Ursidae (bears)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "forest sleeper/eater",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.58,
+   "species": "snorlax",
+   "temperature_c": {
+    "max": 29.0,
+    "min": 11.0,
+    "preferred": 20.0
+   },
+   "terrain": "rocky",
+   "types": [
+    "normal"
+   ],
+   "vegetation_density_preferred": 0.7,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.15
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 3100.0,
+    "min": 1500.0,
+    "preferred": 2200.0
+   },
+   "confidence": 0.8,
+   "dex": 144,
+   "habitat": "rare",
+   "humidity": {
+    "max": 0.9,
+    "min": 0.2,
+    "preferred": 0.55
+   },
+   "light_level_preferred": 0.67,
+   "locomotion_family": "avian",
+   "preferred_biomes": [
+    "tundra",
+    "rocky_highland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Notothenioids (antarctic fish) / freeze-tolerant insects",
+     "Large soaring birds"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "ice bird of snowy peaks; cold high altitude",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.5,
+   "species": "articuno",
+   "temperature_c": {
+    "max": 3.0,
+    "min": -19.0,
+    "preferred": -8.0
+   },
+   "terrain": "mixed",
+   "types": [
+    "ice",
+    "flying"
+   ],
+   "vegetation_density_preferred": 0.5,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.4
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 2700.0,
+    "min": 1100.0,
+    "preferred": 1800.0
+   },
+   "confidence": 0.8,
+   "dex": 145,
+   "habitat": "rare",
+   "humidity": {
+    "max": 0.95,
+    "min": 0.25,
+    "preferred": 0.6
+   },
+   "light_level_preferred": 0.67,
+   "locomotion_family": "avian",
+   "preferred_biomes": [
+    "rocky_highland",
+    "grassland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Electrophorus / electric fish",
+     "Large soaring birds"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "storm bird; high exposed perches",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.5,
+   "species": "zapdos",
+   "temperature_c": {
+    "max": 27.0,
+    "min": 9.0,
+    "preferred": 18.0
+   },
+   "terrain": "mixed",
+   "types": [
+    "electric",
+    "flying"
+   ],
+   "vegetation_density_preferred": 0.5,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.4
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1600.0,
+    "min": 0.0,
+    "preferred": 700.0
+   },
+   "confidence": 0.8,
+   "dex": 146,
+   "habitat": "rare",
+   "humidity": {
+    "max": 0.55,
+    "min": 0,
+    "preferred": 0.2
+   },
+   "light_level_preferred": 0.67,
+   "locomotion_family": "avian",
+   "preferred_biomes": [
+    "volcanic",
+    "rocky_highland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Large soaring birds",
+     "Thermogenic organisms (Arum spp., brown adipose tissue)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "fire bird of volcanic vents",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.5,
+   "species": "moltres",
+   "temperature_c": {
+    "max": 49.0,
+    "min": 27.0,
+    "preferred": 38.0
+   },
+   "terrain": "mixed",
+   "types": [
+    "fire",
+    "flying"
+   ],
+   "vegetation_density_preferred": 0.5,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.0
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1420.0,
+    "min": 0.0,
+    "preferred": 520.0
+   },
+   "confidence": 0.8,
+   "dex": 147,
+   "habitat": "waters-edge",
+   "humidity": {
+    "max": 1,
+    "min": 0.4,
+    "preferred": 0.75
+   },
+   "light_level_preferred": 0.75,
+   "locomotion_family": "serpentine",
+   "preferred_biomes": [
+    "pond_lake",
+    "river"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Anguilliformes (eels) / sea snakes",
+     "No biological analogue (dragon)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "lake-dwelling dragon juvenile",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": {
+    "max": 12.0,
+    "min": 0.0,
+    "preferred": 2.0
+   },
+   "shelter_preferred": 0.5,
+   "species": "dratini",
+   "temperature_c": {
+    "max": 29.0,
+    "min": 11.0,
+    "preferred": 20.0
+   },
+   "terrain": "shore",
+   "types": [
+    "dragon"
+   ],
+   "vegetation_density_preferred": 0.5,
+   "water": {
+    "depth_m_max": 15.0,
+    "depth_m_preferred": 6.0,
+    "proximity_preferred": 0.95
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1420.0,
+    "min": 0.0,
+    "preferred": 520.0
+   },
+   "confidence": 0.8,
+   "dex": 148,
+   "habitat": "waters-edge",
+   "humidity": {
+    "max": 1,
+    "min": 0.4,
+    "preferred": 0.75
+   },
+   "light_level_preferred": 0.75,
+   "locomotion_family": "serpentine",
+   "preferred_biomes": [
+    "pond_lake",
+    "river",
+    "coastal"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Anguilliformes (eels) / sea snakes",
+     "No biological analogue (dragon)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "dratini line",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": {
+    "max": 15.0,
+    "min": 0.0,
+    "preferred": 5.0
+   },
+   "shelter_preferred": 0.5,
+   "species": "dragonair",
+   "temperature_c": {
+    "max": 29.0,
+    "min": 11.0,
+    "preferred": 20.0
+   },
+   "terrain": "shore",
+   "types": [
+    "dragon"
+   ],
+   "vegetation_density_preferred": 0.5,
+   "water": {
+    "depth_m_max": 20.0,
+    "depth_m_preferred": 8.0,
+    "proximity_preferred": 0.9
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1900.0,
+    "min": 300.0,
+    "preferred": 1000.0
+   },
+   "confidence": 0.8,
+   "dex": 149,
+   "habitat": "waters-edge",
+   "humidity": {
+    "max": 1,
+    "min": 0.4,
+    "preferred": 0.75
+   },
+   "light_level_preferred": 0.82,
+   "locomotion_family": "bipedal",
+   "preferred_biomes": [
+    "coastal",
+    "rocky_highland",
+    "grassland"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Pterosauria (pterosaurs)",
+     "No biological analogue (dragon)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "sea-crossing dragon; coast + highland",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": {
+    "max": 12.0,
+    "min": 0.0,
+    "preferred": 2.0
+   },
+   "shelter_preferred": 0.5,
+   "species": "dragonite",
+   "temperature_c": {
+    "max": 29.0,
+    "min": 11.0,
+    "preferred": 20.0
+   },
+   "terrain": "shore",
+   "types": [
+    "dragon",
+    "flying"
+   ],
+   "vegetation_density_preferred": 0.5,
+   "water": {
+    "depth_m_max": 6.5,
+    "depth_m_preferred": 1.5,
+    "proximity_preferred": 0.7
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1300.0,
+    "min": 0.0,
+    "preferred": 400.0
+   },
+   "confidence": 0.8,
+   "dex": 150,
+   "habitat": "rare",
+   "humidity": {
+    "max": 0.95,
+    "min": 0.25,
+    "preferred": 0.6
+   },
+   "light_level_preferred": 0.2,
+   "locomotion_family": "bipedal",
+   "preferred_biomes": [
+    "cave",
+    "rocky_highland"
+   ],
+   "provenance": {
+    "analogue_organisms": [],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "solitary cave dweller portrayal",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.5,
+   "species": "mewtwo",
+   "temperature_c": {
+    "max": 29.0,
+    "min": 11.0,
+    "preferred": 20.0
+   },
+   "terrain": "mixed",
+   "types": [
+    "psychic"
+   ],
+   "vegetation_density_preferred": 0.5,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.4
+   }
+  },
+  {
+   "altitude_m": {
+    "max": 1300.0,
+    "min": 0.0,
+    "preferred": 400.0
+   },
+   "confidence": 0.8,
+   "dex": 151,
+   "habitat": "rare",
+   "humidity": {
+    "max": 1,
+    "min": 0.45,
+    "preferred": 0.8
+   },
+   "light_level_preferred": 0.6,
+   "locomotion_family": "floating",
+   "preferred_biomes": [
+    "canopy",
+    "temperate_forest"
+   ],
+   "provenance": {
+    "analogue_organisms": [
+     "Pluripotent stem cells",
+     "Corvidae / cephalopods (cognition analogues)"
+    ],
+    "classification": "evidence_derived_model_parameters_not_canon",
+    "method": "curated_override+derivation",
+    "rationale": "jungle canopy portrayal",
+    "sources": [
+     "seed_benchmarks.json types/habitat/analogues",
+     "model_registry.json locomotion",
+     "curated portrayal override"
+    ]
+   },
+   "salinity_ppt": null,
+   "shelter_preferred": 0.66,
+   "species": "mew",
+   "temperature_c": {
+    "max": 34.0,
+    "min": 16.0,
+    "preferred": 25.0
+   },
+   "terrain": "mixed",
+   "types": [
+    "psychic"
+   ],
+   "vegetation_density_preferred": 0.9,
+   "water": {
+    "depth_m_max": 5.0,
+    "depth_m_preferred": 0.0,
+    "proximity_preferred": 0.4
+   }
+  }
+ ],
+ "schema": "pokebio.niche_profiles/1"
+}

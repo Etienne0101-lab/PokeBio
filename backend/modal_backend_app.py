@@ -632,6 +632,15 @@ def _build_model(prior_agents: list[dict[str, Any]], solar: dict[str, Any],
     except ValueError:
         learning_fraction = 0.5
     learning_fraction = max(0.0, min(1.0, learning_fraction))
+    # Virtual-environment compartments (2026-12-12): feature-
+    # detected and env-gated, DEFAULT OFF so the living persistent
+    # world is untouched until Stephen flips
+    # POKEBIO_AUTOMATION_ENVIRONMENTS=1. When on, compartment state
+    # persists via dynamics.environment (additive schema) and
+    # restores boundary-safely like the trait ledger.
+    environments_enabled = os.environ.get(
+        "POKEBIO_AUTOMATION_ENVIRONMENTS", "0").strip().lower() in (
+            "1", "true", "yes", "on")
     for name, value in (
         ("autopoiesis", True),
         ("evolution", True),
@@ -652,6 +661,7 @@ def _build_model(prior_agents: list[dict[str, Any]], solar: dict[str, Any],
         ("phase", solar["phase"]),
         ("light_level", solar["light_level"]),
         ("solar_phase", solar["phase"]),
+        ("environments", environments_enabled),
     ):
         if name in params:
             kwargs[name] = value
@@ -1145,7 +1155,188 @@ def api():
         sys.path.insert(0, BACKEND_DIR)
     _volume_sync("reload")
     from app.main import app as fastapi_app
+    # On-demand compartment generation: register the decimation
+    # spawn trigger + Volume sync hooks with the orchestration
+    # service. Automation/ledger/persistence paths are untouched.
+    try:
+        from app.services import environment_orchestration as _orch
+        _orch.set_decimation_trigger(
+            lambda biome, world_id: decimate_compartment.spawn(
+                biome, world_id))
+        _orch.set_volume_sync(
+            lambda: _volume_sync("commit"),
+            lambda: _volume_sync("reload"))
+    except Exception as exc:  # noqa: BLE001 - API must still serve
+        print(json.dumps({"event": "orchestration_hook_warning",
+                          "error": str(exc)}))
     return fastapi_app
+
+
+# ---------------------------------------------------------------------------
+# Compartment decimation (on-demand generation completion pipeline)
+#
+# Decimation site decision (2026-12-12): dedicated Modal CPU
+# function. The API container (0.5 CPU / 1 GiB) must never decimate
+# a ~310 MB scene in the request path, and the GPU WorldForge app
+# stays untouched. This function mounts the worker Volume directly
+# (no 310 MB HTTP transfer), runs the proven gltf-transform
+# weld -> simplify (phone profile 0.12/0.0015) -> meshopt pipeline,
+# writes scene-web.glb beside scene.glb, and promotes the registry
+# state entry to live with measured stats. Spawned by the API when
+# a generation job reports ready; idempotent if scene-web.glb
+# already exists. CPU-only, scales to zero, no cron.
+# ---------------------------------------------------------------------------
+
+WORLDFORGE_VOLUME_NAME = "hunyuanworld-cache"
+WORLDFORGE_MOUNT = "/cache"
+DECIMATE_IMAGE = (
+    modal.Image.from_registry("node:20-bookworm-slim", add_python="3.11")
+    .run_commands("npm install -g @gltf-transform/cli@4.5.1")
+    .env(RUNTIME_ENV)
+    .add_local_dir(
+        str(_LOCAL_BACKEND_DIR),
+        remote_path=BACKEND_DIR,
+        ignore=[
+            "data/pokeapi_cache.db",
+            "**/__pycache__/**",
+            "*.pyc",
+            "tests/**",
+            "scripts/**",
+            "db/**",
+        ],
+    )
+)
+WORLDFORGE_VOLUME = modal.Volume.from_name(WORLDFORGE_VOLUME_NAME)
+
+
+def _inspect_glb(path: Path) -> dict[str, Any]:
+    """Header + JSON-chunk stats without loading geometry."""
+    import struct
+    with path.open("rb") as fh:
+        head = fh.read(20)
+        if head[:4] != b"glTF":
+            raise ValueError(f"{path} is not a GLB (bad magic)")
+        clen = struct.unpack("<I", head[12:16])[0]
+        gltf = json.loads(fh.read(clen))
+    tris = verts = 0
+    for mesh in gltf.get("meshes", []):
+        for prim in mesh.get("primitives", []):
+            pos = gltf["accessors"][prim["attributes"]["POSITION"]]
+            verts += pos["count"]
+            if "indices" in prim:
+                tris += gltf["accessors"][prim["indices"]]["count"] // 3
+            else:
+                tris += pos["count"] // 3
+    return {"bytes": path.stat().st_size, "vertices": verts,
+            "triangles": tris,
+            "extensions_used": gltf.get("extensionsUsed", [])}
+
+
+def _update_env_state(biome: str, **fields: Any) -> None:
+    """Promote/fail a compartment in the orchestration state file."""
+    state_path = Path(STATE_MOUNT) / "environment_assets_state.json"
+    try:
+        state = json.loads(state_path.read_text())
+    except Exception:
+        state = {"schema": "pokebio.environment_assets_state/1",
+                 "entries": {}, "audit": []}
+    entry = state.setdefault("entries", {}).setdefault(biome, {})
+    entry.update(fields)
+    entry["updated_at"] = datetime.now(timezone.utc).isoformat()
+    state.setdefault("audit", []).append({
+        "at": entry["updated_at"], "biome": biome,
+        "action": fields.get("status", "decimation_update"),
+        "job_id": entry.get("job_id"), "source": "decimate_function",
+        "estimated_cost_usd": 0.59, "detail": fields.get("failure_reason"),
+    })
+    _atomic_write_json(state_path, state)
+
+
+@APP.function(
+    image=DECIMATE_IMAGE,
+    volumes={STATE_MOUNT: STATE_VOLUME,
+             WORLDFORGE_MOUNT: WORLDFORGE_VOLUME},
+    env=RUNTIME_ENV,
+    cpu=2.0,
+    memory=8192,
+    timeout=1800,
+    scaledown_window=10,
+    max_containers=2,
+)
+def decimate_compartment(biome: str, world_id: str) -> dict[str, Any]:
+    """Miniaturize scene.glb -> scene-web.glb; promote entry to live."""
+    import subprocess
+    import tempfile
+    _volume_sync("reload")
+    try:
+        WORLDFORGE_VOLUME.reload()
+    except Exception:
+        pass
+    world_dir = Path(WORLDFORGE_MOUNT) / "jobs" / world_id
+    src = world_dir / "scene.glb"
+    out = world_dir / "scene-web.glb"
+    try:
+        if not src.is_file():
+            raise FileNotFoundError(f"scene.glb not on Volume: {src}")
+        before = _inspect_glb(src)
+        if out.is_file():
+            after = _inspect_glb(out)
+            note = "scene-web.glb already present; promoted as-is"
+        else:
+            with tempfile.TemporaryDirectory() as td:
+                welded = Path(td) / "welded.glb"
+                simplified = Path(td) / "simplified.glb"
+                tmp_out = Path(td) / "scene-web.glb"
+                for cmd in (
+                    ["gltf-transform", "weld", str(src), str(welded)],
+                    ["gltf-transform", "simplify", str(welded),
+                     str(simplified), "--ratio", "0.12",
+                     "--error", "0.0015"],
+                    ["gltf-transform", "meshopt", str(simplified),
+                     str(tmp_out)],
+                ):
+                    subprocess.run(cmd, check=True,
+                                   capture_output=True, text=True)
+                after = _inspect_glb(tmp_out)
+                if "EXT_meshopt_compression" not in \
+                        after["extensions_used"]:
+                    raise RuntimeError(
+                        "output missing EXT_meshopt_compression")
+                if after["bytes"] >= before["bytes"]:
+                    raise RuntimeError("decimation did not shrink asset")
+                tmp_out.replace(out)
+            note = "decimated phone profile 0.12/0.0015"
+        panorama = world_dir / "panorama.png"
+        stats = {
+            "source_bytes": before["bytes"],
+            "web_bytes": after["bytes"],
+            "source_triangles": before["triangles"],
+            "web_triangles": after["triangles"],
+            "source_vertices": before["vertices"],
+            "web_vertices": after["vertices"],
+        }
+        if panorama.is_file():
+            stats["panorama_bytes"] = panorama.stat().st_size
+        proxy = f"/api/v1/worldforge/generated/worlds/{world_id}/assets"
+        _update_env_state(
+            biome, status="live", source_world_id=world_id,
+            stats=stats, failure_reason=None,
+            assets={"scene_glb": f"{proxy}/scene.glb",
+                    "scene_web_glb": f"{proxy}/scene-web.glb",
+                    "panorama": f"{proxy}/panorama.png"})
+        try:
+            WORLDFORGE_VOLUME.commit()
+        except Exception:
+            pass
+        _volume_sync("commit")
+        return {"biome": biome, "world_id": world_id, "status": "live",
+                "stats": stats, "note": note}
+    except Exception as exc:  # noqa: BLE001 - recorded in state
+        _update_env_state(biome, status="failed",
+                          failure_reason=f"decimation: {exc}")
+        _volume_sync("commit")
+        return {"biome": biome, "world_id": world_id,
+                "status": "failed", "error": str(exc)}
 
 
 @APP.function(

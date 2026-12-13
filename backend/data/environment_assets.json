@@ -1,0 +1,588 @@
+{
+  "schema": "pokebio.environment_assets/1",
+  "asset_policy": "generated scenes served via same-origin proxy; binaries never bundled in repo; FLUX panorama stage non-commercial (see docs)",
+  "biomes": [
+    {
+      "biome": "canopy",
+      "name": "Forest Canopy",
+      "status": "spec_only",
+      "prompt_spec": {
+        "prompt": "interlocking branches and leaf platforms high above the ground, dense sunlit treetops, epiphytes and hanging moss, small rain pools cupped in giant leaves, bright midday sunlight, palette of sunlit green, sky blue, warm amber, 360 degree equirectangular panorama, seamless horizon, no characters, no text, naturalistic stylized 3D environment",
+        "style": "naturalistic stylized, vertex-colour friendly, readable silhouettes at miniature scale",
+        "conditions": {
+          "temperature_c": 25.0,
+          "humidity": 0.85,
+          "precipitation": 0.8,
+          "light_level": 1.0,
+          "water_available": 0.5,
+          "vegetation_density": 0.9
+        },
+        "palette": [
+          "sunlit green",
+          "sky blue",
+          "warm amber"
+        ]
+      },
+      "source_world_id": null,
+      "assets": {
+        "scene_glb": null,
+        "scene_web_glb": null,
+        "panorama": null
+      },
+      "decimation": {
+        "profile": "phone",
+        "ratio": 0.12,
+        "error": 0.0015,
+        "tool": "gltf-transform weld/simplify/meshopt"
+      },
+      "stats": null,
+      "provenance": {
+        "source": "spec derived from biome conditions; not yet generated",
+        "licence_class": "generated_development",
+        "notes": "Generation requires Stephen's per-job approval."
+      }
+    },
+    {
+      "biome": "cave",
+      "name": "Cavern",
+      "status": "spec_only",
+      "prompt_spec": {
+        "prompt": "vast underground cavern with stalactites and crystal formations, glowing fungi and moss patches, a still underground lake reflecting crystal light, near-darkness lit by bioluminescent accents, palette of dark stone, crystal violet, fungal teal, amber glow, 360 degree equirectangular panorama, seamless horizon, no characters, no text, naturalistic stylized 3D environment",
+        "style": "naturalistic stylized, vertex-colour friendly, readable silhouettes at miniature scale",
+        "conditions": {
+          "temperature_c": 12.0,
+          "humidity": 0.85,
+          "precipitation": 0.0,
+          "light_level": 0.1,
+          "water_available": 0.5,
+          "vegetation_density": 0.1
+        },
+        "palette": [
+          "dark stone",
+          "crystal violet",
+          "fungal teal",
+          "amber glow"
+        ]
+      },
+      "source_world_id": null,
+      "assets": {
+        "scene_glb": null,
+        "scene_web_glb": null,
+        "panorama": null
+      },
+      "decimation": {
+        "profile": "phone",
+        "ratio": 0.12,
+        "error": 0.0015,
+        "tool": "gltf-transform weld/simplify/meshopt"
+      },
+      "stats": null,
+      "provenance": {
+        "source": "spec derived from biome conditions; not yet generated",
+        "licence_class": "generated_development",
+        "notes": "Generation requires Stephen's per-job approval."
+      }
+    },
+    {
+      "biome": "coastal",
+      "name": "Coastal Shore",
+      "status": "spec_only",
+      "prompt_spec": {
+        "prompt": "sandy beach with tide pools and weathered rocks, dune grass and low salt-tolerant shrubs, gentle ocean surf and clear tide pools, warm daylight, palette of sand, seafoam, ocean blue, driftwood grey, 360 degree equirectangular panorama, seamless horizon, no characters, no text, naturalistic stylized 3D environment",
+        "style": "naturalistic stylized, vertex-colour friendly, readable silhouettes at miniature scale",
+        "conditions": {
+          "temperature_c": 19.0,
+          "humidity": 0.7,
+          "precipitation": 0.5,
+          "light_level": 0.7,
+          "water_available": 0.9,
+          "vegetation_density": 0.3
+        },
+        "palette": [
+          "sand",
+          "seafoam",
+          "ocean blue",
+          "driftwood grey"
+        ]
+      },
+      "source_world_id": null,
+      "assets": {
+        "scene_glb": null,
+        "scene_web_glb": null,
+        "panorama": null
+      },
+      "decimation": {
+        "profile": "phone",
+        "ratio": 0.12,
+        "error": 0.0015,
+        "tool": "gltf-transform weld/simplify/meshopt"
+      },
+      "stats": null,
+      "provenance": {
+        "source": "spec derived from biome conditions; not yet generated",
+        "licence_class": "generated_development",
+        "notes": "Generation requires Stephen's per-job approval."
+      }
+    },
+    {
+      "biome": "deep_water",
+      "name": "Deep Water",
+      "status": "spec_only",
+      "prompt_spec": {
+        "prompt": "underwater rock formations and sandy seabed, kelp forests, coral clusters and sea fans, deep blue open water with god rays from the surface, dim ambient glow, palette of deep blue, teal, coral orange, kelp green, 360 degree equirectangular panorama, seamless horizon, no characters, no text, naturalistic stylized 3D environment",
+        "style": "naturalistic stylized, vertex-colour friendly, readable silhouettes at miniature scale",
+        "conditions": {
+          "temperature_c": 8.0,
+          "humidity": 1.0,
+          "precipitation": 0.0,
+          "light_level": 0.25,
+          "water_available": 1.0,
+          "vegetation_density": 0.3
+        },
+        "palette": [
+          "deep blue",
+          "teal",
+          "coral orange",
+          "kelp green"
+        ]
+      },
+      "source_world_id": null,
+      "assets": {
+        "scene_glb": null,
+        "scene_web_glb": null,
+        "panorama": null
+      },
+      "decimation": {
+        "profile": "phone",
+        "ratio": 0.12,
+        "error": 0.0015,
+        "tool": "gltf-transform weld/simplify/meshopt"
+      },
+      "stats": null,
+      "provenance": {
+        "source": "spec derived from biome conditions; not yet generated",
+        "licence_class": "generated_development",
+        "notes": "Generation requires Stephen's per-job approval."
+      }
+    },
+    {
+      "biome": "desert",
+      "name": "Desert Dunes",
+      "status": "spec_only",
+      "prompt_spec": {
+        "prompt": "sweeping sand dunes with rocky outcrops, saguaro cacti, dry shrubs and a small oasis palm cluster, a tiny oasis pool ringed by palms, bright midday sunlight, palette of dune gold, terracotta, cactus green, pale sky, 360 degree equirectangular panorama, seamless horizon, no characters, no text, naturalistic stylized 3D environment",
+        "style": "naturalistic stylized, vertex-colour friendly, readable silhouettes at miniature scale",
+        "conditions": {
+          "temperature_c": 34.0,
+          "humidity": 0.1,
+          "precipitation": 0.05,
+          "light_level": 1.0,
+          "water_available": 0.1,
+          "vegetation_density": 0.1
+        },
+        "palette": [
+          "dune gold",
+          "terracotta",
+          "cactus green",
+          "pale sky"
+        ]
+      },
+      "source_world_id": null,
+      "assets": {
+        "scene_glb": null,
+        "scene_web_glb": null,
+        "panorama": null
+      },
+      "decimation": {
+        "profile": "phone",
+        "ratio": 0.12,
+        "error": 0.0015,
+        "tool": "gltf-transform weld/simplify/meshopt"
+      },
+      "stats": null,
+      "provenance": {
+        "source": "spec derived from biome conditions; not yet generated",
+        "licence_class": "generated_development",
+        "notes": "Generation requires Stephen's per-job approval."
+      }
+    },
+    {
+      "biome": "grassland",
+      "name": "Grassland Meadow",
+      "status": "live",
+      "prompt_spec": {
+        "prompt": "open rolling meadow with gentle hills, tall grass, wildflowers and scattered pine trees, a small still pond reflecting the sky, warm daylight, palette of lush green, sky blue, wildflower yellow, white, 360 degree equirectangular panorama, seamless horizon, no characters, no text, naturalistic stylized 3D environment",
+        "style": "naturalistic stylized, vertex-colour friendly, readable silhouettes at miniature scale",
+        "conditions": {
+          "temperature_c": 22.0,
+          "humidity": 0.4,
+          "precipitation": 0.4,
+          "light_level": 0.8,
+          "water_available": 0.4,
+          "vegetation_density": 0.5
+        },
+        "palette": [
+          "lush green",
+          "sky blue",
+          "wildflower yellow",
+          "white"
+        ]
+      },
+      "source_world_id": "hw-24dbc464315e",
+      "assets": {
+        "scene_glb": "/api/v1/worldforge/generated/worlds/hw-24dbc464315e/assets/scene.glb",
+        "scene_web_glb": "/api/v1/worldforge/generated/worlds/hw-24dbc464315e/assets/scene-web.glb",
+        "panorama": "/api/v1/worldforge/generated/worlds/hw-24dbc464315e/assets/panorama.png"
+      },
+      "decimation": {
+        "profile": "phone",
+        "ratio": 0.12,
+        "error": 0.0015,
+        "tool": "gltf-transform weld/simplify/meshopt"
+      },
+      "stats": {
+        "source_bytes": 325588728,
+        "web_bytes": 7373272,
+        "panorama_bytes": 2753536,
+        "source_triangles": 16365768,
+        "web_triangles": 1963695,
+        "source_vertices": 8074800,
+        "web_vertices": 873272,
+        "bounds_m": 29.4
+      },
+      "provenance": {
+        "source": "HunyuanWorld-1.0 via WorldForge worker (Modal A100-40GB)",
+        "licence_class": "generated_development",
+        "notes": "Job wfjob-b2c1531365f4, 1014s. FLUX.1-dev panorama stage is non-commercial-licensed; see docs/ENVIRONMENT_ASSETS.md."
+      }
+    },
+    {
+      "biome": "pond",
+      "name": "Freshwater Pond",
+      "status": "spec_only",
+      "prompt_spec": {
+        "prompt": "soft grassy banks sloping into calm water, reeds, lily pads and overhanging willow branches, a calm reflective pond with visible shallow bottom, warm daylight, palette of pond blue, reed green, sand, willow silver, 360 degree equirectangular panorama, seamless horizon, no characters, no text, naturalistic stylized 3D environment",
+        "style": "naturalistic stylized, vertex-colour friendly, readable silhouettes at miniature scale",
+        "conditions": {
+          "temperature_c": 16.0,
+          "humidity": 0.8,
+          "precipitation": 0.5,
+          "light_level": 0.7,
+          "water_available": 1.0,
+          "vegetation_density": 0.4
+        },
+        "palette": [
+          "pond blue",
+          "reed green",
+          "sand",
+          "willow silver"
+        ]
+      },
+      "source_world_id": null,
+      "assets": {
+        "scene_glb": null,
+        "scene_web_glb": null,
+        "panorama": null
+      },
+      "decimation": {
+        "profile": "phone",
+        "ratio": 0.12,
+        "error": 0.0015,
+        "tool": "gltf-transform weld/simplify/meshopt"
+      },
+      "stats": null,
+      "provenance": {
+        "source": "spec derived from biome conditions; not yet generated",
+        "licence_class": "generated_development",
+        "notes": "Generation requires Stephen's per-job approval."
+      }
+    },
+    {
+      "biome": "river",
+      "name": "Riverbank",
+      "status": "spec_only",
+      "prompt_spec": {
+        "prompt": "pebbly riverbank with smooth boulders and rapids, alder trees, grasses and moss-covered stones, a fast clear river with white-water riffles, warm daylight, palette of river blue, stone grey, alder green, foam white, 360 degree equirectangular panorama, seamless horizon, no characters, no text, naturalistic stylized 3D environment",
+        "style": "naturalistic stylized, vertex-colour friendly, readable silhouettes at miniature scale",
+        "conditions": {
+          "temperature_c": 15.0,
+          "humidity": 0.8,
+          "precipitation": 0.6,
+          "light_level": 0.7,
+          "water_available": 1.0,
+          "vegetation_density": 0.5
+        },
+        "palette": [
+          "river blue",
+          "stone grey",
+          "alder green",
+          "foam white"
+        ]
+      },
+      "source_world_id": null,
+      "assets": {
+        "scene_glb": null,
+        "scene_web_glb": null,
+        "panorama": null
+      },
+      "decimation": {
+        "profile": "phone",
+        "ratio": 0.12,
+        "error": 0.0015,
+        "tool": "gltf-transform weld/simplify/meshopt"
+      },
+      "stats": null,
+      "provenance": {
+        "source": "spec derived from biome conditions; not yet generated",
+        "licence_class": "generated_development",
+        "notes": "Generation requires Stephen's per-job approval."
+      }
+    },
+    {
+      "biome": "rocky_highland",
+      "name": "Rocky Highland",
+      "status": "spec_only",
+      "prompt_spec": {
+        "prompt": "craggy mountain slopes with scree and cliff faces, hardy pines, alpine grasses and lichen-covered rock, a thin mountain waterfall into a rocky pool, warm daylight, palette of slate grey, pine green, snow white, rust, 360 degree equirectangular panorama, seamless horizon, no characters, no text, naturalistic stylized 3D environment",
+        "style": "naturalistic stylized, vertex-colour friendly, readable silhouettes at miniature scale",
+        "conditions": {
+          "temperature_c": 8.0,
+          "humidity": 0.5,
+          "precipitation": 0.5,
+          "light_level": 0.6,
+          "water_available": 0.3,
+          "vegetation_density": 0.3
+        },
+        "palette": [
+          "slate grey",
+          "pine green",
+          "snow white",
+          "rust"
+        ]
+      },
+      "source_world_id": null,
+      "assets": {
+        "scene_glb": null,
+        "scene_web_glb": null,
+        "panorama": null
+      },
+      "decimation": {
+        "profile": "phone",
+        "ratio": 0.12,
+        "error": 0.0015,
+        "tool": "gltf-transform weld/simplify/meshopt"
+      },
+      "stats": null,
+      "provenance": {
+        "source": "spec derived from biome conditions; not yet generated",
+        "licence_class": "generated_development",
+        "notes": "Generation requires Stephen's per-job approval."
+      }
+    },
+    {
+      "biome": "temperate_forest",
+      "name": "Temperate Forest",
+      "status": "spec_only",
+      "prompt_spec": {
+        "prompt": "gently rolling forest floor with mossy rocks and a winding dirt path, tall oak and pine trees, ferns and underbrush, a narrow clear stream between the trees, warm daylight, palette of deep green, moss, warm brown, soft gold, 360 degree equirectangular panorama, seamless horizon, no characters, no text, naturalistic stylized 3D environment",
+        "style": "naturalistic stylized, vertex-colour friendly, readable silhouettes at miniature scale",
+        "conditions": {
+          "temperature_c": 18.0,
+          "humidity": 0.6,
+          "precipitation": 0.5,
+          "light_level": 0.7,
+          "water_available": 0.7,
+          "vegetation_density": 0.8
+        },
+        "palette": [
+          "deep green",
+          "moss",
+          "warm brown",
+          "soft gold"
+        ]
+      },
+      "source_world_id": null,
+      "assets": {
+        "scene_glb": null,
+        "scene_web_glb": null,
+        "panorama": null
+      },
+      "decimation": {
+        "profile": "phone",
+        "ratio": 0.12,
+        "error": 0.0015,
+        "tool": "gltf-transform weld/simplify/meshopt"
+      },
+      "stats": null,
+      "provenance": {
+        "source": "spec derived from biome conditions; not yet generated",
+        "licence_class": "generated_development",
+        "notes": "Generation requires Stephen's per-job approval."
+      }
+    },
+    {
+      "biome": "tropical_rainforest",
+      "name": "Tropical Rainforest",
+      "status": "spec_only",
+      "prompt_spec": {
+        "prompt": "dense jungle floor with buttress roots and fallen logs, towering kapok trees, broad-leaf plants and hanging vines, a slow muddy river with lily pads, warm daylight, palette of emerald, lime, teal shadow, orchid pink, 360 degree equirectangular panorama, seamless horizon, no characters, no text, naturalistic stylized 3D environment",
+        "style": "naturalistic stylized, vertex-colour friendly, readable silhouettes at miniature scale",
+        "conditions": {
+          "temperature_c": 27.0,
+          "humidity": 0.9,
+          "precipitation": 0.9,
+          "light_level": 0.8,
+          "water_available": 0.9,
+          "vegetation_density": 0.9
+        },
+        "palette": [
+          "emerald",
+          "lime",
+          "teal shadow",
+          "orchid pink"
+        ]
+      },
+      "source_world_id": null,
+      "assets": {
+        "scene_glb": null,
+        "scene_web_glb": null,
+        "panorama": null
+      },
+      "decimation": {
+        "profile": "phone",
+        "ratio": 0.12,
+        "error": 0.0015,
+        "tool": "gltf-transform weld/simplify/meshopt"
+      },
+      "stats": null,
+      "provenance": {
+        "source": "spec derived from biome conditions; not yet generated",
+        "licence_class": "generated_development",
+        "notes": "Generation requires Stephen's per-job approval."
+      }
+    },
+    {
+      "biome": "tundra",
+      "name": "Snow Tundra",
+      "status": "spec_only",
+      "prompt_spec": {
+        "prompt": "snow-covered plains with frozen hummocks and ice sheets, stunted spruce, lichen and frost-covered shrubs, a partially frozen lake with cracked ice, soft diffused light, palette of snow white, ice blue, spruce green, dawn pink, 360 degree equirectangular panorama, seamless horizon, no characters, no text, naturalistic stylized 3D environment",
+        "style": "naturalistic stylized, vertex-colour friendly, readable silhouettes at miniature scale",
+        "conditions": {
+          "temperature_c": -5.0,
+          "humidity": 0.7,
+          "precipitation": 0.4,
+          "light_level": 0.5,
+          "water_available": 0.4,
+          "vegetation_density": 0.2
+        },
+        "palette": [
+          "snow white",
+          "ice blue",
+          "spruce green",
+          "dawn pink"
+        ]
+      },
+      "source_world_id": null,
+      "assets": {
+        "scene_glb": null,
+        "scene_web_glb": null,
+        "panorama": null
+      },
+      "decimation": {
+        "profile": "phone",
+        "ratio": 0.12,
+        "error": 0.0015,
+        "tool": "gltf-transform weld/simplify/meshopt"
+      },
+      "stats": null,
+      "provenance": {
+        "source": "spec derived from biome conditions; not yet generated",
+        "licence_class": "generated_development",
+        "notes": "Generation requires Stephen's per-job approval."
+      }
+    },
+    {
+      "biome": "volcanic",
+      "name": "Volcanic Field",
+      "status": "spec_only",
+      "prompt_spec": {
+        "prompt": "black basalt plains with cracked lava crust, sparse charred shrubs and ash-dusted rock, a glowing lava stream between basalt columns, warm daylight, palette of basalt black, lava orange, ash grey, ember red, 360 degree equirectangular panorama, seamless horizon, no characters, no text, naturalistic stylized 3D environment",
+        "style": "naturalistic stylized, vertex-colour friendly, readable silhouettes at miniature scale",
+        "conditions": {
+          "temperature_c": 38.0,
+          "humidity": 0.15,
+          "precipitation": 0.05,
+          "light_level": 0.7,
+          "water_available": 0.05,
+          "vegetation_density": 0.05
+        },
+        "palette": [
+          "basalt black",
+          "lava orange",
+          "ash grey",
+          "ember red"
+        ]
+      },
+      "source_world_id": null,
+      "assets": {
+        "scene_glb": null,
+        "scene_web_glb": null,
+        "panorama": null
+      },
+      "decimation": {
+        "profile": "phone",
+        "ratio": 0.12,
+        "error": 0.0015,
+        "tool": "gltf-transform weld/simplify/meshopt"
+      },
+      "stats": null,
+      "provenance": {
+        "source": "spec derived from biome conditions; not yet generated",
+        "licence_class": "generated_development",
+        "notes": "Generation requires Stephen's per-job approval."
+      }
+    },
+    {
+      "biome": "wetland",
+      "name": "Wetland Marsh",
+      "status": "spec_only",
+      "prompt_spec": {
+        "prompt": "soggy marshland with muddy banks and reed beds, cattails, reeds, mangrove roots and water lilies, shallow brackish pools and winding channels, warm daylight, palette of sage green, mud brown, mist grey, pale blue, 360 degree equirectangular panorama, seamless horizon, no characters, no text, naturalistic stylized 3D environment",
+        "style": "naturalistic stylized, vertex-colour friendly, readable silhouettes at miniature scale",
+        "conditions": {
+          "temperature_c": 20.0,
+          "humidity": 0.9,
+          "precipitation": 0.8,
+          "light_level": 0.6,
+          "water_available": 1.0,
+          "vegetation_density": 0.8
+        },
+        "palette": [
+          "sage green",
+          "mud brown",
+          "mist grey",
+          "pale blue"
+        ]
+      },
+      "source_world_id": null,
+      "assets": {
+        "scene_glb": null,
+        "scene_web_glb": null,
+        "panorama": null
+      },
+      "decimation": {
+        "profile": "phone",
+        "ratio": 0.12,
+        "error": 0.0015,
+        "tool": "gltf-transform weld/simplify/meshopt"
+      },
+      "stats": null,
+      "provenance": {
+        "source": "spec derived from biome conditions; not yet generated",
+        "licence_class": "generated_development",
+        "notes": "Generation requires Stephen's per-job approval."
+      }
+    }
+  ]
+}

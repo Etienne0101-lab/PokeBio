@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from .routers import ai, analogues, behavior, biology, exports, habitats, models, organisms, persistent_world, physiology, pokemon, simulations, worldforge_proxy
+from .routers import ai, analogues, behavior, biology, environment_assets, environments, exports, habitats, models, organisms, persistent_world, physiology, pokemon, simulations, worldforge_proxy
 from .autopoiesis import autopoiesis_api
 from .canonical_evolution import canonical_evolution_api
 from .evolution import evolution_api
@@ -38,6 +38,8 @@ app.include_router(canonical_evolution_api.router, prefix="/api/v1")
 app.include_router(worldforge.router, prefix="/api/v1")
 app.include_router(worldforge_proxy.router, prefix="/api/v1")
 app.include_router(persistent_world.router, prefix="/api/v1")
+app.include_router(environment_assets.router, prefix="/api/v1")
+app.include_router(environments.router, prefix="/api/v1")
 app.include_router(personality_routes.router, prefix="/api/v1")
 
 @app.get("/health")

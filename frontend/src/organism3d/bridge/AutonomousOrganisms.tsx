@@ -205,6 +205,14 @@ export function AutonomousOrganisms({ world, agents, manifests, maxAgents = 40, 
       const org = normalizeOrganism(a)
       const existing = runtimes.current.get(a.id)
       if (existing) {
+        // World swapped under us (e.g. procedural placeholder → HD
+        // GLB environment): physics/nav were rebuilt, so re-add the
+        // body at its current position instead of freezing.
+        if (!physics.getBody(a.id)) {
+          physics.addOrganism(
+            a.id, existing.org.position, existing.manifest.collider,
+            existing.movement.isAirborne)
+        }
         // Re-anchor: snap if the sim moved it far, else keep executing.
         const body = physics.getBody(a.id)
         const drift = body

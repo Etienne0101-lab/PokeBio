@@ -98,6 +98,10 @@ class Agent:
     chronotype: str | None = None
     # Transient per-tick social proximity (tick learning signals).
     tick_social_ids: list[str] = field(default_factory=list)
+    # Virtual environments (opt-in, only when environments=True):
+    # current compartment id + niche comfort there. ""/None default.
+    compartment_id: str = ""
+    env_comfort: float | None = None
 
     def to_dict(self) -> dict[str, Any]:
         d = {"id": self.id, "species": self.species, "x": round(self.x, 2),
@@ -128,6 +132,9 @@ class Agent:
                       if self.personality is not None else None)
             d["chronotype"] = self.chronotype
             d["sleep"] = self.sleep_state.to_dict(traits)
+        if self.compartment_id:
+            d["compartment_id"] = self.compartment_id
+            d["env_comfort"] = self.env_comfort
         return d
 
 
@@ -148,7 +155,9 @@ class EcosystemModel:
                  day_night: bool | dict[str, Any] = False,
                  cycle_ticks: int = 240,
                  start_hour: float = 8.0,
-                 trait_registry: Any = None):
+                 trait_registry: Any = None,
+                 environments: bool | dict[str, Any] = False,
+                 environment_system: Any = None):
         """autopoiesis=True enables the v1.1 lifecycle (phases emerge,
         dormancy throttles, mutations are proposed/evaluated at
         boundaries, reproduction spawns inheriting offspring, deaths
@@ -200,7 +209,15 @@ class EcosystemModel:
         the process-global REGISTRY (determinism isolation,
         2026-12-12). Pass an explicit registry to share/restore
         one (automation persistence). Unused when personalities
-        is False (parity path untouched)."""
+        is False (parity path untouched).
+        environments (virtual-environment compartments, optional):
+        when True (or a dict {season_ticks, season_phase}), each
+        agent lives in a biome compartment with live microclimate
+        and resources, roams the adjacency graph toward its species
+        niche, and physiology couples to comfort within bounded
+        factors (see app/environment). environment_system injects a
+        pre-built/restored EnvironmentSystem (automation
+        persistence). Default False: bit-identical."""
         # Normalize first: evolution implies the lifecycle, so every
         # later `if autopoiesis:` in this constructor sees it.
         autopoiesis = autopoiesis or evolution
@@ -266,6 +283,23 @@ class EcosystemModel:
         # demographic turnover at the M1 seed-data lifespan.
         self.senescence = senescence
         self._lifespans: dict[str, int] = {}
+        # Virtual environments (inert when False): compartment graph
+        # with microclimate/resources; no RNG consumed at build, so
+        # enabling it never perturbs founder draws.
+        self._env_season_ticks = 240 * 90
+        self._env_season_phase = 0.0
+        if isinstance(environments, dict):
+            self._env_season_ticks = max(
+                1, int(environments.get("season_ticks",
+                                        self._env_season_ticks)))
+            self._env_season_phase = float(
+                environments.get("season_phase", 0.0)) % 1.0
+            environments = True
+        self.environments = bool(environments)
+        self.env_system = environment_system if self.environments else None
+        if self.environments and self.env_system is None:
+            from ..environment import default_environment
+            self.env_system = default_environment()
         # Evolution M1 bookkeeping (inert when disabled).
         self.evolution_stats = {"pairings": 0, "pairing_failures": 0,
                                 "fertilizations": 0, "hatchings": 0,
@@ -341,6 +375,12 @@ class EcosystemModel:
             from ..personality.engines.ecosystem_wiring import (
                 attach_personalities)
             attach_personalities(self, registry=self.trait_registry)
+        if self.environments and self.env_system is not None:
+            for agent in self.agents:
+                comp = self.env_system.compartment_at(agent.x, agent.y)
+                agent.compartment_id = comp.id
+                agent.env_comfort = self.env_system.comfort_for(
+                    agent.species, comp)
 
     # -- population M3: climate zones / demes --------------------------
     def _zone_for(self, x: float) -> dict[str, Any] | None:
@@ -450,6 +490,13 @@ class EcosystemModel:
             hab_light = 0.3 + 0.4 * (1 + __import__("math").sin(self.step_count / 10.0)) / 2
         tick_habitat = hab.model_copy(update={"light_level": round(hab_light, 3),
                                               "food_available": round(food_avail, 3)})
+        # Virtual environments: advance compartment microclimate +
+        # resources with the same fluid light the agents experience.
+        if self.environments and self.env_system is not None:
+            season_phase = (self._env_season_phase
+                            + self.step_count / self._env_season_ticks) % 1.0
+            self.env_system.tick(self.agents, hab_light,
+                                 season_phase=season_phase)
         newborns: list[Agent] = []
         for agent in self.agents:
             if not agent.alive:
@@ -461,6 +508,41 @@ class EcosystemModel:
             # deme's climate when zones are set; the shared tick
             # habitat otherwise — byte-identical without zones).
             agent_hab = self._habitat_for(agent, tick_habitat)
+            # Virtual environments: the agent experiences its
+            # compartment's microclimate/resources. This overrides
+            # deme climate when both are set (compartments are the
+            # finer-grained, live state). Comfort is recorded for
+            # physiology coupling + DTO.
+            env_comp = None
+            env_comfort = None
+            if self.environments and self.env_system is not None:
+                env_comp = self.env_system.compartment_at(agent.x, agent.y)
+                agent.compartment_id = env_comp.id
+                env_comfort = self.env_system.comfort_for(
+                    agent.species, env_comp)
+                agent.env_comfort = env_comfort
+                # Bounded experienced conditions: organisms buffer
+                # microclimate by microhabitat choice (shelter, shade,
+                # burrows), so physiology sees a damped version of
+                # compartment extremes — true microclimate is still
+                # reported and drives comfort/roaming. Without this,
+                # a tundra/volcanic compartment is a death trap
+                # before roaming can rescue the organism.
+                experienced_temp = max(8.0, min(32.0,
+                    tick_habitat.temperature_c
+                    + (env_comp.temperature_c
+                       - tick_habitat.temperature_c) * 0.55))
+                agent_hab = agent_hab.model_copy(update={
+                    "temperature_c": round(experienced_temp, 2),
+                    "humidity": round(env_comp.humidity, 3),
+                    "light_level": round(env_comp.light_level, 3),
+                    "water_available": round(
+                        0.4 + 0.6 * env_comp.water, 3),
+                    "food_available": round(
+                        0.45 + 0.55 * env_comp.food, 3),
+                    "shelter_available": round(env_comp.shelter, 3),
+                    "vegetation_density": round(
+                        env_comp.vegetation_density, 3)})
             # --- autopoiesis: lifecycle phase from physiology guards ----
             dormant = False
             if self.autopoiesis and agent.lc is not None:
@@ -598,6 +680,26 @@ class EcosystemModel:
                             hunger=agent.state.hunger,
                             hydration=agent.state.hydration)))})
                     for r in rules]
+            if env_comfort is not None:
+                # Environment utility tilt (instincts unscaled):
+                # discomfort drives exploration/investigation toward
+                # better habitat; comfort supports rest/social
+                # behaviour. Bounded factors, preference only.
+                from ..services.behavior_engine import INSTINCTS as _INST
+                explore_factor = 1.0 + 0.6 * max(0.0, 0.55 - env_comfort)
+                settle_factor = 0.9 + 0.25 * env_comfort
+                def _env_factor(behavior: str) -> float:
+                    if behavior in ("explore_territory",
+                                    "investigate_environment"):
+                        return explore_factor
+                    if behavior in ("recover_energy", "social", "play",
+                                    "groom"):
+                        return settle_factor
+                    return 1.0
+                rules = [r if r.behavior in _INST else r.model_copy(
+                    update={"preference": max(0.0, min(1.0,
+                        r.preference * _env_factor(r.behavior)))})
+                    for r in rules]
             if self.evolution and agent.learned_weights:
                 # Social learning (M1): learned tendencies nudge the
                 # preference of the observed behavior. Learned weights
@@ -640,14 +742,31 @@ class EcosystemModel:
             # basal (torpor-like analytical model), scaling fluidly
             # with wakefulness; water loss scales likewise.
             tick_params = agent.params
+            metabolic = 1.0
             if sleep is not None:
                 metabolic = 0.15 + 0.85 * sleep.wakefulness
-                if metabolic < 0.99:
-                    tick_params = agent.params.model_copy(update={
-                        "basal_metabolic_cost":
-                            agent.params.basal_metabolic_cost * metabolic,
-                        "water_loss_rate":
-                            agent.params.water_loss_rate * metabolic})
+            if metabolic < 0.99 or env_comfort is not None:
+                # Sleep suppression and/or bounded environment
+                # comfort coupling (basal x0.90..1.15, recovery
+                # x0.85..1.20, water loss x0.85..1.20 — see
+                # environment.niches.physiology_factors). Comfort
+                # modulates at the margins only; intake and sleep
+                # suppression remain dominant, so no starvation
+                # pathway is introduced.
+                updates: dict[str, float] = {}
+                basal = agent.params.basal_metabolic_cost * metabolic
+                water_loss = agent.params.water_loss_rate * metabolic
+                recovery = agent.params.recovery_rate
+                if env_comfort is not None:
+                    from ..environment.niches import physiology_factors
+                    factors = physiology_factors(env_comfort)
+                    basal *= factors["basal_cost_factor"]
+                    water_loss *= factors["water_loss_factor"]
+                    recovery *= factors["recovery_factor"]
+                updates["basal_metabolic_cost"] = basal
+                updates["water_loss_rate"] = water_loss
+                updates["recovery_rate"] = recovery
+                tick_params = agent.params.model_copy(update=updates)
             agent.state = step_physiology(
                 agent.state, tick_params, agent_hab,
                 intake=intake,
@@ -656,6 +775,18 @@ class EcosystemModel:
                 specialized_use=0.2 if agent.state.electrical_reserve
                 and agent.state.electrical_reserve > 0.8 else 0.0,
                 resting=dormant or asleep or activity < 0.1)
+            if env_comp is not None and env_comfort is not None:
+                # Bounded comfort->stress coupling + resource draw.
+                if env_comfort >= 0.7:
+                    agent.state.stress = max(
+                        0.0, agent.state.stress - 0.002)
+                elif env_comfort < 0.35:
+                    agent.state.stress = min(
+                        1.0, agent.state.stress + 0.004)
+                if intake > 0 or water_intake > 0:
+                    self.env_system.consume(
+                        env_comp, food=intake / 0.10 if intake else 0.0,
+                        water=water_intake / 0.03 if water_intake else 0.0)
             if self.autopoiesis and not dormant and agent.state.energy > 0.7 \
                     and (not self.evolution or agent.dev_stage == "adult"):
                 # Reproductive drive builds 6x faster under energy surplus:
@@ -685,6 +816,28 @@ class EcosystemModel:
                 # instead of wandering — pairing is found by behavior,
                 # not by hoping a mate happens to be within radius.
                 self._move_toward_mate(agent, activity)
+            elif (self.environments and self.env_system is not None
+                    and not threat
+                    and (agent.current_behavior != "recover_energy"
+                         or (agent.env_comfort is not None
+                             and agent.env_comfort < 0.5))
+                    and self.env_system.roam_step(
+                        agent, activity, self.rng)):
+                # Preference-driven roaming toward niche-matched
+                # compartments (same speed budget as _move). Threat
+                # flight and rest keep legacy movement; mate-seeking
+                # above still takes precedence.
+                pass
+            elif (self.environments and agent.env_comfort is not None
+                    and agent.env_comfort >= 0.65):
+                # Home-range fidelity: settled in good habitat, the
+                # organism ranges locally instead of random-walking
+                # out of its niche.
+                speed = agent.params.max_speed_ms * activity * 0.15
+                agent.x = max(0.0, min(100.0,
+                    agent.x + self.rng.uniform(-speed, speed)))
+                agent.y = max(0.0, min(100.0,
+                    agent.y + self.rng.uniform(-speed, speed)))
             else:
                 self._move(agent, activity)
             # 9-11. competition / predation / social / memory
@@ -739,6 +892,12 @@ class EcosystemModel:
                                     "agent": agent.id, "species": agent.species})
                 self._handle_recycle(agent)
         self.agents.extend(newborns)
+        if self.environments and self.env_system is not None:
+            for child in newborns:
+                comp = self.env_system.compartment_at(child.x, child.y)
+                child.compartment_id = comp.id
+                child.env_comfort = self.env_system.comfort_for(
+                    child.species, comp)
         # PPIL 1.3 social-learning ticks: periodic companion influence
         # (not every tick — efficiency), nearest conspecific model.
         if (self.personality_learning
@@ -1251,6 +1410,12 @@ class EcosystemModel:
                 "asleep": sum(1 for a in alive
                               if a.sleep_state is not None
                               and a.sleep_state.is_asleep)}
+        if self.environments and self.env_system is not None:
+            summary = self.env_system.summary(alive)
+            metrics["environment"] = {
+                "mean_comfort": summary["mean_comfort"],
+                "migrations": summary["stats"]["migrations"],
+                "occupied_compartments": len(summary["occupancy"])}
         return metrics
 
     def run(self, steps: int) -> dict[str, Any]:
@@ -1301,4 +1466,6 @@ class EcosystemModel:
                 "chronotypes": {a.id: a.chronotype for a in self.agents
                                 if a.chronotype},
             }
+        if self.environments and self.env_system is not None:
+            out["environment"] = self.env_system.summary(self.agents)
         return out

@@ -75,6 +75,22 @@ export const api = {
   // back to a fresh Live Simulation run).
   getPersistentWorld: (terrainSizeM = 240) =>
     fetchJson(`${API_BASE}/persistent-world?terrain_size_m=${terrainSizeM}`),
+  // Environment compartments — one generated HD scene per biome.
+  // Generation is on-demand only: requestEnvironmentAsset is called
+  // exclusively from an explicit user tap (GPU credit, ~17 min);
+  // the frontend never auto-requests. 404/405 on older backends is
+  // surfaced honestly by callers.
+  environmentAssets: () => fetchJson(`${API_BASE}/environment-assets`),
+  environmentAsset: (biome: string) =>
+    fetchJson(`${API_BASE}/environment-assets/${encodeURIComponent(biome)}`),
+  requestEnvironmentAsset: (biome: string) =>
+    fetch(`${API_BASE}/environment-assets/${encodeURIComponent(biome)}/request`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    }).then(async (r) => {
+      if (!r.ok) throw new Error(`${r.status} ${await r.text()}`)
+      return r.json()
+    }),
   droughtExperiment: (id: string, population: Record<string, number>, steps = 120, seed = 42) =>
     fetch(`${API_BASE}/worldforge/worlds/${id}/experiments/drought`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },

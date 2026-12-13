@@ -20,18 +20,14 @@
 // and organism state comes from the page's simulation run. The
 // simulation stays authoritative; the viewer never writes back to
 // persistence.
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Canvas, useThree } from '@react-three/fiber'
-import * as THREE from 'three'
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { DayNightSky } from '../../visualization/DayNightSky'
 import { AutonomousOrganisms } from '../../organism3d/bridge/AutonomousOrganisms'
 import type { WorldAgentState, WorldData } from '../../visualization/worldTypes'
-import {
-  buildTandemWorld, normalizeScene, sampleHeightfield,
-} from './generatedWorld'
+import { buildTandemWorld } from './generatedWorld'
+import { useGlbEnvironment } from './GlbEnvironment'
 
 const API_BASE = import.meta.env.VITE_API_BASE || '/api/v1'
 const PROXY_BASE = `${API_BASE}/worldforge/generated`
@@ -78,22 +74,6 @@ function Controls({ targetY }: { targetY: number }) {
   return null
 }
 
-function disposeObject(root: THREE.Object3D) {
-  root.traverse((obj) => {
-    const mesh = obj as THREE.Mesh
-    mesh.geometry?.dispose?.()
-    const materials = Array.isArray(mesh.material)
-      ? mesh.material : mesh.material ? [mesh.material] : []
-    for (const mat of materials) {
-      for (const value of Object.values(
-        mat as unknown as Record<string, unknown>)) {
-        if (value instanceof THREE.Texture) value.dispose()
-      }
-      mat.dispose()
-    }
-  })
-}
-
 export function GlbWorldViewer({ agents = [], simWorld = null,
   selectedId = null, onSelectAgent }: {
   /** Live simulation agents from the page's simulation run. */
@@ -111,19 +91,9 @@ export function GlbWorldViewer({ agents = [], simWorld = null,
   const [world, setWorld] = useState<AnyObj | null>(null)
   const [worldBusy, setWorldBusy] = useState(false)
   const [worldError, setWorldError] = useState('')
-  const [glbState, setGlbState] = useState<GlbState>('idle')
-  const [glbError, setGlbError] = useState('')
-  const [progress, setProgress] = useState<{ loaded: number; total: number }>(
-    { loaded: 0, total: 0 })
   const [loadedUrl, setLoadedUrl] = useState('')
   const [decimated, setDecimated] = useState<boolean | null>(null)
   const [tandem, setTandem] = useState(true)
-  const [sceneObj, setSceneObj] = useState<THREE.Object3D | null>(null)
-  const [heightfield, setHeightfield] = useState<number[][] | null>(null)
-  const [sceneHeightM, setSceneHeightM] = useState(0)
-
-  const loadSeqRef = useRef(0)
-  const sceneRef = useRef<THREE.Object3D | null>(null)
 
   const base = endpoint.trim().replace(/\/+$/, '') || PROXY_BASE
   const terrainSizeM = simWorld?.sim_geometry.terrain_size_m || 240
@@ -135,16 +105,23 @@ export function GlbWorldViewer({ agents = [], simWorld = null,
   const panoramaUrl = panoramaPath ? joinUrl(base, panoramaPath) : ''
   const meshUrl = directUrl.trim() || (meshPath ? joinUrl(base, meshPath) : '')
 
-  const tandemWorld = useMemo(
-    () => (heightfield
-      ? buildTandemWorld(simWorld, heightfield, terrainSizeM) : null),
-    [simWorld, heightfield, terrainSizeM])
+  // Shared HD-environment loader (same path as the live habitat):
+  // explicit load only — loadedUrl stays empty until the button
+  // press, so the large GLB is never auto-downloaded here.
+  const env = useGlbEnvironment(loadedUrl || null, terrainSizeM, !!loadedUrl)
+  const glbState: GlbState = env.status
+  const progress = env.progress
+  const sceneObj = env.scene
+  const sceneHeightM = env.heightM
+  const glbError = env.status === 'error'
+    ? `3D scene failed to load (${env.error}). The file is very ` +
+      'large — check the connection and retry, or open the GLB URL directly.'
+    : ''
 
-  useEffect(() => () => {
-    loadSeqRef.current += 1
-    if (sceneRef.current) disposeObject(sceneRef.current)
-    sceneRef.current = null
-  }, [])
+  const tandemWorld = useMemo(
+    () => (env.heightfield
+      ? buildTandemWorld(simWorld, env.heightfield, terrainSizeM) : null),
+    [simWorld, env.heightfield, terrainSizeM])
 
   async function fetchWorld() {
     setWorldBusy(true)
@@ -180,57 +157,9 @@ export function GlbWorldViewer({ agents = [], simWorld = null,
 
   async function loadGlb() {
     if (!meshUrl) return
-    const seq = ++loadSeqRef.current
-    setGlbState('loading')
-    setGlbError('')
-    setProgress({ loaded: 0, total: 0 })
     const url = await resolveMeshUrl()
-    if (seq !== loadSeqRef.current) return
-    setLoadedUrl(url)
-
-    // scene-web.glb requires EXT_meshopt_compression; await decoder WASM.
-    await MeshoptDecoder.ready
-    if (seq !== loadSeqRef.current) return
-    const loader = new GLTFLoader()
-    loader.setMeshoptDecoder(MeshoptDecoder)
-    loader.load(
-      url,
-      (gltf) => {
-        if (seq !== loadSeqRef.current) {
-          disposeObject(gltf.scene)
-          return
-        }
-        if (sceneRef.current) disposeObject(sceneRef.current)
-        const { heightM } = normalizeScene(gltf.scene, terrainSizeM)
-        sceneRef.current = gltf.scene
-        setSceneObj(gltf.scene)
-        setSceneHeightM(heightM)
-        setHeightfield(null)
-        setGlbState('indexing')
-        // Sample ground heightfield once (stride-capped CPU pass);
-        // defer so the scene paints first.
-        setTimeout(() => {
-          if (seq !== loadSeqRef.current) return
-          try {
-            setHeightfield(sampleHeightfield(gltf.scene, terrainSizeM))
-          } catch {
-            setHeightfield(null)
-          }
-          setGlbState('ready')
-        }, 30)
-      },
-      (event) => {
-        if (seq !== loadSeqRef.current) return
-        setProgress({ loaded: event.loaded, total: event.total })
-      },
-      (err) => {
-        if (seq !== loadSeqRef.current) return
-        setGlbState('error')
-        setGlbError(
-          `3D scene failed to load (${String(err)}). The file is very ` +
-          'large — check the connection and retry, or open the GLB URL directly.')
-      },
-    )
+    if (url === loadedUrl) env.retry()
+    else setLoadedUrl(url)
   }
 
   const pct = progress.total > 0

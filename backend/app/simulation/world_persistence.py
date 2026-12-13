@@ -154,6 +154,9 @@ def serialize_agent_dynamics(agent: Any) -> dict[str, Any]:
         "evolution_history": list(
             getattr(agent, "evolution_history", []) or []
         )[-_MAX_EVOLUTION_HISTORY:],
+        # Virtual environments (additive; ""/None when feature off).
+        "compartment_id": getattr(agent, "compartment_id", "") or "",
+        "env_comfort": getattr(agent, "env_comfort", None),
     }
 
 
@@ -222,6 +225,14 @@ def restore_agent_dynamics(agent: Any, data: dict[str, Any]) -> bool:
     agent.recycled = bool(data.get("recycled", False))
     if isinstance(data.get("evolution_history"), list):
         agent.evolution_history = list(data["evolution_history"])
+    # Virtual environments (missing in pre-environment states).
+    if data.get("compartment_id"):
+        agent.compartment_id = str(data["compartment_id"])
+    if data.get("env_comfort") is not None:
+        try:
+            agent.env_comfort = float(data["env_comfort"])
+        except (TypeError, ValueError):
+            pass
     return restored_genome
 
 
@@ -496,6 +507,14 @@ def serialize_model_dynamics(model: Any, prior: dict[str, Any] | None,
             model.trait_registry.to_dict()
             if getattr(model, "trait_registry", None) is not None
             else None),
+        # Virtual-environment compartments (additive; None when the
+        # feature is off, so pre-environment states are unchanged in
+        # meaning and old readers ignore the field).
+        "environment": (
+            model.env_system.serialize()
+            if getattr(model, "environments", False)
+            and getattr(model, "env_system", None) is not None
+            else None),
     }
     # M3 registries (additive hooks; empty in the cron container
     # unless a population run / API evolution happened there).
@@ -521,6 +540,7 @@ def restore_model_dynamics(model: Any,
         # and adopt any pre-isolation registry file.
         info["trait_registry"] = _restore_trait_registry(model, None)
         info["pedigree"] = restore_pedigree(None, model)
+        info["environment"] = _restore_environment(model, None)
         return info
     info["restored"] = True
     if dynamics.get("step_count") is not None:
@@ -576,7 +596,23 @@ def restore_model_dynamics(model: Any,
         info["canonical_registry_restored"] = 0
     info["trait_registry"] = _restore_trait_registry(model, dynamics)
     info["pedigree"] = restore_pedigree(dynamics.get("pedigree"), model)
+    info["environment"] = _restore_environment(model, dynamics)
     return info
+
+
+def _restore_environment(model: Any,
+                         dynamics: dict[str, Any] | None) -> dict[str, Any]:
+    """Restore compartment microclimate/resource state onto the
+    model's EnvironmentSystem. No-op when environments are off or
+    the state predates the feature (fresh biome-base state)."""
+    system = getattr(model, "env_system", None)
+    if not getattr(model, "environments", False) or system is None:
+        return {"restored": False, "reason": "environments off"}
+    payload = (dynamics or {}).get("environment")
+    try:
+        return system.restore(payload)
+    except Exception as exc:  # noqa: BLE001 - never break automation
+        return {"restored": False, "error": str(exc)}
 
 
 def _restore_trait_registry(model: Any,

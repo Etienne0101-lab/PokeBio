@@ -87,7 +87,7 @@ export default function WorldForgeStudio() {
       {world && (
         <div className="mt-4 rounded border border-graphite-700 bg-graphite-800 p-2">
           <div className="mb-2 flex items-center justify-between">
-            <h2 className="font-semibold">{world.name} <span className="text-xs text-gray-400">· {world.biome} · {world.entities.length} entities · {world.zones.length} zones · provider: local (procedural demo)</span></h2>
+            <h2 className="font-semibold">{world.name} <span className="text-xs text-gray-400">· {world.biome} · {world.entities.length} entities · {world.zones.length} zones · HD compartment environment in habitat below</span></h2>
             <span className="flex flex-wrap gap-3">
               <label className="text-xs"><input type="checkbox" checked={autonomous} onChange={(e) => setAutonomous(e.target.checked)} /> Autonomous movement</label>
               <label className="text-xs"><input type="checkbox" checked={showNav} onChange={(e) => setShowNav(e.target.checked)} /> Show nav / resource overlay</label>

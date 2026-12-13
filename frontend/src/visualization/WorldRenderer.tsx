@@ -1,7 +1,17 @@
 // WorldRenderer — Three.js / React Three Fiber habitat renderer.
-// Displays the world's RENDER geometry (terrain, water, habitat objects)
-// and the simulation-authoritative agent state. The renderer never
-// decides behaviour: positions come from the sim's render-state DTO.
+// Displays the world's RENDER geometry and the simulation-
+// authoritative agent state. The renderer never decides behaviour:
+// positions come from the sim's render-state DTO.
+//
+// Environment compartments: the habitat's environment IS the
+// generated HD GLB for the selected biome compartment (registry:
+// GET /api/v1/environment-assets) — organisms roam on its sampled
+// heightfield under the same day/night sky. The procedural terrain
+// is only a labelled placeholder while the GLB loads, when the
+// compartment has not been generated yet, on load failure, or when
+// forced via the toggle. Spec-only compartments are generated
+// on demand from here (explicit tap, cost/time shown first; never
+// auto-requested) and swap in automatically when they go live.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -12,6 +22,15 @@ import { EnvironmentalEffects } from './EnvironmentalEffects'
 import { DayNightSky } from './DayNightSky'
 import { livePalette, useDayNight } from '../lib/daynight'
 import { AutonomousOrganisms } from '../organism3d/bridge/AutonomousOrganisms'
+import {
+  useGlbEnvironment, heightfieldSampler,
+} from '../components/worldforge/GlbEnvironment'
+import {
+  compartmentForWorldBiome, fetchCompartment, fetchCompartments,
+  formatCost, IN_PROGRESS, prettyBiome, requestCompartment,
+  suggestBiome, GENERATION_MINUTES,
+  type CompartmentEntry,
+} from '../lib/environmentAssets'
 import type { WorldAgentState, WorldData } from './worldTypes'
 
 function Terrain({ world }: { world: WorldData }) {
@@ -44,6 +63,47 @@ function Terrain({ world }: { world: WorldData }) {
   )
 }
 
+/** Resource zones mapped onto the HD terrain as ground markers. */
+function ResourceZoneMarkers({ world, groundAt }: {
+  world: WorldData
+  groundAt: (x: number, z: number) => number
+}) {
+  const zones = (world.sim_geometry.resource_zones ?? []).slice(0, 24)
+  return (
+    <group>
+      {zones.map((zone) => {
+        const [x, , z] = zone.center
+        const color = /water|pond|lake|river/i.test(zone.resource)
+          ? '#42a5f5'
+          : /shelter|nest|burrow/i.test(zone.resource) ? '#bcaaa4' : '#8bc34a'
+        return (
+          <mesh
+            key={zone.id}
+            position={[x, groundAt(x, z) + 0.15, z]}
+            rotation={[-Math.PI / 2, 0, 0]}
+          >
+            <circleGeometry args={[Math.max(2, zone.radius_m), 24]} />
+            <meshBasicMaterial color={color} transparent opacity={0.28} depthWrite={false} />
+          </mesh>
+        )
+      })}
+    </group>
+  )
+}
+
+// Resilience fallback if the registry endpoint is unreachable on an
+// older deployment: the one compartment known live today, via the
+// same-origin proxy. Labelled in the UI when in use.
+const FALLBACK_ENTRIES: CompartmentEntry[] = [{
+  biome: 'grassland', name: 'Grassland', status: 'live',
+  sceneWebUrl: '/api/v1/worldforge/generated/worlds/hw-24dbc464315e/assets/scene-web.glb',
+  sceneUrl: '/api/v1/worldforge/generated/worlds/hw-24dbc464315e/assets/scene.glb',
+  panoramaUrl: null, sourceWorldId: 'hw-24dbc464315e',
+  estimatedCostUsd: null, jobId: null, message: null,
+}]
+
+const POLL_CAP_MS = 20 * 60 * 1000
+
 export function WorldRenderer({ world, agents, showNav = false, selectedId, onSelectAgent, autonomous = false }: {
   world: WorldData
   agents: WorldAgentState[]
@@ -56,6 +116,7 @@ export function WorldRenderer({ world, agents, showNav = false, selectedId, onSe
 }) {
   const waterLevel = world.sim_geometry.water_level_m
   const precip = Number(world.weather?.precipitation ?? 0.2)
+  const terrainSizeM = world.sim_geometry.terrain_size_m || 240
   const [modelsEnabled, setModelsEnabled] = useState(true)
   const setBackendDayNight = useDayNight((s) => s.setBackendDayNight)
   // Backend day/night state, when supplied, drives the shared engine;
@@ -63,42 +124,345 @@ export function WorldRenderer({ world, agents, showNav = false, selectedId, onSe
   useEffect(() => {
     if (world.daynight) setBackendDayNight(world)
   }, [world, setBackendDayNight])
+
+  // --- Environment compartment state ---
+  const [entries, setEntries] = useState<CompartmentEntry[]>([])
+  const [registryCost, setRegistryCost] = useState<number | null>(null)
+  const [registryNote, setRegistryNote] = useState('')
+  const [biome, setBiome] = useState<string | null>(null)
+  const userPicked = useRef(false)
+  const [forceProcedural, setForceProcedural] = useState(false)
+  const [requestBusy, setRequestBusy] = useState(false)
+  const [requestNote, setRequestNote] = useState('')
+  const [armed, setArmed] = useState(false)
+  const armTimer = useRef<number | undefined>(undefined)
+
+  const mergeEntry = (next: CompartmentEntry) => {
+    setEntries((prev) => {
+      const rest = prev.filter((e) => e.biome !== next.biome)
+      return [...rest, next].sort((a, b) => a.name.localeCompare(b.name))
+    })
+  }
+
+  const loadRegistry = async () => {
+    try {
+      const snap = await fetchCompartments()
+      if (!snap.entries.length) throw new Error('empty registry')
+      setEntries(snap.entries)
+      setRegistryCost(snap.estimatedCostUsd)
+      setRegistryNote('')
+    } catch {
+      setEntries((prev) => (prev.length ? prev : FALLBACK_ENTRIES))
+      setRegistryNote(
+        'Environment registry unreachable — showing the known live ' +
+        'grassland compartment only.')
+    }
+  }
+  useEffect(() => { void loadRegistry() }, [])
+
+  // Default compartment: the world's own biome when its HD scene is
+  // live; otherwise the first live compartment, so the habitat opens
+  // in the HD environment rather than the procedural placeholder.
+  useEffect(() => {
+    if (!entries.length || userPicked.current) return
+    const mapped = compartmentForWorldBiome(world.biome, entries)
+    const mappedEntry = entries.find((e) => e.biome === mapped)
+    const firstLive = entries.find((e) => e.status === 'live')
+    const next = mappedEntry?.status === 'live'
+      ? mappedEntry.biome
+      : firstLive?.biome ?? mapped ?? entries[0].biome
+    setBiome((prev) => prev ?? next)
+  }, [entries, world.biome])
+
+  const entry = entries.find((e) => e.biome === biome) ?? null
+  const hdUrl = entry?.sceneWebUrl ?? entry?.sceneUrl ?? null
+  const hdEnabled = !forceProcedural && entry?.status === 'live' && !!hdUrl
+  const env = useGlbEnvironment(hdUrl, terrainSizeM, hdEnabled)
+  // Previous compartment stays mounted while the next loads, so
+  // biome switches never flash the placeholder unnecessarily.
+  const hdActive = hdEnabled && env.status !== 'error' && !!env.scene
+    && !!env.heightfield
+  const groundAt = useMemo(
+    () => heightfieldSampler(env.heightfield, terrainSizeM),
+    [env.heightfield, terrainSizeM])
+
+  // Effective world: same simulation, ground/resource/entity heights
+  // mapped onto the HD mesh. Identity changes only when the HD
+  // heightfield does, so autonomous runtimes carry over.
+  const effectiveWorld = useMemo<WorldData>(() => {
+    if (!hdActive || !env.heightfield) return world
+    const lift = (p: [number, number, number]): [number, number, number] =>
+      [p[0], groundAt(p[0], p[2]), p[2]]
+    return {
+      ...world,
+      sim_geometry: {
+        ...world.sim_geometry,
+        heightfield: env.heightfield,
+        terrain_resolution: env.heightfield.length,
+        resource_zones: (world.sim_geometry.resource_zones ?? []).map(
+          (z) => ({ ...z, center: lift(z.center) })),
+        collision_volumes: (world.sim_geometry.collision_volumes ?? []).map(
+          (c) => ({ ...c, center: lift(c.center) })),
+      },
+      entities: world.entities.map((e) => ({ ...e, position: lift(e.position) })),
+    }
+  }, [world, hdActive, env.heightfield, groundAt])
+
+  // Static (non-autonomous) agents sit on the HD ground too.
+  const displayAgents = useMemo(() => {
+    if (!hdActive || autonomous) return agents
+    return agents.map((a) => ({
+      ...a,
+      position: [a.position[0], groundAt(a.position[0], a.position[2]),
+        a.position[2]] as [number, number, number],
+    }))
+  }, [agents, hdActive, autonomous, groundAt])
+
+  const suggestion = useMemo(
+    () => suggestBiome(agents, entries), [agents, entries])
+
+  // Poll while the selected compartment generates (requested here or
+  // elsewhere): backoff 5s → 60s, capped at ~20 min, then honest
+  // "still generating" note. Auto-swaps to HD when it goes live.
+  const entryStatus = entry?.status
+  useEffect(() => {
+    if (!biome || !entryStatus || !IN_PROGRESS.includes(entryStatus)) return
+    let cancelled = false
+    let delay = 5000
+    const started = Date.now()
+    let timer: number | undefined
+    const poll = async () => {
+      if (cancelled) return
+      if (Date.now() - started > POLL_CAP_MS) {
+        setRequestNote(
+          `${prettyBiome(biome)} is still generating after 20 minutes — ` +
+          'it will appear here once live; refresh the registry later.')
+        return
+      }
+      try {
+        const next = await fetchCompartment(biome)
+        if (!cancelled && next) mergeEntry(next)
+      } catch { /* transient; keep polling within the cap */ }
+      delay = Math.min(60000, delay * 1.6)
+      if (!cancelled) timer = window.setTimeout(poll, delay)
+    }
+    timer = window.setTimeout(poll, delay)
+    return () => { cancelled = true; window.clearTimeout(timer) }
+  }, [biome, entryStatus])
+
+  async function requestGeneration() {
+    if (!entry || requestBusy) return
+    if (!armed) {
+      // Two-tap confirm: generation spends real GPU credit.
+      setArmed(true)
+      window.clearTimeout(armTimer.current)
+      armTimer.current = window.setTimeout(() => setArmed(false), 10000)
+      return
+    }
+    setArmed(false)
+    setRequestBusy(true)
+    setRequestNote('')
+    try {
+      const next = await requestCompartment(entry.biome)
+      if (next) {
+        mergeEntry({ ...entry, ...next, name: entry.name })
+        if (next.status === 'budget_blocked') {
+          setRequestNote(next.message
+            ?? 'Generation budget blocked — no job was started.')
+        } else if (next.status === 'live') {
+          setRequestNote(`${entry.name} HD environment is live — loading it now.`)
+        } else {
+          setRequestNote(
+            `${entry.name} generation ${next.status} — about ` +
+            `${GENERATION_MINUTES} minutes; it will swap in here ` +
+            'automatically when ready. The procedural placeholder ' +
+            'stays meanwhile.')
+        }
+      }
+    } catch (e) {
+      const msg = String(e)
+      setRequestNote(/^(Error: )?(404|405|501)\b/.test(msg)
+        ? 'On-demand generation endpoint is not available on this ' +
+          'backend deployment yet — no job was started.'
+        : `Generation request failed: ${msg.slice(0, 220)}`)
+    } finally {
+      setRequestBusy(false)
+    }
+  }
+
+  const cost = entry?.estimatedCostUsd ?? registryCost
+  const hdPct = env.progress.total > 0
+    ? Math.min(100, Math.round((env.progress.loaded / env.progress.total) * 100))
+    : null
+  const envLabel = forceProcedural
+    ? 'Procedural placeholder (forced)'
+    : hdActive
+      ? env.status === 'ready'
+        ? `HD environment: ${entry?.name} (generated GLB)`
+        : `HD environment loading (${entry?.name}${hdPct !== null ? ` ${hdPct}%` : ''}) — previous compartment shown`
+      : entry?.status === 'live'
+        ? env.status === 'error'
+          ? `Procedural placeholder — HD environment unavailable (${entry.name} failed to load)`
+          : `Procedural placeholder — HD environment loading (${entry.name}${hdPct !== null ? ` ${hdPct}%` : ''})`
+        : entry && IN_PROGRESS.includes(entry.status)
+          ? `Procedural placeholder — ${entry.name} HD environment ${entry.status}`
+          : entry
+            ? `Procedural placeholder — ${entry.name} HD environment not generated yet`
+            : 'Procedural placeholder — environment registry loading'
+
   return (
-    <div style={{ position: 'relative' }}>
-      <button
-        type="button"
-        onClick={() => setModelsEnabled((v) => !v)}
-        aria-pressed={modelsEnabled}
-        title="Toggle 3D organism models (artwork billboards when off or unreachable)"
-        style={{
-          position: 'absolute', top: 8, right: 8, zIndex: 2,
-          padding: '4px 10px', borderRadius: 999, fontSize: 12,
-          border: '1px solid rgba(255,255,255,0.35)',
-          background: modelsEnabled ? 'rgba(46,93,51,0.85)' : 'rgba(20,24,32,0.75)',
-          color: '#fff', cursor: 'pointer',
-        }}
-      >
-        3D models {modelsEnabled ? 'on' : 'off'}
-      </button>
-      <Canvas camera={{ position: [90, 70, 110], fov: 50 }} style={{ height: 480 }}>
-        <DayNightSky radius={170} />
-        <Terrain world={world} />
-        <mesh position={[0, waterLevel, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[240, 240]} />
-          <meshStandardMaterial color="#1e88e5" transparent opacity={0.55} />
-        </mesh>
-        <HabitatObjects entities={world.entities} />
-        {autonomous
-          ? <AutonomousOrganisms world={world} agents={agents} selectedId={selectedId} onSelect={onSelectAgent} modelsEnabled={modelsEnabled} />
-          : (
-            <OrganismRenderer
-              agents={agents} selectedId={selectedId} onSelect={onSelectAgent}
-              modelsEnabled={modelsEnabled}
-            />
+    <div>
+      {/* Compartment selector + on-demand generation */}
+      <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
+        <label className="flex items-center gap-1 text-gray-400">
+          Environment
+          <select
+            value={biome ?? ''}
+            onChange={(e) => {
+              userPicked.current = true
+              setBiome(e.target.value)
+              setArmed(false)
+              setRequestNote('')
+            }}
+            className="max-w-[180px] rounded bg-graphite-700 px-2 py-1 text-xs text-gray-200"
+            aria-label="Environment compartment biome"
+          >
+            {!entries.length && <option value="">Loading…</option>}
+            {entries.map((e) => (
+              <option key={e.biome} value={e.biome}>
+                {e.name} · {e.status === 'live' ? 'HD live'
+                  : e.status === 'spec_only' ? 'not generated'
+                    : e.status.replace('_', ' ')}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex items-center gap-1 text-gray-300">
+          <input
+            type="checkbox"
+            checked={!forceProcedural}
+            onChange={(e) => setForceProcedural(!e.target.checked)}
+          />
+          HD environment
+        </label>
+        {entry && (entry.status === 'spec_only' || entry.status === 'failed'
+          || entry.status === 'budget_blocked') && (
+          <button
+            type="button"
+            onClick={requestGeneration}
+            disabled={requestBusy}
+            className={`rounded px-3 py-1 font-semibold text-white disabled:opacity-50 ${armed ? 'bg-amber-600' : 'bg-forest-500'}`}
+          >
+            {requestBusy
+              ? 'Requesting…'
+              : armed
+                ? `Tap again to confirm — generate ${entry.name} (${formatCost(cost)}, ~${GENERATION_MINUTES} min)`
+                : `Generate HD environment (${formatCost(cost)}, ~${GENERATION_MINUTES} min)`}
+          </button>
+        )}
+        {entry && IN_PROGRESS.includes(entry.status) && (
+          <span className="text-amber-300">
+            {entry.name} HD environment {entry.status}… (~{GENERATION_MINUTES} min total; swaps in automatically)
+          </span>
+        )}
+        {entry?.status === 'live' && env.status === 'error' && !forceProcedural && (
+          <button
+            type="button"
+            onClick={env.retry}
+            className="rounded bg-graphite-700 px-3 py-1 font-semibold text-gray-200"
+          >
+            Retry HD load
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => void loadRegistry()}
+          className="rounded bg-graphite-700 px-2 py-1 text-gray-300"
+          title="Refresh environment compartment registry"
+        >
+          Refresh
+        </button>
+      </div>
+      {suggestion && biome && suggestion.biome !== biome && (
+        <p className="mb-2 text-xs text-gray-400">
+          Suggested for the current population (simple species-niche
+          heuristic, {Math.round(suggestion.share * 100)}% match):{' '}
+          <button
+            type="button"
+            className="text-emerald-300 underline"
+            onClick={() => {
+              userPicked.current = true
+              setBiome(suggestion.biome)
+              setArmed(false)
+              setRequestNote('')
+            }}
+          >
+            {prettyBiome(suggestion.biome)}
+          </button>
+          {entries.find((e) => e.biome === suggestion.biome)?.status !== 'live'
+            ? ' (not generated yet — generation is on request)'
+            : ''}
+        </p>
+      )}
+      {registryNote && <p className="mb-2 text-xs text-amber-400">{registryNote}</p>}
+      {requestNote && <p className="mb-2 break-words text-xs text-gray-300">{requestNote}</p>}
+
+      <div style={{ position: 'relative' }}>
+        <span
+          style={{
+            position: 'absolute', top: 8, left: 8, zIndex: 2,
+            padding: '4px 10px', borderRadius: 999, fontSize: 12,
+            border: '1px solid rgba(255,255,255,0.35)',
+            background: hdActive ? 'rgba(46,93,51,0.85)' : 'rgba(20,24,32,0.75)',
+            color: '#fff', maxWidth: '70%',
+          }}
+        >
+          {envLabel}
+        </span>
+        <button
+          type="button"
+          onClick={() => setModelsEnabled((v) => !v)}
+          aria-pressed={modelsEnabled}
+          title="Toggle 3D organism models (artwork billboards when off or unreachable)"
+          style={{
+            position: 'absolute', top: 8, right: 8, zIndex: 2,
+            padding: '4px 10px', borderRadius: 999, fontSize: 12,
+            border: '1px solid rgba(255,255,255,0.35)',
+            background: modelsEnabled ? 'rgba(46,93,51,0.85)' : 'rgba(20,24,32,0.75)',
+            color: '#fff', cursor: 'pointer',
+          }}
+        >
+          3D models {modelsEnabled ? 'on' : 'off'}
+        </button>
+        <Canvas camera={{ position: [90, 70, 110], fov: 50 }} style={{ height: 480 }}>
+          <DayNightSky radius={170} />
+          {hdActive && env.scene ? (
+            <>
+              <primitive object={env.scene} />
+              <ResourceZoneMarkers world={effectiveWorld} groundAt={groundAt} />
+            </>
+          ) : (
+            <>
+              <Terrain world={world} />
+              <mesh position={[0, waterLevel, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+                <planeGeometry args={[240, 240]} />
+                <meshStandardMaterial color="#1e88e5" transparent opacity={0.55} />
+              </mesh>
+              <HabitatObjects entities={world.entities} />
+            </>
           )}
-        <NavigationOverlay world={world} visible={showNav} />
-        <EnvironmentalEffects precipitation={precip} drought={world.drought_factor} />
-      </Canvas>
+          {autonomous
+            ? <AutonomousOrganisms world={effectiveWorld} agents={agents} selectedId={selectedId} onSelect={onSelectAgent} modelsEnabled={modelsEnabled} />
+            : (
+              <OrganismRenderer
+                agents={displayAgents} selectedId={selectedId} onSelect={onSelectAgent}
+                modelsEnabled={modelsEnabled}
+              />
+            )}
+          <NavigationOverlay world={effectiveWorld} visible={showNav} />
+          <EnvironmentalEffects precipitation={precip} drought={world.drought_factor} />
+        </Canvas>
+      </div>
     </div>
   )
 }
