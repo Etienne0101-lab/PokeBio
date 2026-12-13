@@ -309,6 +309,21 @@ export const api = {
       body: JSON.stringify(payload),
     }).then(async (r) => { if (!r.ok) throw new Error(await r.text()); return r.json() }),
   biologyOrganisms: () => fetchJson(`${API_BASE}/biology/organisms`),
+  // OSIA / PUCP — Organic Social Intelligence + Universal Pokémon
+  // Communication Protocol (2026-12-13). Read-only observatory
+  // surfaces; endpoints may 404 until the backend subsystem is
+  // deployed/enabled — callers render honest empty states, never
+  // fabricated events.
+  communicationEvents: (limit = 100) =>
+    fetchJson(`${API_BASE}/communication/events?limit=${limit}`),
+  communicationConventions: () => fetchJson(`${API_BASE}/communication/conventions`),
+  communicationRepertoire: (species: string) =>
+    fetchJson(`${API_BASE}/communication/repertoire/${encodeURIComponent(species)}`),
+  socialOrganism: (id: string) =>
+    fetchJson(`${API_BASE}/social/organisms/${encodeURIComponent(id)}`),
+  socialNetwork: () => fetchJson(`${API_BASE}/social/network`),
+  socialGroups: () => fetchJson(`${API_BASE}/social/groups`),
+  socialEvents: (limit = 100) => fetchJson(`${API_BASE}/social/events?limit=${limit}`),
   // Direct PokéAPI fallback (canonical data only).
   pokeapiSpecies: (name: string) => fetchJson(`${POKEAPI}/pokemon/${name}`),
   pokeapiList: (limit = 151) => fetchJson(`${POKEAPI}/pokemon?limit=${limit}`),

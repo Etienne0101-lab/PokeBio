@@ -1,6 +1,8 @@
 # POKÉBIO — Canonical Evolution (individual, game-canonical)
 
-**Status:** BUILT (M3 Part B), 2026-12-11. Local commit pending; not pushed.
+**Status:** BUILT (M3 Part B), 2026-12-11; **pushed** in `aa03b6d3` and
+scaled to all 151 Gen-1 dex in `2768a591` (78 chains). Status reconciled
+2026-12-13 — see [ARCHITECTURE.md](ARCHITECTURE.md#evolution-m3--status-reconciliation-2026-12-13).
 
 **One-line summary:** canonical individual evolution — Pikachu → Raichu,
 Caterpie → Metapod → Butterfree, Eevee's eight branches — is a
@@ -23,8 +25,9 @@ frequencies are identical before and after the event (tested).
 ## Coverage
 
 Seed file `backend/app/canonical_evolution/data/canonical_evolution_chains.json`
-(49,999 bytes minified): **11 chains, 39 species**, fetched live from
-PokéAPI 2026-12-11. The 10 v1.0 benchmarks are fully covered; the
+: **78 chains** covering all 151 Gen-1 dex (37 later-generation members
+flagged `generation_1: false`, no invented benchmarks/kernels), synced
+from PokéAPI; originally seeded at 11 chains / 39 species on 2026-12-11. The
 PokéAPI index total is **1351 species**, and chains for the rest are
 fetched incrementally via `POST /chains/sync` (limit ≤ 50 per call),
 seed-first, with provenance recorded per chain.
@@ -174,8 +177,8 @@ Every number comes from the API; no mock data.
 
 - In-memory `_EVOLUTION_EVENTS` / `_ORGANISMS` registries reset on
   restart, like the autopoiesis registries.
-- The seed file covers 11 chains / 39 species; the remaining 1312
-  species are fetched incrementally on demand, not pre-loaded.
+- The seed file covers 78 chains / all 151 Gen-1 dex; species beyond
+  Gen 1 are fetched incrementally on demand, not pre-loaded.
 - No live LLM is involved; everything works with AI disabled.
 - Canonical chains are fictional game data, classified as such —
   never presented as biological fact.

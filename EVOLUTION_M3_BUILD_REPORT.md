@@ -2,7 +2,11 @@
 ## Evolution and Speciation + canonical evolution · 2026-12-11
 
 **Local commit:** (pending — filled at commit time)
-**Push:** NOT pushed (parent handles the push separately, as in M1/M2).
+**Push:** NOT pushed at time of writing (parent handles the push separately, as in M1/M2).
+> **Addendum 2026-12-13:** M3 was subsequently pushed to GitHub `main` in
+> commit `aa03b6d3`, knowingly carrying the 2 red gate tests reported
+> below. This report is a point-in-time record; current status is
+> reconciled in `docs/ARCHITECTURE.md` (M3 status reconciliation).
 **Base:** local HEAD `000a4ec` (M2 gate fixes + README merge). Remote head
 `ce4d2484` (parallel writer: artwork billboards, Gen 1 benchmarks) is NOT
 in the local repo; no fetch/merge was performed.

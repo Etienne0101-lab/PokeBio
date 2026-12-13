@@ -1,10 +1,16 @@
 # POKÉBIO Evolutionary Intelligence — Milestone 3: Evolution and Speciation
-## BUILT — 2026-12-11, local commit pending; not pushed
+## BUILT 2026-12-11 · PUSHED `aa03b6d3` · 2 red science gates carried knowingly
 
-**Status:** BUILT. Design doc `EVOLUTION_M3_DESIGN.md` rewritten here
-with measured runs. All six gates measured; see the gate table for
-verdicts. The M2 GitHub push is still blocked on the user answering
-the per-file approval cards (separate track — parent handles pushes).
+**Status (reconciled 2026-12-13):** BUILT and **pushed to GitHub `main`**
+(commit `aa03b6d3`, 37 files), knowingly carrying two red pre-registered
+science-gate tests — G-M3-4 (migration control also crosses the speciation
+threshold; migration 0.004 too weak vs drift at Ne ≈ 10) and G-M3-0
+(RECOV heritability slope below the permutation null; mechanism
+unidentified). They are gate failures, not regressions, and stay red until
+an M3 v2 fix-on-principle pass — thresholds are never tuned to pass. Full
+reconciliation: [ARCHITECTURE.md](ARCHITECTURE.md#evolution-m3--status-reconciliation-2026-12-13).
+The original build-time status line ("local commit pending; not pushed")
+described the moment of writing and is superseded.
 
 **One-line summary:** M1 proved reproduction works and inherited
 physiology changes performance. M2 proved inheritance is traceable —

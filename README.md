@@ -53,7 +53,22 @@ FastAPI backend ── Pydantic models ── SQLite (default; Postgres-ready)
                                selection response, drift/Ne, FST, divergence
                                thresholds, bounded emergent variants — plus
                                canonical individual evolution for all Pokémon;
-                               depends on Evolution M2, never parallel)
+                               depends on Evolution M2, never parallel;
+                               pushed aa03b6d3 with 2 red science gates —
+                               see docs/ARCHITECTURE.md reconciliation)
+        ├─ PPIL 1.0–1.4      (personality kernels for 151, evidence registry,
+                               adaptive/hereditary emergent traits, tick
+                               learning, governed trait ledger with snapshot
+                               isolation + CRDT-like merge)
+        ├─ Environments      (151 niche profiles, 14 biomes, 20-compartment
+                               comfort roaming, on-demand HD compartment
+                               generation, budget-guarded)
+        ├─ UORIE             (151-species GLB registry URL-only, UCAS
+                               procedural+clip animation, autonomous
+                               movement/navigation/sensory bridge)
+        └─ Persistent world  (Modal CPU automation heartbeat; frontend
+                               served same-origin; OSIA social intelligence
+                               in progress 2026-12-13)
 ```
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
@@ -78,8 +93,16 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | Evolution M3 | `GET /api/v1/population`, `/frequencies`, `/selection`, `/drift`, `/fst`, `/divergence/{deme_a}/{deme_b}`, `/g-m3-0`, `POST /simulations/living-forest`, `GET /runs[/{run_id}]` |
 | Canonical evolution | `GET /api/v1/canonical-evolution`, `/chains[/{species}]`, `/stages/{species}`, `/triggers`, `POST /eligibility`, `POST /evolve`, `GET /events`, `POST /chains/sync` |
 | AI | `GET /api/v1/ai/status`, `POST /api/v1/ai/interpret`, `POST /api/v1/ai/explain/{id}` |
+| Personality (PPIL) | `GET /api/v1/personality[/{species}[/kernel]]`, `/traits`, `POST /traits/accept`, `/traits/merge`, `/traits/conflicts/resolve`, `GET /chronotypes[/{species}]`, `POST /generate`, `/encounter`, `/interpret` |
+| Models (UORIE) | `GET /api/v1/models`, `GET /models/{species}` (151 manifest entries, URL-only assets) |
+| Environments | `GET /api/v1/environments`, `/compartments/{id}`, `/niche/{species}` |
+| Environment assets | `GET /api/v1/environment-assets[/{biome}]`, `POST /environment-assets/{biome}/request` (on-demand generation, budget-guarded) |
+| Persistent world | `GET /api/v1/persistent-world` (read-only automation population), `GET /health` |
+| WorldForge proxy | `GET /api/v1/worldforge/generated/health|worlds|worlds/{id}|worlds/{id}/assets/{name}` (streaming + Range) |
 
-Full reference: [docs/API.md](docs/API.md).
+Full reference: [docs/API.md](docs/API.md) (core areas; PPIL/UORIE/
+environments/persistent-world contracts live in their subsystem docs —
+see the registry in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#subsystem-registry)).
 
 ## Key formulas
 
@@ -90,7 +113,7 @@ Full reference: [docs/API.md](docs/API.md).
 
 ## Benchmarks (151)
 
-All of the original 151 Pokémon — each with canonical record, physiology, behavior tree, habitat, and validation report in `backend/data/seed_benchmarks.json`, plus official-artwork URLs. The original 10 (Pikachu · Bulbasaur · Charmander · Squirtle · Pidgeotto · Caterpie · Gyarados · Machop · Oddish · Abra) carry curated biological analogues; the other 141 are engine-generated through the same pipeline and validate, but have no analogues mapped yet — adding sourced analogues is the open follow-up.
+All of the original 151 Pokémon — each with canonical record, physiology, behavior tree, habitat, and validation report in `backend/data/seed_benchmarks.json`, plus official-artwork URLs. Analogues now cover **149/151** (229 rows with provenance/confidence/rationale; the original 10 curated, the rest curated + rule-based; **porygon and mewtwo are explicit no-analogue** — no fabricated mappings). Curated literature sourcing for rule-based rows remains an open follow-up. PPIL personality kernels and niche profiles also cover all 151.
 
 ## Acceptance tests (§15) — mapping
 
@@ -107,7 +130,11 @@ All of the original 151 Pokémon — each with canonical record, physiology, beh
 | 9 AI independence | ✅ | AI disabled by default; all models/simulations work offline from any LLM |
 | 10 Deployment | ✅ | `docker-compose.yml` + Dockerfiles (compose config validated where Docker is available; see BUILD_REPORT.md) |
 
-Backend tests: **33 passed** — see [backend/tests/TEST_RESULTS.md](backend/tests/TEST_RESULTS.md).
+Backend tests: last full suite **218 passed / 2 failed** — the 2 failures are
+the pre-registered M3 science gates G-M3-4 and G-M3-0, carried red on
+purpose (see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#evolution-m3--status-reconciliation-2026-12-13));
+targeted neighbour suites green since. Historical record:
+[backend/tests/TEST_RESULTS.md](backend/tests/TEST_RESULTS.md).
 
 ## WorldForge — AI-generated 3D habitats (v1.0 expansion)
 
@@ -302,8 +329,9 @@ before/after — tested).
   FST crosses ≥4/8 loci above 0.15 for 3 consecutive generations at
   gens 5–7 and 12–14; the cold deme goes extinct ~gen 15 — divergence
   is real, and so is the ecological limit on a marginal deme.
-- **Canonical evolution:** 11 chains / 39 species seeded (PokéAPI
-  index 1351; the rest sync incrementally); Eevee's 8 branches,
+- **Canonical evolution:** 78 chains covering all 151 Gen-1 dex
+  (37 later-generation members flagged `generation_1: false`; beyond
+  Gen 1 syncs incrementally); Eevee's 8 branches,
   Magikarp→Gyarados, Caterpie→Metapod→Butterfree, Pidgey→Pidgeotto
   →Pidgeot, Abra→Kadabra→Alakazam spot-checked; pikachu +
   thunder-stone → raichu; eligibility guards return 422 when
@@ -320,10 +348,27 @@ before/after — tested).
 
 ## Deployment
 
-See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). GitHub Pages alone is **not** sufficient for the full platform (it needs the backend); the frontend can be served statically, but persistence, ingestion, and simulation require the backend.
+Live deployment: Modal (CPU backend + 15-minute automation heartbeat +
+same-origin frontend serving; HunyuanWorld GPU worker separate). See
+[docs/BACKEND_AUTOMATION.md](docs/BACKEND_AUTOMATION.md),
+[docs/MODAL_DEPLOYMENT.md](docs/MODAL_DEPLOYMENT.md) and
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). GitHub Pages alone is **not**
+sufficient for the full platform (it needs the backend); persistence,
+ingestion, and simulation require the backend. API is currently
+unauthenticated — authentication is required before public production.
+
+## Next subsystem: OSIA (in progress, 2026-12-13)
+
+Organic Social Intelligence Architecture — emotional intelligence,
+interpersonal relationships, social learning/cultural transmission, and the
+Universal Pokémon Communication Protocol with a Communication Observatory —
+is being built on the PPIL/UORIE/environments foundation. It is **not yet
+landed**; nothing in this README should be read as OSIA being operational
+until its design doc, API, and acceptance benchmarks exist (subsystem
+registry rule, [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#subsystem-registry)).
 
 ## Licensing & IP
 
 - POKÉBIO software: **MIT** (see [LICENSE](LICENSE)).
-- Canonical data: PokéAPI (software BSD-3-Clause; Pokémon IP/artwork rights remain with their owners). Sprites are referenced by URL only — **no Pokémon artwork is redistributed** in this repo. The 3D world renders organisms as official-artwork billboards loaded at runtime from the PokeAPI sprites host (`frontend/src/visualization/pokemonArtwork.ts`); habitat props use the official artwork of the Pokémon that looks like them (Exeggutor for trees, Geodude for rocks, Phantump for logs, Bellossom for flowers, Diglett for burrows). If the artwork host is unreachable, each object falls back to its old procedural shape.
+- Canonical data: PokéAPI (software BSD-3-Clause; Pokémon IP/artwork rights remain with their owners). Sprites are referenced by URL only — **no Pokémon artwork is redistributed** in this repo. The 3D world renders organisms as GLB models loaded at runtime by URL only (UORIE registry, `licence_class: development_only_url_load` — model IP remains with Nintendo/Creatures/GAME FREAK; repository MIT covers software only), falling back to official-artwork billboards from the PokeAPI sprites host, then procedural shapes. Generated environment compartments are development assets pending licence review (HunyuanWorld/FLUX caveats in [docs/WORLDFORGE_LICENSE.md](docs/WORLDFORGE_LICENSE.md) and [docs/ENVIRONMENT_ASSETS.md](docs/ENVIRONMENT_ASSETS.md)).
 - Biological data sources and their licenses: [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md).

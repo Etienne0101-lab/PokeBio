@@ -102,6 +102,9 @@ class Agent:
     # current compartment id + niche comfort there. ""/None default.
     compartment_id: str = ""
     env_comfort: float | None = None
+    # OSIA (opt-in, only when osia=True): SocialState (emotions,
+    # emotional memory, socially learned skills). None by default.
+    social: Any = None
 
     def to_dict(self) -> dict[str, Any]:
         d = {"id": self.id, "species": self.species, "x": round(self.x, 2),
@@ -135,6 +138,14 @@ class Agent:
         if self.compartment_id:
             d["compartment_id"] = self.compartment_id
             d["env_comfort"] = self.env_comfort
+        if self.social is not None:
+            d["social"] = {
+                "emotion": self.social.emotion.to_dict(),
+                "group_id": self.social.group_id,
+                "social_skills": {
+                    k: v.to_dict()
+                    for k, v in self.social.social_skills.items()},
+            }
         return d
 
 
@@ -157,7 +168,11 @@ class EcosystemModel:
                  start_hour: float = 8.0,
                  trait_registry: Any = None,
                  environments: bool | dict[str, Any] = False,
-                 environment_system: Any = None):
+                 environment_system: Any = None,
+                 communication: bool | dict[str, Any] = False,
+                 communication_engine: Any = None,
+                 osia: bool = False,
+                 social_engine: Any = None):
         """autopoiesis=True enables the v1.1 lifecycle (phases emerge,
         dormancy throttles, mutations are proposed/evaluated at
         boundaries, reproduction spawns inheriting offspring, deaths
@@ -217,10 +232,26 @@ class EcosystemModel:
         niche, and physiology couples to comfort within bounded
         factors (see app/environment). environment_system injects a
         pre-built/restored EnvironmentSystem (automation
-        persistence). Default False: bit-identical."""
+        persistence). Default False: bit-identical.
+        communication (PUCP, optional): when True (or a dict
+        {interval, max_events}), bounded semantic communication
+        events are generated from behaviour/social context every
+        `interval` ticks (default 10, max 5 events) into a
+        model-owned CommunicationEngine. Observational layer: it
+        never alters behaviour, physiology or RNG streams.
+        Default False: bit-identical.
+        osia (Organic Social Intelligence, optional): emotions,
+        directional relationships, groups and social learning /
+        cultural transmission integrated with PPIL (implies
+        personalities). social_engine injects a pre-built/restored
+        SocialIntelligenceEngine (automation persistence). Default
+        False: bit-identical, no social state exists."""
         # Normalize first: evolution implies the lifecycle, so every
         # later `if autopoiesis:` in this constructor sees it.
         autopoiesis = autopoiesis or evolution
+        # OSIA builds on PPIL temperament/disposition; enabling it
+        # implies personalities (only when osia is on).
+        personalities = personalities or osia
         self.rng = random.Random(seed)
         self.seed = seed
         self.habitat = habitat
@@ -300,6 +331,28 @@ class EcosystemModel:
         if self.environments and self.env_system is None:
             from ..environment import default_environment
             self.env_system = default_environment()
+        # OSIA (inert when False): own seeded engine; enabling it
+        # never perturbs the sim RNG draws.
+        self.osia = bool(osia)
+        self.social_engine = social_engine if self.osia else None
+        if self.osia and self.social_engine is None:
+            from ..social_intelligence import SocialIntelligenceEngine
+            self.social_engine = SocialIntelligenceEngine(seed=seed)
+        # PUCP communication (inert when False; own engine, no RNG).
+        self._communication_interval = 10
+        self._communication_max_events = 5
+        if isinstance(communication, dict):
+            self._communication_interval = max(
+                1, int(communication.get("interval", 10)))
+            self._communication_max_events = max(
+                1, int(communication.get("max_events", 5)))
+            communication = True
+        self.communication = bool(communication)
+        self.communication_engine = (
+            communication_engine if self.communication else None)
+        if self.communication and self.communication_engine is None:
+            from ..communication import CommunicationEngine
+            self.communication_engine = CommunicationEngine()
         # Evolution M1 bookkeeping (inert when disabled).
         self.evolution_stats = {"pairings": 0, "pairing_failures": 0,
                                 "fertilizations": 0, "hatchings": 0,
@@ -381,6 +434,8 @@ class EcosystemModel:
                 agent.compartment_id = comp.id
                 agent.env_comfort = self.env_system.comfort_for(
                     agent.species, comp)
+        if self.osia and self.social_engine is not None:
+            self.social_engine.attach_all(self.agents)
 
     # -- population M3: climate zones / demes --------------------------
     def _zone_for(self, x: float) -> dict[str, Any] | None:
@@ -650,6 +705,12 @@ class EcosystemModel:
                 elif not dormant:
                     activity *= (0.15 + 0.85 * sleep.wakefulness) \
                         * (0.4 + 0.6 * drive)
+            # OSIA: emotion update + memory recall + social context
+            # (pipeline stage before behaviour selection).
+            if self.osia and self.social_engine is not None and not dormant:
+                self.social_engine.pre_decision(
+                    agent, self.agents, self.step_count,
+                    threat=threat, env_comfort=env_comfort, asleep=asleep)
             # 5-7. instinct + utility decision
             if self.genome_effects:
                 rules = effective_rules(
@@ -699,6 +760,15 @@ class EcosystemModel:
                 rules = [r if r.behavior in _INST else r.model_copy(
                     update={"preference": max(0.0, min(1.0,
                         r.preference * _env_factor(r.behavior)))})
+                    for r in rules]
+            if self.osia and self.social_engine is not None:
+                # OSIA emotion/relationship/facilitation tilt,
+                # bounded 0.8..1.25, instincts unscaled.
+                from ..services.behavior_engine import INSTINCTS as _INST2
+                rules = [r if r.behavior in _INST2 else r.model_copy(
+                    update={"preference": max(0.0, min(1.0,
+                        r.preference * self.social_engine.utility_factor(
+                            agent, r.behavior, self.agents)))})
                     for r in rules]
             if self.evolution and agent.learned_weights:
                 # Social learning (M1): learned tendencies nudge the
@@ -843,6 +913,11 @@ class EcosystemModel:
             # 9-11. competition / predation / social / memory
             if not asleep:
                 self._interact(agent)
+                if self.osia and self.social_engine is not None:
+                    self.social_engine.post_interaction(
+                        agent, self.agents, self.step_count,
+                        fed=intake > 0, drank=water_intake > 0,
+                        threat=threat)
             # PPIL 1.3 tick-by-tick learning: personality-bearing
             # agents learn from this tick's outcomes (bounded deltas,
             # in place). "Some personalities": learning_fraction
@@ -898,12 +973,65 @@ class EcosystemModel:
                 child.compartment_id = comp.id
                 child.env_comfort = self.env_system.comfort_for(
                     child.species, comp)
+        if self.osia and self.social_engine is not None:
+            for child in newborns:
+                self.social_engine.attach(child)
+            # Consolidation: groups / traditions from relationship
+            # affinity (periodic inside the engine).
+            self.social_engine.consolidate(self.agents, self.step_count)
         # PPIL 1.3 social-learning ticks: periodic companion influence
         # (not every tick — efficiency), nearest conspecific model.
         if (self.personality_learning
                 and self.step_count % self.social_learning_interval == 0):
             self._social_learning_tick()
+        if (self.communication and self.communication_engine is not None
+                and self.step_count % self._communication_interval == 0):
+            self._communication_tick()
         self.metrics_history.append(self._metrics())
+
+    def _communication_tick(self) -> None:
+        """PUCP: bounded semantic events from behaviour context.
+
+        Nearest living neighbour within earshot receives; one nearby
+        observer may acquire the convention observationally. Purely
+        observational — no behaviour/physiology/RNG effects.
+        """
+        from ..communication import intent_for_behavior
+        alive = [a for a in self.agents if a.alive]
+        sent = 0
+        for agent in alive:
+            if sent >= self._communication_max_events:
+                break
+            intent = intent_for_behavior(agent.current_behavior)
+            if intent is None:
+                continue
+            neighbours = sorted(
+                ((abs(o.x - agent.x) + abs(o.y - agent.y), o)
+                 for o in alive if o is not agent),
+                key=lambda pair: (pair[0], pair[1].id))
+            if not neighbours or neighbours[0][0] > 25.0:
+                continue
+            receiver = neighbours[0][1]
+            observers = [(o.id, o.species) for dist, o in neighbours[1:2]
+                         if dist <= 25.0]
+            context: dict[str, Any] = {
+                "familiarity": min(1.0, abs(
+                    agent.relationships.get(receiver.id, 0.0))),
+                "compartment_id": agent.compartment_id or None,
+            }
+            if intent.target in ("food", "water", "shelter"):
+                context["visible_target"] = intent.target
+            if agent.personality is not None:
+                disposition = getattr(agent.personality, "disposition", {})
+                if isinstance(disposition, dict):
+                    context["excitement"] = float(
+                        disposition.get("excitement", 0.0) or 0.0)
+            population = agent.compartment_id or agent.deme or "default"
+            self.communication_engine.communicate(
+                agent.id, agent.species, receiver.id, receiver.species,
+                intent, tick=self.step_count, context=context,
+                observers=observers, population=population)
+            sent += 1
 
     def _social_learning_tick(self) -> None:
         from ..personality.engines.social_learning import (
@@ -1416,6 +1544,13 @@ class EcosystemModel:
                 "mean_comfort": summary["mean_comfort"],
                 "migrations": summary["stats"]["migrations"],
                 "occupied_compartments": len(summary["occupancy"])}
+        if self.osia and self.social_engine is not None:
+            social = self.social_engine.summary()
+            metrics["social"] = {
+                "relationships": social["relationships"],
+                "groups": len(social["groups"]),
+                "traditions": len(social["traditions"]),
+                "stats": social["stats"]}
         return metrics
 
     def run(self, steps: int) -> dict[str, Any]:
@@ -1468,4 +1603,6 @@ class EcosystemModel:
             }
         if self.environments and self.env_system is not None:
             out["environment"] = self.env_system.summary(self.agents)
+        if self.osia and self.social_engine is not None:
+            out["social"] = self.social_engine.summary()
         return out

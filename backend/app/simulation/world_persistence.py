@@ -515,6 +515,20 @@ def serialize_model_dynamics(model: Any, prior: dict[str, Any] | None,
             if getattr(model, "environments", False)
             and getattr(model, "env_system", None) is not None
             else None),
+        # PUCP communication (additive; None when off).
+        "communication": (
+            model.communication_engine.serialize()
+            if getattr(model, "communication", False)
+            and getattr(model, "communication_engine", None) is not None
+            else None),
+        # OSIA social intelligence (additive; None when off).
+        # Emotions/relationships/groups/traditions; cultural
+        # knowledge stays separate from the genome.
+        "social": (
+            model.social_engine.serialize()
+            if getattr(model, "osia", False)
+            and getattr(model, "social_engine", None) is not None
+            else None),
     }
     # M3 registries (additive hooks; empty in the cron container
     # unless a population run / API evolution happened there).
@@ -541,6 +555,8 @@ def restore_model_dynamics(model: Any,
         info["trait_registry"] = _restore_trait_registry(model, None)
         info["pedigree"] = restore_pedigree(None, model)
         info["environment"] = _restore_environment(model, None)
+        info["communication"] = _restore_communication(model, None)
+        info["social"] = _restore_social(model, None)
         return info
     info["restored"] = True
     if dynamics.get("step_count") is not None:
@@ -597,7 +613,45 @@ def restore_model_dynamics(model: Any,
     info["trait_registry"] = _restore_trait_registry(model, dynamics)
     info["pedigree"] = restore_pedigree(dynamics.get("pedigree"), model)
     info["environment"] = _restore_environment(model, dynamics)
+    info["communication"] = _restore_communication(model, dynamics)
+    info["social"] = _restore_social(model, dynamics)
     return info
+
+
+def _restore_social(model: Any,
+                    dynamics: dict[str, Any] | None) -> dict[str, Any]:
+    """Restore OSIA emotions/relationships/groups/traditions onto
+    the model's SocialIntelligenceEngine and re-attach states to
+    agents. No-op when OSIA is off or state predates the feature."""
+    engine = getattr(model, "social_engine", None)
+    if not getattr(model, "osia", False) or engine is None:
+        return {"restored": False, "reason": "osia off"}
+    payload = (dynamics or {}).get("social")
+    if not isinstance(payload, dict):
+        return {"restored": False, "reason": "no social payload"}
+    try:
+        result = engine.restore(payload)
+        for agent in getattr(model, "agents", []):
+            state = engine.states.get(agent.id)
+            if state is not None:
+                agent.social = state
+            elif agent.alive:
+                engine.attach(agent)
+        return result
+    except Exception as exc:  # noqa: BLE001 - never break automation
+        return {"restored": False, "error": str(exc)}
+
+
+def _restore_communication(model: Any,
+                           dynamics: dict[str, Any] | None
+                           ) -> dict[str, Any]:
+    engine = getattr(model, "communication_engine", None)
+    if not getattr(model, "communication", False) or engine is None:
+        return {"restored": False, "reason": "communication off"}
+    try:
+        return engine.restore((dynamics or {}).get("communication"))
+    except Exception as exc:  # noqa: BLE001
+        return {"restored": False, "error": str(exc)}
 
 
 def _restore_environment(model: Any,

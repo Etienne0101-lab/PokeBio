@@ -12,6 +12,7 @@ const NAV = [
   ['/worldforge', 'WorldForge Studio'], ['/autopoiesis', 'Autopoiesis Studio'],
   ['/evolution', 'Evolution Lab'], ['/genetics', 'Genetics Lab'],
   ['/population', 'Population Lab'], ['/personality', 'Personality Lab'],
+  ['/observatory', 'Communication Observatory'],
 ]
 
 export default function Layout() {

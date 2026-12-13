@@ -5,6 +5,7 @@
 // and run the drought experiment. All simulation state is backend-
 // authoritative; the Three.js view only displays it.
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
 import { WorldRenderer } from '../visualization/WorldRenderer'
 import type { WorldAgentState, WorldData } from '../visualization/worldTypes'
@@ -79,6 +80,17 @@ export default function WorldForgeStudio() {
       <p className="text-sm text-gray-400">
         AI-generated, biologically interactive 3D habitats. HunyuanWorld generates the world;
         POKÉBIO makes it alive — physiology, behaviour and ecology decide what happens in it.
+        {' '}<Link to="/observatory" className="text-electric-300 hover:underline">
+          Communication Observatory →
+        </Link>
+        {selectedId && (
+          <>
+            {' '}<Link to={`/observatory?tab=explorer&organism=${encodeURIComponent(selectedId)}`}
+              className="text-electric-300 hover:underline">
+              Inspect selected organism socially →
+            </Link>
+          </>
+        )}
       </p>
       {loadError && <p className="mt-2 rounded bg-amber-900 p-2 text-sm">{loadError}</p>}
       <div className="mt-4">

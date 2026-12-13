@@ -140,6 +140,14 @@ RUNTIME_ENV = {
     # dynamics; compartment state persists additively either way).
     "POKEBIO_AUTOMATION_ENVIRONMENTS": os.environ.get(
         "POKEBIO_AUTOMATION_ENVIRONMENTS", "1"),
+    # OSIA social intelligence + PUCP communication ON in automation
+    # per Stephen's directive 2026-12-13 (reversible: deploy with =0
+    # to resume prior dynamics; social/communication state persists
+    # additively either way).
+    "POKEBIO_AUTOMATION_OSIA": os.environ.get(
+        "POKEBIO_AUTOMATION_OSIA", "1"),
+    "POKEBIO_AUTOMATION_COMMUNICATION": os.environ.get(
+        "POKEBIO_AUTOMATION_COMMUNICATION", "1"),
     # The deployed API is intended for Stephen's frontend/tools. Direct
     # non-browser access is unaffected by CORS; see the automation doc
     # for the current no-auth limitation.
@@ -646,6 +654,12 @@ def _build_model(prior_agents: list[dict[str, Any]], solar: dict[str, Any],
     environments_enabled = os.environ.get(
         "POKEBIO_AUTOMATION_ENVIRONMENTS", "0").strip().lower() in (
             "1", "true", "yes", "on")
+    osia_enabled = os.environ.get(
+        "POKEBIO_AUTOMATION_OSIA", "0").strip().lower() in (
+            "1", "true", "yes", "on")
+    communication_enabled = os.environ.get(
+        "POKEBIO_AUTOMATION_COMMUNICATION", "0").strip().lower() in (
+            "1", "true", "yes", "on")
     for name, value in (
         ("autopoiesis", True),
         ("evolution", True),
@@ -667,6 +681,8 @@ def _build_model(prior_agents: list[dict[str, Any]], solar: dict[str, Any],
         ("light_level", solar["light_level"]),
         ("solar_phase", solar["phase"]),
         ("environments", environments_enabled),
+        ("osia", osia_enabled),
+        ("communication", communication_enabled),
     ):
         if name in params:
             kwargs[name] = value
