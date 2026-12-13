@@ -9,6 +9,7 @@ import {
   PageShell, RawData, SpeciesSelect, ValidationScores, titleCase,
   useOrganism,
 } from '../components/organismUi'
+import LazyOrganism3DViewer from '../components/LazyOrganism3DViewer'
 
 export default function OrganismArchitect() {
   const { selectedPokemon } = useStore()
@@ -50,6 +51,7 @@ export default function OrganismArchitect() {
       {profile && (
         <>
           <OrganismHeader profile={profile} />
+          <div className="mt-4"><LazyOrganism3DViewer species={selectedPokemon} /></div>
           <div className="mt-5 grid min-w-0 gap-4 lg:grid-cols-2">
             <Card title="Canonical base stats"><BaseStats profile={profile} /></Card>
             <Card title="Validation"><ValidationScores validation={profile.validation} /></Card>

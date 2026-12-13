@@ -10,6 +10,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
 import SpeciesPicker from '../components/SpeciesPicker'
+import LazyOrganism3DViewer from '../components/LazyOrganism3DViewer'
 import { useSpeciesList } from '../lib/species'
 
 const LOCI = ['THERM', 'SIZE', 'METAB', 'SPEED', 'HYDRO', 'RECOV', 'BOLD', 'SOC']
@@ -242,6 +243,7 @@ export default function GeneticsLab() {
           <SpeciesPicker species={speciesList} value={speciesB}
             onChange={(v) => { setSpeciesB(v); setGenoB(null); setCross(null); setObserved(null); setObservedN(0) }} label="Parent B" />
         </div>
+        <div className="mt-4 max-w-3xl"><LazyOrganism3DViewer species={speciesA} compact title={`${speciesA} — parent A in 3D`} /></div>
         {speciesSource === 'fallback' && (
           <p className="mt-1 text-xs text-gray-500">Backend unreachable — showing the original 151 from the local dex map.</p>
         )}

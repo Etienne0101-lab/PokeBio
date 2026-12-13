@@ -9,6 +9,7 @@ import { useStore } from '../store/useStore'
 import { GEN1_SPECIES, dexOf, normalizeSpeciesList } from '../lib/species'
 import { ChronotypeBadge } from '../components/daynight/badges'
 import { parseChronotype, type Chronotype } from '../lib/daynight'
+import LazyOrganism3DViewer from '../components/LazyOrganism3DViewer'
 
 export default function PokemonDatabase() {
   const { selectedPokemon, setSelectedPokemon } = useStore()
@@ -68,6 +69,10 @@ export default function PokemonDatabase() {
             ? `${species.length} benchmark species from the backend.`
             : 'Backend unreachable — showing the original 151 from the local dex map; records load when the backend is back.'}
       </p>
+      <div className="mt-4 max-w-3xl">
+        <LazyOrganism3DViewer species={selectedPokemon} showSpeciesPicker
+          onSpeciesChange={setSelectedPokemon} compact />
+      </div>
       <input
         type="search"
         value={query}

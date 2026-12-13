@@ -13,6 +13,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
 import SpeciesPicker from '../components/SpeciesPicker'
+import LazyOrganism3DViewer from '../components/LazyOrganism3DViewer'
 import { fmtVal } from '../components/organismUi'
 import { isLaterGeneration, normalizeSpeciesList, useSpeciesList } from '../lib/species'
 
@@ -218,6 +219,7 @@ export default function EvolutionLab() {
               onChange={(v) => { setSpeciesA(v); setCompat(null); setBred(null) }} label="Parent A (male)" />
             <SpeciesPicker species={breedingSpecies} value={speciesB}
               onChange={(v) => { setSpeciesB(v); setCompat(null); setBred(null) }} label="Parent B (female)" />
+          <div className="mt-4 max-w-3xl"><LazyOrganism3DViewer species={speciesA} compact title={`${speciesA} — breeding parent in 3D`} /></div>
           </div>
           {!seedSpecies.length && benchmarkSource === 'fallback' && (
             <p className="mt-1 text-xs text-gray-500">Backend unreachable — showing the original 151 from the local dex map.</p>

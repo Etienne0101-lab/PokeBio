@@ -12,6 +12,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../lib/api'
 import SpeciesPicker from '../components/SpeciesPicker'
+import LazyOrganism3DViewer from '../components/LazyOrganism3DViewer'
 import { GEN1_SPECIES, normalizeSpeciesList } from '../lib/species'
 import { fmtVal } from '../components/organismUi'
 import { ChronotypeBadge, SleepStateBadge } from '../components/daynight/badges'
@@ -353,6 +354,7 @@ export default function PersonalityLab() {
         </div>
       </header>
 
+      <LazyOrganism3DViewer species={species} onSpeciesChange={setSpecies} compact />
       <Section title="Species personality kernel">
         <div className="grid gap-3 sm:grid-cols-[minmax(0,20rem)_1fr] sm:items-start">
           <div className="min-w-0">

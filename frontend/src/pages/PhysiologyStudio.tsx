@@ -5,6 +5,7 @@ import {
   Card, KeyVals, LoadError, OrganismHeader, PageShell, RawData,
   SpeciesSelect, StatBar, fmtVal, titleCase, useOrganism, type AnyObj,
 } from '../components/organismUi'
+import LazyOrganism3DViewer from '../components/LazyOrganism3DViewer'
 
 const UNIT_VARS = ['energy', 'hunger', 'hydration', 'fatigue', 'stress', 'injury',
   'thermal_stress', 'social_need', 'reproductive_drive', 'specialized_reserve', 'electrical_reserve']
@@ -22,6 +23,7 @@ export default function PhysiologyStudio() {
       {profile && (
         <>
           <OrganismHeader profile={profile} />
+          <div className="mt-4"><LazyOrganism3DViewer species={selectedPokemon} compact /></div>
           <div className="mt-5 grid min-w-0 gap-4 lg:grid-cols-2">
             <Card title="Physiological state">
               <div className="mt-3 grid gap-2 sm:grid-cols-2">

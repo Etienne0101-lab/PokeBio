@@ -9,6 +9,7 @@ import {
   type OrganismSocial, type RelationshipEntry,
 } from '../../lib/social'
 import { addToStoredSelection } from '../../lib/organismSelection'
+import LazyOrganism3DViewer from '../LazyOrganism3DViewer'
 
 function Bar({ label, value, bipolar = false, color = 'bg-forest-400' }: {
   label: string
@@ -132,6 +133,12 @@ export default function OrganismInspector({ profile, onSelect }: {
         <span className="ml-2 text-xs text-gray-500">
           adds this organism to the 3D selection
         </span>
+        {profile.species && (
+          <div className="mt-3">
+            <LazyOrganism3DViewer species={profile.species}
+              individualId={profile.id} compact />
+          </div>
+        )}
       </div>
 
       {!hasAnything && (

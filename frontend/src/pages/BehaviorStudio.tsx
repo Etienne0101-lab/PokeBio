@@ -1,6 +1,9 @@
 // Behavior Studio — behavior tree, utility rules and personality
 // parameters from the selected organism's profile.
+import { useState } from 'react'
 import { useStore } from '../store/useStore'
+import LazyOrganism3DViewer from '../components/LazyOrganism3DViewer'
+import { behaviorToSemantic, type SemanticState } from '../organism3d/animation/AnimationController'
 import {
   BehaviorTree, Card, KeyVals, LoadError, OrganismHeader, PageShell,
   RawData, SpeciesSelect, StatBar, fmtVal, titleCase, useOrganism, type AnyObj,
@@ -11,6 +14,8 @@ export default function BehaviorStudio() {
   const { profile, loading, error } = useOrganism(selectedPokemon)
   const rules: AnyObj[] = Array.isArray(profile?.behavior_rules) ? profile.behavior_rules : []
   const personality: AnyObj = profile?.personality ?? {}
+  const [contextState, setContextState] = useState<SemanticState | null>(null)
+  const [contextLabel, setContextLabel] = useState<string | null>(null)
   return (
     <PageShell title="Behavior Studio"
       blurb="Behavior tree, utility rules and personality parameters for the selected organism. Editing is not exposed by the backend yet — this view is read-only.">
@@ -19,6 +24,11 @@ export default function BehaviorStudio() {
       {profile && (
         <>
           <OrganismHeader profile={profile} />
+          <div className="mt-4">
+            <LazyOrganism3DViewer species={selectedPokemon} contextState={contextState}
+              title={contextLabel ? `${selectedPokemon} — ${contextLabel}` : undefined} />
+            <p className="mt-1 text-xs text-gray-500">Tap a utility rule below and the organism acts it out.</p>
+          </div>
           <div className="mt-5 grid min-w-0 gap-4 lg:grid-cols-2">
             <Card title="Behavior tree">
               <BehaviorTree tree={profile.behavior_tree} />
@@ -47,7 +57,9 @@ export default function BehaviorStudio() {
                   : (
                     <div className="mt-2 grid gap-2">
                       {rules.map((r, i) => (
-                        <div key={i} className="min-w-0 rounded border border-graphite-700 bg-graphite-900/50 p-3">
+                        <button type="button" key={i}
+                          onClick={() => { setContextState(behaviorToSemantic(String(r.behavior ?? 'idle'))); setContextLabel(titleCase(r.behavior)) }}
+                          className="min-w-0 rounded border border-graphite-700 bg-graphite-900/50 p-3 text-left hover:border-forest-500">
                           <p className="break-words text-sm font-medium text-gray-100">
                             {titleCase(r.behavior)}
                             <span className="font-normal text-gray-500"> · trigger: {fmtVal(r.trigger)}</span>
@@ -57,7 +69,7 @@ export default function BehaviorStudio() {
                               .filter((k) => typeof r[k] === 'number')
                               .map((k) => <StatBar key={k} label={titleCase(k)} value={r[k]} />)}
                           </div>
-                        </div>
+                        </button>
                       ))}
                     </div>
                   )}
