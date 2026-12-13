@@ -135,6 +135,11 @@ RUNTIME_ENV = {
         "POKEBIO_AUTOMATION_MAX_INTERPRETATIONS", "3"),
     "POKEBIO_AUTOMATION_LEARNING_FRACTION": os.environ.get(
         "POKEBIO_AUTOMATION_LEARNING_FRACTION", "0.5"),
+    # Virtual-environment compartments ON in automation per Stephen's
+    # directive 2026-12-12 (reversible: deploy with =0 to resume prior
+    # dynamics; compartment state persists additively either way).
+    "POKEBIO_AUTOMATION_ENVIRONMENTS": os.environ.get(
+        "POKEBIO_AUTOMATION_ENVIRONMENTS", "1"),
     # The deployed API is intended for Stephen's frontend/tools. Direct
     # non-browser access is unaffected by CORS; see the automation doc
     # for the current no-auth limitation.
@@ -1169,7 +1174,22 @@ def api():
     except Exception as exc:  # noqa: BLE001 - API must still serve
         print(json.dumps({"event": "orchestration_hook_warning",
                           "error": str(exc)}))
-    return fastapi_app
+    # Freshness: a warm API container otherwise serves its start-up
+    # Volume snapshot indefinitely while frontend polling keeps it
+    # alive, so automation advances (tick/comfort/ledger) would not
+    # appear until scale-to-zero. Throttled reload (<=1/min) before
+    # state-reading requests keeps the live view current; reload is
+    # read-only and best-effort via _volume_sync.
+    _last_reload = [time.time()]
+
+    async def _fresh_app(scope, receive, send):
+        if scope.get("type") == "http" and \
+                time.time() - _last_reload[0] > 60:
+            _last_reload[0] = time.time()
+            _volume_sync("reload")
+        await fastapi_app(scope, receive, send)
+
+    return _fresh_app
 
 
 # ---------------------------------------------------------------------------

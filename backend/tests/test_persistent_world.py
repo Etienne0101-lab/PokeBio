@@ -78,3 +78,36 @@ def test_endpoint_never_writes_state(tmp_path, monkeypatch):
     before = path.read_bytes()
     assert client.get(BASE).status_code == 200
     assert path.read_bytes() == before
+
+
+def test_compartment_comfort_exposed_and_legacy_nulls(tmp_path, monkeypatch):
+    _write_state(tmp_path, monkeypatch, {
+        "world_tick": 372, "run_count": 31, "last_phase": "night",
+        "agents": [
+            {"id": "a1", "species": "pikachu", "x": 50, "y": 50,
+             "alive": True, "compartment_id": "comp_1_3",
+             "env_comfort": 0.81234},
+            {"id": "a2", "species": "oddish", "x": 10, "y": 10,
+             "alive": True},
+        ],
+        "dynamics": {"environment": {
+            "schema": 1, "tick": 12,
+            "stats": {"migrations": 3, "roam_decisions": 87,
+                      "comfort_sum": 40.0, "comfort_samples": 50},
+            "compartments": [{"id": "comp_1_3", "biome": "grassland"}],
+        }},
+    })
+    body = client.get(BASE).json()
+    a1, a2 = body["agents"]
+    assert a1["compartment_id"] == "comp_1_3"
+    assert a1["env_comfort"] == 0.8123
+    assert a1["biome"] == "grassland"
+    # Legacy agent without environment fields: nulls, shape intact.
+    assert a2["compartment_id"] is None
+    assert a2["env_comfort"] is None and a2["biome"] is None
+    env = body["environment"]
+    assert env["enabled"] is True and env["tick"] == 12
+    assert env["occupied_compartments"] == 1
+    assert env["mean_comfort"] == 0.8123
+    assert env["comfort_samples"] == 50
+    assert env["migrations_total"] == 3 and env["roam_decisions"] == 87

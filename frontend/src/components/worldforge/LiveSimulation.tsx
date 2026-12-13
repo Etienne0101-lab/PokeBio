@@ -6,6 +6,7 @@ import { api } from '../../lib/api'
 import { speciesColor } from '../../visualization/worldTypes'
 import { ChronotypeBadge, SleepStateBadge } from '../daynight/badges'
 import { parseChronotype, parseSleepState, previewSleepState, useDayNight } from '../../lib/daynight'
+import { comfortColor } from '../../lib/compartments'
 import type { WorldAgentState } from '../../visualization/worldTypes'
 
 export function LiveSimulation({ worldId, population, agents, onRun }: {
@@ -70,6 +71,19 @@ export function LiveSimulation({ worldId, population, agents, onRun }: {
                     preview
                   />
                 ) : null}
+              </p>
+            )}
+            {(selected.compartment_id || selected.env_comfort != null) && (
+              <p>
+                Environment compartment: {selected.compartment_id ?? '—'}
+                {selected.env_comfort != null && (
+                  <>
+                    {' '}· comfort{' '}
+                    <span style={{ color: comfortColor(selected.env_comfort) }}>
+                      ● {selected.env_comfort.toFixed(2)}
+                    </span>
+                  </>
+                )}
               </p>
             )}
             <p>Position: [{selected.position.map((v) => v.toFixed(1)).join(', ')}]</p>

@@ -16,6 +16,9 @@ export interface WorldAgentState {
   /** Additive day/night fields; absent until the backend supplies them. */
   sleep_state?: 'asleep' | 'waking' | 'active' | 'drowsy'
   chronotype?: 'diurnal' | 'nocturnal' | 'crepuscular' | 'cathemeral'
+  /** Additive environment fields; absent until the backend supplies them. */
+  compartment_id?: string
+  env_comfort?: number | null
 }
 
 export interface WorldEntity {

@@ -59,11 +59,40 @@ def _num(value: Any, default: float) -> float:
         return default
 
 
-def _render_agent(agent: dict[str, Any], terrain_size_m: float) -> dict[str, Any]:
+def _compartment_biomes(state: dict[str, Any]) -> dict[str, str]:
+    """compartment_id -> biome, from persisted environment dynamics
+    when present, else the default compartment layout."""
+    dynamics = state.get("dynamics") or {}
+    env = dynamics.get("environment") if isinstance(dynamics, dict) else None
+    mapping: dict[str, str] = {}
+    if isinstance(env, dict):
+        for row in env.get("compartments") or []:
+            if isinstance(row, dict) and row.get("id") and row.get("biome"):
+                mapping[str(row["id"])] = str(row["biome"])
+    if not mapping:
+        try:
+            from ..environment import default_environment
+            mapping = {cid: c.biome_id for cid, c in
+                       default_environment().compartments.items()}
+        except Exception:
+            mapping = {}
+    return mapping
+
+
+def _render_agent(agent: dict[str, Any], terrain_size_m: float,
+                  compartment_biomes: dict[str, str] | None = None,
+                  ) -> dict[str, Any]:
     phys = agent.get("physiology") or {}
     sleep = agent.get("sleep_state") or {}
     sleep_state = sleep.get("state") if isinstance(sleep, dict) else None
     chronotype = agent.get("chronotype")
+    compartment_id = agent.get("compartment_id") or None
+    env_comfort_raw = agent.get("env_comfort")
+    try:
+        env_comfort = (round(float(env_comfort_raw), 4)
+                       if env_comfort_raw is not None else None)
+    except (TypeError, ValueError):
+        env_comfort = None
     x = (_num(agent.get("x"), _GRID_SIZE / 2) / _GRID_SIZE - 0.5) * terrain_size_m
     z = (_num(agent.get("y"), _GRID_SIZE / 2) / _GRID_SIZE - 0.5) * terrain_size_m
     return {
@@ -83,6 +112,12 @@ def _render_agent(agent: dict[str, Any], terrain_size_m: float) -> dict[str, Any
         "dev_stage": agent.get("dev_stage"),
         "parents": agent.get("parents") or [],
         "routine_state": agent.get("routine_state"),
+        # Virtual-environment placement (additive; null when the
+        # persisted state predates environments or feature was off).
+        "compartment_id": compartment_id,
+        "env_comfort": env_comfort,
+        "biome": ((compartment_biomes or {}).get(compartment_id)
+                  if compartment_id else None),
     }
 
 
@@ -105,10 +140,38 @@ def persistent_world(
     if not isinstance(state, dict):
         raise HTTPException(status_code=503,
                             detail="Persistent world state malformed.")
+    compartment_biomes = _compartment_biomes(state)
     agents = [
-        _render_agent(a, terrain_size_m)
+        _render_agent(a, terrain_size_m, compartment_biomes)
         for a in (state.get("agents") or []) if isinstance(a, dict)
     ]
+    # Environment summary block (additive; nulls when no environment
+    # dynamics persisted yet).
+    dynamics = state.get("dynamics") or {}
+    env = dynamics.get("environment") if isinstance(dynamics, dict) else None
+    env_stats = env.get("stats") if isinstance(env, dict) else None
+    alive_agents = [a for a in agents if a["alive"]]
+    comforts = [a["env_comfort"] for a in alive_agents
+                if a["env_comfort"] is not None]
+    occupied = {a["compartment_id"] for a in alive_agents
+                if a["compartment_id"]}
+    samples = int((env_stats or {}).get("comfort_samples") or 0)
+    if comforts:
+        mean_comfort = round(sum(comforts) / len(comforts), 4)
+    elif samples > 0:
+        mean_comfort = round(
+            float((env_stats or {}).get("comfort_sum") or 0.0) / samples, 4)
+    else:
+        mean_comfort = None
+    environment = {
+        "enabled": isinstance(env, dict) and bool(env.get("compartments")),
+        "tick": env.get("tick") if isinstance(env, dict) else None,
+        "occupied_compartments": len(occupied),
+        "mean_comfort": mean_comfort,
+        "comfort_samples": samples,
+        "migrations_total": (env_stats or {}).get("migrations"),
+        "roam_decisions": (env_stats or {}).get("roam_decisions"),
+    }
     recent = state.get("recent_events") or []
     payload = {
         "source": "persistent_automation",
@@ -120,6 +183,7 @@ def persistent_world(
         "solar": state.get("solar"),
         "population": sum(1 for a in agents if a["alive"]),
         "agents": agents,
+        "environment": environment,
         "metrics": state.get("metrics") or {},
         # Trimmed: the full events carry continuity hashes the
         # frontend does not need.

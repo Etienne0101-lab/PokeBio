@@ -229,6 +229,17 @@ class EnvironmentSystem:
         for agent in agents:
             if getattr(agent, "alive", True):
                 self.compartment_at(agent.x, agent.y).occupancy += 1
+        # Comfort sampler: per-tick aggregate so summary mean_comfort
+        # populates even when summary() is called without agents
+        # (e.g. the /environments router over persisted state).
+        # comfort_for is pure (no RNG) — sampling cannot perturb
+        # simulation dynamics or determinism.
+        for agent in agents:
+            if getattr(agent, "alive", True):
+                comp = self.compartment_at(agent.x, agent.y)
+                self.stats["comfort_sum"] += self.comfort_for(
+                    agent.species, comp)
+                self.stats["comfort_samples"] += 1
         season = math.sin(2.0 * math.pi * season_phase)
         for comp in self.compartments.values():
             biome = comp.biome
@@ -380,14 +391,24 @@ class EnvironmentSystem:
                 comp = self.compartment_at(agent.x, agent.y)
                 occupancy[comp.id] = occupancy.get(comp.id, 0) + 1
                 comforts.append(self.comfort_for(agent.species, comp))
+        samples = int(self.stats.get("comfort_samples") or 0)
+        if comforts:
+            mean_comfort = round(sum(comforts) / len(comforts), 4)
+        elif samples > 0:
+            # No live agents supplied (persisted-state view): fall
+            # back to the per-tick sampler aggregate.
+            mean_comfort = round(
+                float(self.stats.get("comfort_sum") or 0.0) / samples, 4)
+        else:
+            mean_comfort = None
         return {
             "schema": ENV_SCHEMA, "tick": self.tick_count,
             "compartments": len(self.compartments),
             "biomes_present": sorted({c.biome_id
                                       for c in self.compartments.values()}),
             "occupancy": occupancy,
-            "mean_comfort": (round(sum(comforts) / len(comforts), 4)
-                             if comforts else None),
+            "mean_comfort": mean_comfort,
+            "comfort_samples": samples,
             "stats": dict(self.stats),
         }
 

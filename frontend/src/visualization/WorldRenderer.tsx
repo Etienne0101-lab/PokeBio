@@ -22,6 +22,14 @@ import { EnvironmentalEffects } from './EnvironmentalEffects'
 import { DayNightSky } from './DayNightSky'
 import { livePalette, useDayNight } from '../lib/daynight'
 import { AutonomousOrganisms } from '../organism3d/bridge/AutonomousOrganisms'
+import { CompartmentOverlay, type FlashState } from './CompartmentOverlay'
+import { api } from '../lib/api'
+import {
+  agentEnvironments, biomeColor, comfortColor, diffSnapshots,
+  fetchEnvironments, withAgentComfort,
+  type AgentEnvironment, type EnvironmentEvent,
+  type EnvironmentSnapshot,
+} from '../lib/compartments'
 import {
   useGlbEnvironment, heightfieldSampler,
 } from '../components/worldforge/GlbEnvironment'
@@ -221,6 +229,99 @@ export function WorldRenderer({ world, agents, showNav = false, selectedId, onSe
   const suggestion = useMemo(
     () => suggestBiome(agents, entries), [agents, entries])
 
+  // --- Live environment compartments (overlay + change feed) ---
+  // Environments run in the persistent automation; poll the
+  // compartment snapshot + persistent world every 30s while visible
+  // and diff successive snapshots so migrations/comfort change are
+  // visible as they land (automation advances in 15-min batches).
+  const [showCompartments, setShowCompartments] = useState(true)
+  const [envSnap, setEnvSnap] = useState<EnvironmentSnapshot | null>(null)
+  const [envNote, setEnvNote] = useState('')
+  const [envEvents, setEnvEvents] = useState<EnvironmentEvent[]>([])
+  const [agentEnv, setAgentEnv] = useState<Map<string, AgentEnvironment>>(
+    new Map())
+  const prevSnap = useRef<EnvironmentSnapshot | null>(null)
+  const flashState = useRef<FlashState>({ flashes: new Map() })
+  const eventSeq = useRef(0)
+
+  useEffect(() => {
+    if (!showCompartments) return
+    let cancelled = false
+    const poll = async () => {
+      if (cancelled || document.visibilityState === 'hidden') return
+      const [envRes, worldRes] = await Promise.allSettled([
+        fetchEnvironments(),
+        api.getPersistentWorld(terrainSizeM),
+      ])
+      if (cancelled) return
+      const perAgent = worldRes.status === 'fulfilled'
+        ? agentEnvironments(worldRes.value)
+        : new Map<string, AgentEnvironment>()
+      if (perAgent.size) setAgentEnv(perAgent)
+      if (envRes.status !== 'fulfilled' || !envRes.value) {
+        setEnvNote(
+          'Environment compartments unavailable on this backend — ' +
+          'overlay hidden, habitat unaffected.')
+        return
+      }
+      setEnvNote('')
+      const snap = withAgentComfort(envRes.value, perAgent)
+      const prev = prevSnap.current
+      if (prev) {
+        const diff = diffSnapshots(prev, snap)
+        const now = Date.now()
+        for (const id of diff.flashIn) {
+          flashState.current.flashes.set(id, { at: now, dir: 'in' })
+        }
+        for (const id of diff.flashOut) {
+          flashState.current.flashes.set(id, { at: now, dir: 'out' })
+        }
+        if (diff.events.length) {
+          setEnvEvents((old) => [
+            ...diff.events.map((text) => ({
+              id: ++eventSeq.current, at: now, text,
+            })),
+            ...old,
+          ].slice(0, 5))
+        }
+      }
+      prevSnap.current = snap
+      setEnvSnap(snap)
+    }
+    void poll()
+    const timer = window.setInterval(poll, 30000)
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void poll()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [showCompartments, terrainSizeM])
+
+  const selectedAgent = selectedId
+    ? agents.find((a) => a.id === selectedId) ?? null
+    : null
+  const selectedEnv = selectedAgent
+    ? agentEnv.get(selectedAgent.id) ?? {
+        compartmentId: selectedAgent.compartment_id ?? null,
+        comfort: selectedAgent.env_comfort ?? null,
+      }
+    : null
+  const selectedCell = selectedEnv?.compartmentId
+    ? envSnap?.cells.find((c) => c.id === selectedEnv.compartmentId) ?? null
+    : null
+  const legendBiomes = useMemo(() => {
+    if (!envSnap) return []
+    const seen = new Map<string, string>()
+    for (const c of envSnap.cells) {
+      if (!seen.has(c.biome)) seen.set(c.biome, c.biomeName)
+    }
+    return [...seen.entries()].sort((a, b) => a[1].localeCompare(b[1]))
+  }, [envSnap])
+
   // Poll while the selected compartment generates (requested here or
   // elsewhere): backoff 5s → 60s, capped at ~20 min, then honest
   // "still generating" note. Auto-swaps to HD when it goes live.
@@ -345,6 +446,14 @@ export function WorldRenderer({ world, agents, showNav = false, selectedId, onSe
           />
           HD environment
         </label>
+        <label className="flex items-center gap-1 text-gray-300">
+          <input
+            type="checkbox"
+            checked={showCompartments}
+            onChange={(e) => setShowCompartments(e.target.checked)}
+          />
+          Compartments
+        </label>
         {entry && (entry.status === 'spec_only' || entry.status === 'failed'
           || entry.status === 'budget_blocked') && (
           <button
@@ -460,9 +569,104 @@ export function WorldRenderer({ world, agents, showNav = false, selectedId, onSe
               />
             )}
           <NavigationOverlay world={effectiveWorld} visible={showNav} />
+          {showCompartments && envSnap && (
+            <CompartmentOverlay
+              cells={envSnap.cells}
+              terrainSizeM={terrainSizeM}
+              groundAt={groundAt}
+              flashState={flashState}
+            />
+          )}
           <EnvironmentalEffects precipitation={precip} drought={world.drought_factor} />
         </Canvas>
       </div>
+
+      {/* Live compartment legend + change feed */}
+      {showCompartments && envNote && (
+        <p className="mt-2 text-xs text-amber-400">{envNote}</p>
+      )}
+      {showCompartments && envSnap && (
+        <div className="mt-2 rounded bg-graphite-900 p-2 text-xs text-gray-300">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="font-semibold text-emerald-300">
+              Environment compartments · live
+            </span>
+            <span>{envSnap.occupiedCells}/{envSnap.cells.length} occupied</span>
+            <span>{envSnap.totalOccupancy} organisms</span>
+            {envSnap.meanComfort !== null && (
+              <span>
+                mean comfort{' '}
+                <span style={{ color: comfortColor(envSnap.meanComfort) }}>
+                  {envSnap.meanComfort.toFixed(2)}
+                </span>
+              </span>
+            )}
+            {envSnap.migrations !== null && (
+              <span>{envSnap.migrations} migrations</span>
+            )}
+            {envSnap.envTick !== null && <span>env tick {envSnap.envTick}</span>}
+            {envSnap.worldTick !== null && (
+              <span>world tick {envSnap.worldTick}</span>
+            )}
+            <span className="text-gray-500">
+              updates every 30s; automation advances in 15-min batches
+            </span>
+          </div>
+          <div className="mt-1.5 flex flex-wrap gap-x-2.5 gap-y-1">
+            {legendBiomes.map(([biome, name]) => (
+              <span key={biome} className="flex items-center gap-1">
+                <span
+                  className="inline-block h-2.5 w-2.5 rounded-sm"
+                  style={{ background: biomeColor(biome) }}
+                />
+                {name}
+              </span>
+            ))}
+          </div>
+          <p className="mt-1 text-gray-500">
+            Cell labels show biome · occupancy (comfort when reported);
+            cell tint blends toward green/amber/red by comfort. Cells
+            are flat at sampled centre height over the HD terrain.
+          </p>
+          {selectedAgent && (selectedCell || selectedEnv?.comfort !== null) && (
+            <p className="mt-1.5">
+              <span className="font-semibold">{selectedAgent.species}</span>
+              {selectedCell && (
+                <>
+                  {' '}in{' '}
+                  <span style={{ color: biomeColor(selectedCell.biome) }}>
+                    {selectedCell.biomeName}
+                  </span>
+                  {' '}({selectedCell.occupancy} there
+                  {selectedCell.temperatureC !== null
+                    ? `, ${selectedCell.temperatureC.toFixed(0)}°C` : ''})
+                </>
+              )}
+              {selectedEnv?.comfort !== null
+                && selectedEnv?.comfort !== undefined && (
+                <>
+                  {' '}· comfort{' '}
+                  <span style={{ color: comfortColor(selectedEnv.comfort) }}>
+                    ● {selectedEnv.comfort.toFixed(2)}
+                  </span>
+                </>
+              )}
+            </p>
+          )}
+          {envEvents.length > 0 && (
+            <ul className="mt-1.5 space-y-0.5">
+              {envEvents.map((e) => (
+                <li key={e.id} className="text-emerald-200">
+                  {new Date(e.at).toLocaleTimeString()} — {e.text}
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-1 text-gray-500">
+            Change feed derived from snapshot diffs between polls.
+          </p>
+        </div>
+      )}
     </div>
   )
 }

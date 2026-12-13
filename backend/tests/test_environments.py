@@ -243,3 +243,33 @@ def test_environments_api():
     assert niche["best_compartment"]["biome"] == "deep_water"
     assert client.get(
         "/api/v1/environments/niche/missingno").status_code == 404
+
+
+def test_comfort_sampler_populates_summary_without_agents():
+    from types import SimpleNamespace
+    system = default_environment()
+    agents = [SimpleNamespace(species="pikachu", x=50.0, y=50.0,
+                              alive=True),
+              SimpleNamespace(species="gyarados", x=90.0, y=10.0,
+                              alive=True),
+              SimpleNamespace(species="oddish", x=30.0, y=60.0,
+                              alive=False)]
+    for _ in range(3):
+        system.tick(agents, ambient_light=0.8)
+    # 2 alive agents x 3 ticks sampled; dead agent excluded.
+    assert system.stats["comfort_samples"] == 6
+    summary = system.summary()  # no agents: sampler aggregate
+    assert summary["comfort_samples"] == 6
+    assert summary["mean_comfort"] is not None
+    assert 0.0 <= summary["mean_comfort"] <= 1.0
+    # Sampler state persists additively and restores.
+    restored = default_environment()
+    restored.restore(system.serialize())
+    assert restored.summary()["mean_comfort"] == summary["mean_comfort"]
+    assert restored.summary()["comfort_samples"] == 6
+    # Legacy serialized state without sampler stats loads fine.
+    legacy = default_environment()
+    legacy.restore({"compartments": [{"id": "comp_0_0"}],
+                    "stats": {"migrations": 1}})
+    assert legacy.summary()["mean_comfort"] is None
+    assert legacy.summary()["comfort_samples"] == 0

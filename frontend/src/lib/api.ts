@@ -75,6 +75,10 @@ export const api = {
   // back to a fresh Live Simulation run).
   getPersistentWorld: (terrainSizeM = 240) =>
     fetchJson(`${API_BASE}/persistent-world?terrain_size_m=${terrainSizeM}`),
+  // Live environment compartments (biomes, occupancy, microclimate,
+  // summary comfort/migrations). Read-only; 404 on older backends is
+  // surfaced honestly by callers (overlay hides, habitat unaffected).
+  environments: () => fetchJson(`${API_BASE}/environments`),
   // Environment compartments — one generated HD scene per biome.
   // Generation is on-demand only: requestEnvironmentAsset is called
   // exclusively from an explicit user tap (GPU credit, ~17 min);
