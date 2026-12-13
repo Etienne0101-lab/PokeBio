@@ -137,7 +137,16 @@ export default function NetworkGraph({
         })}
         {placed.map((p) => (
           <g key={p.id} onClick={() => onSelect(p.id)} className="cursor-pointer"
+            role="button" tabIndex={0} aria-label={`Inspect ${p.label}`}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault(); onSelect(p.id)
+              }
+            }}
             onMouseEnter={() => setHoverId(p.id)} onMouseLeave={() => setHoverId(null)}>
+            {/* Invisible fat hit target: drawn nodes are only a few
+                px wide once the 640-wide viewBox scales to a phone. */}
+            <circle cx={p.x} cy={p.y} r={Math.max(p.r, 18)} fill="transparent" />
             <circle cx={p.x} cy={p.y} r={p.r}
               fill={speciesColor(p.species ?? '')}
               stroke={selectedId === p.id ? '#ffffff' : '#1f2937'}
@@ -159,6 +168,9 @@ export default function NetworkGraph({
         <span><span className="text-gray-400">→</span> neutral / familiarity</span>
         <span>Node size = relationship count · tap a node to inspect</span>
         {truncated && <span>Showing {placed.length} most-connected of {nodes.length} organisms · {shownEdges.length} strongest of {edges.length} relationships</span>}
+        {selectedId && !byId.has(selectedId) && (
+          <span className="text-amber-300">Selected organism is outside the {MAX_NODES} most-connected shown — it is still in the inspector.</span>
+        )}
       </div>
     </div>
   )

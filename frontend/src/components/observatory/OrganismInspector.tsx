@@ -118,7 +118,7 @@ export default function OrganismInspector({ profile, onSelect }: {
           <span className="ml-2 break-all text-xs font-normal text-gray-500">{profile.id}</span>
         </h3>
         {profile.groups.length > 0 && (
-          <p className="mt-0.5 text-xs text-gray-400">
+          <p className="mt-0.5 break-all text-xs text-gray-400">
             Groups: {profile.groups.join(', ')}
           </p>
         )}
@@ -165,17 +165,22 @@ export default function OrganismInspector({ profile, onSelect }: {
             Relationships ({profile.relationships.length}, directional)
           </h4>
           <ul className="space-y-2">
-            {profile.relationships.map((rel) => (
+            {profile.relationships.slice(0, 30).map((rel) => (
               <RelationshipRow key={rel.otherId} rel={rel} onSelect={onSelect} />
             ))}
           </ul>
+          {profile.relationships.length > 30 && (
+            <p className="mt-1 text-xs text-gray-500">
+              Showing 30 of {profile.relationships.length} relationships.
+            </p>
+          )}
         </div>
       )}
 
       {profile.memories.length > 0 && (
         <div>
           <h4 className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">
-            Memories ({profile.memories.length})
+            Memories ({profile.memories.length}{profile.memories.length > 20 ? ', showing 20' : ''})
           </h4>
           <ul className="space-y-1 text-sm">
             {profile.memories.slice(0, 20).map((m) => (

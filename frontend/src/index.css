@@ -39,3 +39,17 @@ a { color: #58a6ff; }
 @media (prefers-reduced-motion: reduce) {
   .dn-zzz { animation: none; }
 }
+
+/* Phone shell hardening: no sideways scroll from wide cards/tables,
+   media never exceeds its column, and form controls at 16px so iOS
+   Safari does not auto-zoom on focus. overflow-x: clip (unlike
+   hidden) does not create a scroll container, so the sticky phone
+   header keeps working. */
+html, body { overflow-x: clip; }
+img, video { max-width: 100%; height: auto; }
+@media (max-width: 767px) {
+  /* !important beats Tailwind text-sm utilities on the controls. */
+  input, select, textarea { font-size: 16px !important; }
+}
+:focus-visible { outline: 2px solid #58a6ff; outline-offset: 2px; }
+

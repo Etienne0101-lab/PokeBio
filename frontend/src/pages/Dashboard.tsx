@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { api } from '../lib/api'
 import { useStore } from '../store/useStore'
 import { GEN1_SPECIES, dexOf, normalizeSpeciesList } from '../lib/species'
+import { Link } from 'react-router-dom'
 import { DayNightClock } from '../components/daynight/DayNightClock'
 
 export default function Dashboard() {
@@ -10,6 +11,7 @@ export default function Dashboard() {
   const [benchmarks, setBenchmarks] = useState<string[]>([])
   const [query, setQuery] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [loading, setLoading] = useState(true)
   useEffect(() => {
     api.listOrganisms()
       .then((d: { organisms: unknown[]; count: number }) => {
@@ -19,6 +21,7 @@ export default function Dashboard() {
         setBackendOnline(true)
       })
       .catch((e) => { setError(String(e)); setBackendOnline(false) })
+      .finally(() => setLoading(false))
   }, [setOrganisms, setBackendOnline])
 
   // Benchmark species come from the backend (151 at full coverage);
@@ -30,13 +33,13 @@ export default function Dashboard() {
   }, [speciesList, query])
 
   return (
-    <div className="p-4 sm:p-6">
+    <div className="min-w-0 p-4 sm:p-6">
       <h1 className="text-2xl font-bold text-forest-300">Dashboard</h1>
       <p className="mt-2 text-gray-400">Biomimetic Organism Intelligence &amp; Behavior Generation Studio — v1.0</p>
       <div className="mt-6">
         <DayNightClock compact />
       </div>
-      <div className="mt-6 grid gap-4 md:grid-cols-3">
+      <div className="mt-6 grid min-w-0 gap-4 md:grid-cols-3">
         <div className="rounded border border-graphite-700 bg-graphite-800 p-4">
           <div className="text-sm text-gray-500">Organism profiles</div>
           <div className="text-3xl font-bold">{count ?? '—'}</div>
@@ -48,7 +51,7 @@ export default function Dashboard() {
         </div>
         <div className="rounded border border-graphite-700 bg-graphite-800 p-4">
           <div className="text-sm text-gray-500">Backend</div>
-          <div className="text-3xl font-bold">{error ? 'Offline' : 'Online'}</div>
+          <div className="text-3xl font-bold">{loading ? 'Checking…' : error ? 'Offline' : 'Online'}</div>
           <div className="text-xs text-gray-500">FastAPI · /api/v1 · OpenAPI at /docs</div>
         </div>
         <div className="rounded border border-graphite-700 bg-graphite-800 p-4">
@@ -60,11 +63,16 @@ export default function Dashboard() {
       <h2 className="mt-8 text-lg font-semibold">
         Benchmark organisms ({speciesList.length})
       </h2>
-      {!benchmarks.length && (
+      {loading && <p className="mt-1 text-xs text-gray-500">Loading benchmark species from the backend…</p>}
+      {!loading && !benchmarks.length && (
         <p className="mt-1 text-xs text-gray-500">
           Backend unreachable — showing the original 151 from the local dex map.
         </p>
       )}
+      <p className="mt-2 break-words text-sm text-gray-400">
+        Selected: <span className="capitalize text-electric-400">{selectedPokemon.replace(/-/g, ' ')}</span>
+        {' · '}<Link to="/architect" className="text-forest-300 underline">Open in Organism Architect</Link>
+      </p>
       <input
         type="search"
         value={query}

@@ -16,6 +16,7 @@ export function WorldGenerator({ onWorld }: { onWorld: (world: unknown) => void 
   const [busy, setBusy] = useState(false)
 
   async function generate() {
+    if (!prompt.trim()) { setStatus('Enter a world prompt first.'); return }
     setBusy(true)
     setStatus('Submitting generation job…')
     try {
@@ -27,6 +28,10 @@ export function WorldGenerator({ onWorld }: { onWorld: (world: unknown) => void 
         setStatus(`World ready: ${world.name} (${world.entities?.length ?? 0} entities, ${world.zones?.length ?? 0} zones)`)
       } else if (job.error) {
         setStatus(`Failed: ${job.error}`)
+      } else {
+        // Backend generation is synchronous from the client's view;
+        // a non-ready job with no world/error is reported, not hidden.
+        setStatus(`Job ${job.id} ended as "${job.status}" with no world — try the local provider.`)
       }
     } catch (e) {
       setStatus(`Backend unreachable — using the built-in Living Forest demo instead. (${String(e)})`)
@@ -54,9 +59,21 @@ export function WorldGenerator({ onWorld }: { onWorld: (world: unknown) => void 
       </select>
       <label className="mt-2 block text-xs text-gray-400">World prompt</label>
       <textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={4} className="mt-1 w-full rounded bg-graphite-700 px-2 py-1 text-sm" />
-      <button onClick={generate} disabled={busy} className="mt-3 rounded bg-forest-600 px-4 py-2 text-sm font-semibold disabled:opacity-50">
+      <button onClick={generate} disabled={busy || provider === 'manual'} className="mt-3 rounded bg-forest-600 px-4 py-2 text-sm font-semibold disabled:opacity-50">
         {busy ? 'Generating…' : 'Generate 3D Habitat'}
       </button>
+      {provider === 'manual' && (
+        <p className="mt-2 text-xs text-amber-300">
+          Manual upload has no upload form in this UI yet — paste a direct
+          GLB URL in the Generated world viewer below instead.
+        </p>
+      )}
+      {provider !== 'local' && provider !== 'manual' && (
+        <p className="mt-2 text-xs text-gray-500">
+          Cloud generation runs server-side and can take many minutes;
+          keep this page open until it finishes.
+        </p>
+      )}
       {status && <p className="mt-2 text-xs text-gray-300">{status}</p>}
       <p className="mt-2 text-xs text-gray-500">
         HunyuanWorld generates the world; POKÉBIO makes it alive. Cloud providers need

@@ -28,13 +28,40 @@ function Bar({ label, value }: { label: string; value: number | null }) {
   const pct = Math.round(Math.max(0, Math.min(1, v)) * 100)
   return (
     <div className="flex items-center gap-2 text-xs">
-      <span className="w-28 text-gray-400">{label}</span>
-      <div className="h-2 flex-1 rounded bg-graphite-700">
+      <span className="w-24 shrink-0 text-gray-400 sm:w-28">{label}</span>
+      <div className="h-2 min-w-0 flex-1 rounded bg-graphite-700">
         <div className="h-2 rounded bg-forest-400" style={{ width: `${pct}%` }} />
       </div>
-      <span className="w-10 text-right text-gray-300">{pct}%</span>
+      <span className="w-10 shrink-0 text-right text-gray-300">{pct}%</span>
     </div>
   )
+}
+
+// Backend errors are {detail: string | {blocks, reasons} | [...]};
+// api.ts throws the raw body. Show the guard's words, not JSON.
+function errText(e: unknown): string {
+  const msg = String(e)
+  const m = msg.match(/\{.*\}/s) || msg.match(/\[.*\]/s)
+  if (m) {
+    try {
+      const detail = JSON.parse(m[0])?.detail ?? JSON.parse(m[0])
+      if (typeof detail === 'string') return detail
+      if (Array.isArray(detail?.blocks)) return detail.blocks.join('; ')
+      if (Array.isArray(detail)) return detail.map((d: Record<string, unknown>) => d?.msg ?? String(d)).join('; ')
+    } catch { /* keep raw message */ }
+  }
+  return msg
+}
+
+// Several api.ts helpers here resolve with the error body instead of
+// throwing (no r.ok check) — guard the shape before it reaches state,
+// or a 409 {detail} would be rendered as an organism and crash.
+function ensure<T extends Record<string, unknown>>(r: T, key: string): T {
+  if (!r || typeof r !== 'object' || !(key in r)) {
+    const detail = (r as { detail?: unknown } | null)?.detail
+    throw new Error(typeof detail === 'string' ? detail : `unexpected response (missing ${key})`)
+  }
+  return r
 }
 
 export default function AutopoiesisStudio() {
@@ -49,8 +76,14 @@ export default function AutopoiesisStudio() {
   const [events, setEvents] = useState<Record<string, unknown>[]>([])
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [statsLoading, setStatsLoading] = useState(true)
 
-  const refreshStats = () => api.autopoiesisStats().then(setStats).catch((e) => setError(String(e)))
+  const refreshStats = () => {
+    setStatsLoading(true)
+    return api.autopoiesisStats().then(setStats)
+      .catch((e) => setError(errText(e)))
+      .finally(() => setStatsLoading(false))
+  }
   useEffect(() => { refreshStats() }, [])
 
   const create = async () => {
@@ -59,71 +92,91 @@ export default function AutopoiesisStudio() {
       const o = await api.createAutopoieticOrganism(species, 42)
       setOrg(o); setProposal(null); setVerdict(null); setLineage(null); setEvents([])
       refreshStats()
-    } catch (e) { setError(String(e)) } finally { setBusy(false) }
+    } catch (e) { setError(errText(e)) } finally { setBusy(false) }
   }
 
   const tick = async (steps: number) => {
     if (!org) return
-    setBusy(true)
+    setBusy(true); setError(null)
     try {
-      const r = await api.tickAutopoieticOrganism(org.id, steps)
-      setOrg(r.organism); setEvents((e) => [...r.events, ...e].slice(0, 30))
-    } catch (e) { setError(String(e)) } finally { setBusy(false) }
+      const r = ensure(await api.tickAutopoieticOrganism(org.id, steps), 'organism')
+      setOrg(r.organism as Org); setEvents((e) => [...(r.events as Record<string, unknown>[]), ...e].slice(0, 30))
+    } catch (e) { setError(errText(e)) } finally { setBusy(false) }
   }
 
   const propose = async (source: 'rule_based' | 'ai') => {
     if (!org) return
-    setBusy(true); setVerdict(null)
+    setBusy(true); setVerdict(null); setError(null)
     try { setProposal(await api.proposeMutation(org.id, source)) }
-    catch (e) { setError(String(e)) } finally { setBusy(false) }
+    catch (e) { setError(errText(e)) } finally { setBusy(false) }
   }
 
   const evaluate = async () => {
     if (!org || !proposal) return
-    setBusy(true)
+    setBusy(true); setError(null)
     try {
-      const r = await api.evaluateMutation(org.id, String(proposal.id))
-      setVerdict(r.verdict)
-      setProposal(r.proposal)
+      const r = ensure(await api.evaluateMutation(org.id, String(proposal.id)), 'verdict')
+      setVerdict(r.verdict as Record<string, unknown>)
+      setProposal(r.proposal as Record<string, unknown>)
       setOrg(await api.getAutopoieticOrganism(org.id))
       refreshStats()
-    } catch (e) { setError(String(e)) } finally { setBusy(false) }
+    } catch (e) { setError(errText(e)) } finally { setBusy(false) }
   }
 
   const loadLineage = async () => {
     if (!org) return
-    try { setLineage(await api.getLineage(org.id)) } catch (e) { setError(String(e)) }
+    setBusy(true); setError(null)
+    try { setLineage(await api.getLineage(org.id)) } catch (e) { setError(errText(e)) } finally { setBusy(false) }
+  }
+
+  const dormancy = async (action: 'enter' | 'exit') => {
+    if (!org) return
+    setBusy(true); setError(null)
+    try { setOrg(ensure(await api.setDormancy(org.id, action), 'physiology') as unknown as Org); refreshStats() }
+    catch (e) { setError(errText(e)) } finally { setBusy(false) }
+  }
+
+  const recycle = async () => {
+    if (!org) return
+    setBusy(true); setError(null)
+    try {
+      const r = ensure(await api.recycleOrganism(org.id), 'organism')
+      setOrg(r.organism as Org)
+      setEvents((e) => [{ step: org.age_ticks, type: 'recycled', offspring: `${String(r.biomass_kg)} kg biomass` }, ...e])
+      refreshStats()
+    } catch (e) { setError(errText(e)) } finally { setBusy(false) }
   }
 
   const reproduce = async () => {
     if (!org) return
-    setBusy(true)
+    setBusy(true); setError(null)
     try {
-      const r = await api.reproduceOrganism(org.id)
-      setOrg(r.parent); setEvents((e) => [{ step: r.parent.age_ticks, type: 'reproduction', offspring: r.offspring.id }, ...e])
+      const r = ensure(await api.reproduceOrganism(org.id), 'parent')
+      const parent = r.parent as Org
+      setOrg(parent); setEvents((e) => [{ step: parent.age_ticks, type: 'reproduction', offspring: (r.offspring as Org).id }, ...e])
       refreshStats()
-    } catch (e) { setError(String(e)) } finally { setBusy(false) }
+    } catch (e) { setError(errText(e)) } finally { setBusy(false) }
   }
 
   const runForest = async () => {
     setBusy(true); setError(null)
     try { setForest(await api.runAutopoieticForest(120, 42)); refreshStats() }
-    catch (e) { setError(String(e)) } finally { setBusy(false) }
+    catch (e) { setError(errText(e)) } finally { setBusy(false) }
   }
 
   return (
-    <div className="p-6">
+    <div className="min-w-0 p-4 sm:p-6">
       <h1 className="text-2xl font-bold text-forest-300">Autopoiesis Studio</h1>
       <p className="mt-2 text-gray-400">
         The organism maintains, modifies, and reproduces itself. Phases emerge from physiology —
         not from a timer. Mutations are validated data, adopted only on measured fitness improvement
         in a shadow simulation. All numbers below are measured by the backend.
       </p>
-      {error && <p className="mt-4 rounded bg-red-900/40 p-3 text-sm text-red-300">{error}</p>}
+      {error && <p className="mt-4 break-words rounded bg-red-900/40 p-3 text-sm text-red-300">{error}</p>}
 
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* Lifecycle panel */}
-        <section className="rounded border border-graphite-700 bg-graphite-800 p-4">
+        <section className="min-w-0 rounded border border-graphite-700 bg-graphite-800 p-4">
           <h2 className="text-lg font-semibold text-electric-300">Lifecycle</h2>
           <div className="mt-3 min-w-0">
             <SpeciesPicker species={speciesList} value={species} onChange={setSpecies} />
@@ -142,11 +195,12 @@ export default function AutopoiesisStudio() {
               <button onClick={() => tick(50)} disabled={busy} className="rounded bg-graphite-700 px-3 py-1 text-sm hover:bg-graphite-600">Tick +50</button>
             </>}
           </div>
+          {!org && <p className="mt-4 text-sm text-gray-500">No organism yet — pick a species and create one. It starts in the initialize phase; tick it to watch phases emerge.</p>}
           {org && (
             <div className="mt-4 space-y-3">
-              <p className="text-sm text-gray-300">
-                <span className="text-electric-400">{org.id}</span> · {org.species} · age {org.age_ticks} ticks ·
-                lineage <span className="text-gray-400">{org.lineage_id}</span> · mutation budget {org.mutation_budget}
+              <p className="break-words text-sm text-gray-300">
+                <span className="break-all text-electric-400">{org.id}</span> · {org.species} · age {org.age_ticks} ticks ·
+                lineage <span className="break-all text-gray-400">{org.lineage_id}</span> · mutation budget {org.mutation_budget}
               </p>
               <div className="flex flex-wrap gap-2">
                 {PHASES.map((p) => (
@@ -163,13 +217,13 @@ export default function AutopoiesisStudio() {
                 <Bar label="Stress" value={org.physiology.stress as number} />
                 <Bar label="Repro drive" value={org.physiology.reproductive_drive as number} />
               </div>
-              <div className="flex gap-2">
-                <button onClick={() => org && api.setDormancy(org.id, 'enter').then(setOrg).catch((e) => setError(String(e)))}
-                  className="rounded bg-graphite-700 px-3 py-1 text-xs hover:bg-graphite-600">Enter dormancy</button>
-                <button onClick={() => org && api.setDormancy(org.id, 'exit').then(setOrg).catch((e) => setError(String(e)))}
-                  className="rounded bg-graphite-700 px-3 py-1 text-xs hover:bg-graphite-600">Wake</button>
-                <button onClick={() => org && api.recycleOrganism(org.id).then((r) => setOrg(r.organism)).catch((e) => setError(String(e)))}
-                  className="rounded bg-graphite-700 px-3 py-1 text-xs hover:bg-graphite-600">Recycle (biomass)</button>
+              <div className="flex flex-wrap gap-2">
+                <button onClick={() => dormancy('enter')} disabled={busy || org.phase === 'dormancy' || org.phase === 'recycle'}
+                  className="rounded bg-graphite-700 px-3 py-1 text-xs hover:bg-graphite-600 disabled:opacity-50">Enter dormancy</button>
+                <button onClick={() => dormancy('exit')} disabled={busy || org.phase !== 'dormancy'}
+                  className="rounded bg-graphite-700 px-3 py-1 text-xs hover:bg-graphite-600 disabled:opacity-50">Wake</button>
+                <button onClick={recycle} disabled={busy || org.phase === 'recycle'}
+                  className="rounded bg-graphite-700 px-3 py-1 text-xs hover:bg-graphite-600 disabled:opacity-50">Recycle (biomass)</button>
               </div>
               <div>
                 <h3 className="text-sm font-semibold text-gray-300">Transition history</h3>
@@ -185,24 +239,43 @@ export default function AutopoiesisStudio() {
         </section>
 
         {/* Mutation Lab */}
-        <section className="rounded border border-graphite-700 bg-graphite-800 p-4">
+        <section className="min-w-0 rounded border border-graphite-700 bg-graphite-800 p-4">
           <h2 className="text-lg font-semibold text-electric-300">Mutation Lab</h2>
           <p className="mt-1 text-xs text-gray-500">
             Proposals are JSON patches to the policy genome (utility weights, behavior costs,
             personality). They are schema-validated, checked for physiological consistency, and
             adopted only if a seeded shadow simulation measures a fitness improvement.
           </p>
-          <div className="mt-3 flex gap-2">
+          <div className="mt-3 flex flex-wrap gap-2">
             <button onClick={() => propose('rule_based')} disabled={!org || busy}
               className="rounded bg-forest-600 px-3 py-1 text-sm hover:bg-forest-500 disabled:opacity-50">Propose (rule-based)</button>
             <button onClick={() => propose('ai')} disabled={!org || busy}
               className="rounded bg-graphite-700 px-3 py-1 text-sm hover:bg-graphite-600 disabled:opacity-50">Propose (AI provider)</button>
-            <button onClick={evaluate} disabled={!org || !proposal || busy}
-              className="rounded bg-electric-600 px-3 py-1 text-sm hover:bg-electric-500 disabled:opacity-50">Evaluate in shadow sim</button>
+            <button onClick={evaluate} disabled={!org || !proposal || busy || proposal.status !== 'proposed'}
+              className="rounded bg-electric-600 px-3 py-1 text-sm hover:bg-electric-500 disabled:opacity-50">
+              {proposal && proposal.status !== 'proposed' ? `Already ${String(proposal.status)}` : 'Evaluate in shadow sim'}
+            </button>
           </div>
+          {!org && <p className="mt-3 text-sm text-gray-500">Create an organism first — proposals patch its policy genome.</p>}
+          {org && !proposal && <p className="mt-3 text-sm text-gray-500">No proposal yet. Propose one, then evaluate it in the shadow sim.</p>}
           {proposal && (
             <div className="mt-3 min-w-0 rounded bg-graphite-900 p-3 text-xs text-gray-300">
-              <p className="break-words">{fmtVal(proposal)}</p>
+              {(() => {
+                const patch = (proposal.patch ?? {}) as Record<string, unknown>
+                return (
+                  <div className="space-y-1">
+                    <p className="break-words">
+                      <span className="font-semibold text-electric-300">{String(patch.target)}</span>
+                      {' · '}{String(patch.key)} {Number(patch.delta) >= 0 ? '+' : ''}{String(patch.delta)}
+                    </p>
+                    <p className="break-words text-gray-400">{String(patch.reason ?? '')}</p>
+                    <p className="text-gray-500">
+                      source {String(proposal.source)} · status {String(proposal.status)} ·
+                      proposed at tick {String(proposal.created_step)} · {String(proposal.classification)} until validated
+                    </p>
+                  </div>
+                )
+              })()}
               <RawData data={proposal} label="Raw proposal patch (JSON)" />
             </div>
           )}
@@ -220,18 +293,34 @@ export default function AutopoiesisStudio() {
         </section>
 
         {/* Lineage */}
-        <section className="rounded border border-graphite-700 bg-graphite-800 p-4">
+        <section className="min-w-0 rounded border border-graphite-700 bg-graphite-800 p-4">
           <h2 className="text-lg font-semibold text-electric-300">Lineage</h2>
-          <div className="mt-3 flex gap-2">
+          <div className="mt-3 flex flex-wrap gap-2">
             <button onClick={reproduce} disabled={!org || busy}
               className="rounded bg-forest-600 px-3 py-1 text-sm hover:bg-forest-500 disabled:opacity-50">Reproduce</button>
-            <button onClick={loadLineage} disabled={!org}
+            <button onClick={loadLineage} disabled={!org || busy}
               className="rounded bg-graphite-700 px-3 py-1 text-sm hover:bg-graphite-600">Load lineage graph</button>
           </div>
           {org && <p className="mt-2 text-xs text-gray-400">Offspring: {org.offspring} · Adopted: {org.mutations_adopted} · Rejected: {org.mutations_rejected} · Dormancy ticks: {org.dormancy_ticks}</p>}
+          {!org && <p className="mt-3 text-sm text-gray-500">Create an organism first — its lineage chain and offspring count appear here.</p>}
           {lineage && (
             <div className="mt-3 min-w-0 rounded bg-graphite-900 p-3 text-xs text-gray-300">
-              <p className="break-words">{fmtVal(lineage)}</p>
+              <p className="break-words">
+                {String(lineage.species)} · generation {String(lineage.generation)} ·{' '}
+                {String(lineage.mutation_count)} recorded mutation(s) · {String(lineage.snapshots)} genome snapshot(s) ·{' '}
+                {(lineage.children as unknown[] | undefined)?.length ?? 0} child lineage(s) ·{' '}
+                {lineage.tskit_backed ? 'tskit-backed pedigree' : 'chain record (no pedigree entry yet)'}
+              </p>
+              <ul className="mt-2 space-y-1">
+                {((lineage.chain as Record<string, unknown>[] | undefined) ?? []).map((c) => (
+                  <li key={String(c.lineage_id)} className="break-words text-gray-400">
+                    gen {String(c.generation)} · {String(c.species)} ·{' '}
+                    <span className="break-all">{String(c.organism_id)}</span>
+                    {((c.mutations as unknown[] | undefined)?.length ?? 0) > 0
+                      ? ` · mutations: ${(c.mutations as unknown[]).join(', ')}` : ''}
+                  </li>
+                ))}
+              </ul>
               <RawData data={lineage} label="Raw lineage graph (JSON)" />
             </div>
           )}
@@ -248,9 +337,11 @@ export default function AutopoiesisStudio() {
         </section>
 
         {/* Analytics */}
-        <section className="rounded border border-graphite-700 bg-graphite-800 p-4">
+        <section className="min-w-0 rounded border border-graphite-700 bg-graphite-800 p-4">
           <h2 className="text-lg font-semibold text-electric-300">Autopoiesis Analytics</h2>
           <p className="mt-1 text-xs text-gray-500">Real measured counts — no simulated success rates.</p>
+          {statsLoading && !stats && <p className="mt-3 text-sm text-gray-500">Loading measured counts…</p>}
+          {!statsLoading && !stats && <p className="mt-3 text-sm text-gray-500">Counts unavailable — backend unreachable. Use Refresh once it is back.</p>}
           {stats && (
             <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
               {Object.entries(stats).map(([k, v]) => (
@@ -261,17 +352,41 @@ export default function AutopoiesisStudio() {
               ))}
             </div>
           )}
+          <div className="mt-4 flex flex-wrap gap-2">
+          <button onClick={() => refreshStats()} disabled={statsLoading}
+            className="rounded bg-graphite-700 px-3 py-1 text-sm hover:bg-graphite-600 disabled:opacity-50">Refresh counts</button>
           <button onClick={runForest} disabled={busy}
-            className="mt-4 rounded bg-forest-600 px-3 py-1 text-sm hover:bg-forest-500 disabled:opacity-50">
-            Run Living Forest with autopoiesis (120 steps, seed 42)
+            className="rounded bg-forest-600 px-3 py-1 text-sm hover:bg-forest-500 disabled:opacity-50">
+            {busy ? 'Working…' : 'Run Living Forest with autopoiesis (120 steps, seed 42)'}
           </button>
-          {forest && (
-            <div className="mt-3 min-w-0 rounded bg-graphite-900 p-3 text-xs text-gray-300">
-              <p className="break-words">{fmtVal((forest as { autopoiesis?: unknown }).autopoiesis ?? forest)}</p>
-              <RawData data={(forest as { autopoiesis?: unknown }).autopoiesis ?? forest}
-                label="Raw forest autopoiesis (JSON)" />
-            </div>
-          )}
+          </div>
+          {forest && (() => {
+            const auto = (forest.autopoiesis ?? {}) as Record<string, unknown>
+            const fstats = (auto.stats ?? {}) as Record<string, number>
+            const phases = Object.values((auto.final_phases ?? {}) as Record<string, string>)
+            const phaseCounts = phases.reduce<Record<string, number>>((acc, ph) => { acc[ph] = (acc[ph] ?? 0) + 1; return acc }, {})
+            return (
+              <div className="mt-3 min-w-0 rounded bg-graphite-900 p-3 text-xs text-gray-300">
+                <p className="break-words">
+                  {String(forest.steps_run)} steps · seed {String(forest.seed)} · nutrient pool {String(auto.nutrient_pool_kg)} kg
+                </p>
+                <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {Object.entries(fstats).map(([k, v]) => (
+                    <div key={k} className="rounded bg-graphite-800 p-2">
+                      <p className="text-gray-500">{k.split('_').join(' ')}</p>
+                      <p className="font-bold text-forest-300">{v}</p>
+                    </div>
+                  ))}
+                </div>
+                {phases.length > 0 && (
+                  <p className="mt-2 break-words text-gray-400">
+                    Final phases: {Object.entries(phaseCounts).map(([ph, n]) => `${ph} × ${n}`).join(' · ')}
+                  </p>
+                )}
+                <RawData data={auto} label="Raw forest autopoiesis (JSON)" />
+              </div>
+            )
+          })()}
         </section>
       </div>
     </div>

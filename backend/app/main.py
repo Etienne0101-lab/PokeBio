@@ -86,12 +86,12 @@ if _SERVE_FRONTEND:
         app.mount("/assets", _ImmutableStaticFiles(directory=_assets_dir),
                   name="frontend-assets")
 
-    @app.get("/", include_in_schema=False)
+    @app.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)
     def spa_root():
         return FileResponse(_FRONTEND_INDEX, media_type="text/html",
-                            headers={"Cache-Control": "no-cache"})
+                            headers={"Cache-Control": "no-store"})
 
-    @app.get("/{full_path:path}", include_in_schema=False)
+    @app.api_route("/{full_path:path}", methods=["GET", "HEAD"], include_in_schema=False)
     def spa_fallback(full_path: str):
         # Registered last: only unmatched paths reach here. API and
         # docs namespaces keep their JSON semantics.
@@ -108,7 +108,7 @@ if _SERVE_FRONTEND:
         if "." in Path(full_path).name:
             raise HTTPException(status_code=404, detail="Not Found")
         return FileResponse(_FRONTEND_INDEX, media_type="text/html",
-                            headers={"Cache-Control": "no-cache"})
+                            headers={"Cache-Control": "no-store"})
 else:
     @app.get("/")
     def root():

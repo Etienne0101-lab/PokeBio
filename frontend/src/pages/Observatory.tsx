@@ -25,8 +25,11 @@ type Tab = 'feed' | 'explorer'
 
 const POLL_MS = 20000
 
-/** Poll fn while mounted + tab visible; keeps last good data on error. */
-function usePolled<T>(fn: () => Promise<T>, intervalMs = POLL_MS) {
+/** Poll fn while mounted + tab visible; keeps last good data on error.
+ *  `enabled=false` pauses polling entirely (inactive Observatory tab
+ *  must not keep fetching the large network/roster payloads on a
+ *  phone); flipping back to true refreshes immediately. */
+function usePolled<T>(fn: () => Promise<T>, intervalMs = POLL_MS, enabled = true) {
   const [data, setData] = useState<T | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null)
@@ -43,6 +46,7 @@ function usePolled<T>(fn: () => Promise<T>, intervalMs = POLL_MS) {
     }
   }, [])
   useEffect(() => {
+    if (!enabled) return
     void refresh()
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') void refresh()
@@ -55,7 +59,7 @@ function usePolled<T>(fn: () => Promise<T>, intervalMs = POLL_MS) {
       window.clearInterval(timer)
       document.removeEventListener('visibilitychange', onVisible)
     }
-  }, [refresh, intervalMs])
+  }, [refresh, intervalMs, enabled])
   return { data, error, updatedAt, refresh }
 }
 
@@ -277,13 +281,17 @@ export default function Observatory() {
   const [profileLoading, setProfileLoading] = useState(false)
 
   const eventsQ = usePolled(useCallback(
-    async () => normalizeCommEvents(await api.communicationEvents(100)), []))
+    async () => normalizeCommEvents(await api.communicationEvents(100)), []),
+    POLL_MS, tab === 'feed')
   const conventionsQ = usePolled(useCallback(
-    async () => normalizeConventions(await api.communicationConventions()), []), 60000)
+    async () => normalizeConventions(await api.communicationConventions()), []),
+    60000, tab === 'feed')
   const networkQ = usePolled(useCallback(
-    async () => normalizeNetwork(await api.socialNetwork()), []), 30000)
+    async () => normalizeNetwork(await api.socialNetwork()), []),
+    30000, tab === 'explorer')
   const groupsQ = usePolled(useCallback(
-    async () => normalizeGroups(await api.socialGroups()), []), 60000)
+    async () => normalizeGroups(await api.socialGroups()), []),
+    60000, tab === 'explorer')
   // Persistent-world roster: lets the inspector work even before the
   // social network has edges (honest list of real individuals).
   const rosterQ = usePolled(useCallback(async () => {
@@ -292,7 +300,7 @@ export default function Observatory() {
     return agents
       .filter((a: any) => a && typeof a.id === 'string')
       .map((a: any) => ({ id: a.id as string, species: a.species as string | undefined }))
-  }, []), 60000)
+  }, []), 60000, tab === 'explorer')
 
   const setTab = (t: Tab) => {
     const next = new URLSearchParams(params)
@@ -302,7 +310,7 @@ export default function Observatory() {
 
   const inspect = useCallback((id: string) => {
     setSelectedId(id)
-    setTab('explorer')
+    setProfileError(null)
     const next = new URLSearchParams(params)
     next.set('tab', 'explorer')
     next.set('organism', id)
@@ -365,12 +373,12 @@ export default function Observatory() {
         {' '}<Link to="/worldforge" className="text-electric-300 hover:underline">Open the living habitat →</Link>
       </p>
 
-      <div className="mt-4 flex gap-2" role="tablist" aria-label="Observatory views">
+      <div className="mt-4 flex flex-wrap gap-2" role="tablist" aria-label="Observatory views">
         {([['feed', 'Live communication feed'], ['explorer', 'Social Intelligence Explorer']] as [Tab, string][])
           .map(([t, label]) => (
             <button key={t} type="button" role="tab" aria-selected={tab === t}
               onClick={() => setTab(t)}
-              className={`rounded px-3 py-1.5 text-sm font-medium ${
+              className={`min-w-0 flex-1 rounded px-3 py-1.5 text-sm font-medium sm:flex-none ${
                 tab === t ? 'bg-forest-600 text-white' : 'bg-graphite-700 text-gray-300 hover:bg-graphite-600'}`}>
               {label}
             </button>
@@ -435,8 +443,13 @@ export default function Observatory() {
             {events.length > 0 && filtered.length === 0 && (
               <p className="text-sm text-gray-400">No events match “{filter}”.</p>
             )}
+            {filtered.length > 60 && (
+              <p className="mb-2 text-xs text-gray-500">
+                Showing the latest 60 of {filtered.length} events — filter to narrow.
+              </p>
+            )}
             <ul className="space-y-2">
-              {filtered.map((ev) => (
+              {filtered.slice(0, 60).map((ev) => (
                 <EventCard key={ev.id} ev={ev} mode={mode}
                   expanded={expandedId === ev.id}
                   onToggle={() => setExpandedId(expandedId === ev.id ? null : ev.id)}

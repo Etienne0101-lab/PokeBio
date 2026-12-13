@@ -12,12 +12,16 @@ export default function Settings() {
   const [ai, setAi] = useState<AnyObj | null>(null)
   const [health, setHealth] = useState<AnyObj | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [loadingHealth, setLoadingHealth] = useState(true)
+  const [loadingAi, setLoadingAi] = useState(true)
 
   useEffect(() => {
     api.health()
       .then((d: AnyObj) => { setHealth(d); setBackendOnline(true) })
       .catch((e) => { setError(`Backend unreachable: ${String(e)}`); setBackendOnline(false) })
+      .finally(() => setLoadingHealth(false))
     api.aiStatus().then(setAi).catch(() => setAi(null))
+      .finally(() => setLoadingAi(false))
   }, [setBackendOnline])
 
   return (
@@ -30,10 +34,14 @@ export default function Settings() {
           <p className="mt-2 text-sm text-gray-300">
             Status: {backendOnline === null ? 'checking…' : backendOnline ? 'online' : 'offline (PokéAPI fallback)'}
           </p>
-          <KeyVals data={health ?? undefined} />
+          {loadingHealth
+            ? <p className="mt-2 text-sm text-gray-500">Checking backend…</p>
+            : <KeyVals data={health ?? undefined} />}
         </Card>
         <Card title="AI provider">
-          {ai ? <KeyVals data={ai} />
+          {loadingAi
+            ? <p className="mt-2 text-sm text-gray-500">Checking provider…</p>
+            : ai ? <KeyVals data={ai} />
             : <p className="mt-2 text-sm text-gray-500">Provider status unavailable.</p>}
           <p className="mt-3 text-xs text-gray-500">
             Personality interpretation uses hosted edge inference when configured;

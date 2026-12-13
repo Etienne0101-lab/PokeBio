@@ -82,6 +82,9 @@ def _profile_from_seed(entry: dict[str, Any]) -> OrganismProfile:
 class OrganismStore:
     def __init__(self) -> None:
         self._profiles: dict[str, OrganismProfile] = _load_seed_profiles()
+        # Clones keyed by profile id, kept apart from the species
+        # catalogue so cloning never overwrites the species profile.
+        self._clones: dict[str, OrganismProfile] = {}
         self._load_user()
 
     def _load_user(self) -> None:
@@ -89,14 +92,27 @@ class OrganismStore:
             try:
                 for raw in json.loads(USER_FILE.read_text()):
                     p = OrganismProfile(**raw)
-                    self._profiles[p.pokemon] = p
+                    if "_clone" in p.id:
+                        self._clones[p.id] = p
+                    else:
+                        self._profiles[p.pokemon] = p
             except Exception:
                 pass
 
     def _save_user(self) -> None:
-        user = [p.model_dump(mode="json") for p in self._profiles.values()
+        user = [p.model_dump(mode="json") for p in
+                (*self._profiles.values(), *self._clones.values())
                 if p.id.startswith("org_user_")]
         USER_FILE.write_text(json.dumps(user, indent=2))
+
+    def add_clone(self, profile: OrganismProfile) -> OrganismProfile:
+        profile.validation = validate_organism(profile).model_dump(mode="json")
+        self._clones[profile.id] = profile
+        self._save_user()
+        return profile
+
+    def get_clone(self, clone_id: str) -> OrganismProfile | None:
+        return self._clones.get(clone_id)
 
     def list(self) -> list[OrganismProfile]:
         return list(self._profiles.values())

@@ -198,7 +198,12 @@ export function useGlbEnvironment(
       (err) => {
         if (seq !== seqRef.current) return
         setStatus('error')
-        setError(String(err))
+        // GLTFLoader rejects with an ErrorEvent, not an Error —
+        // String(err) would read "[object Event]".
+        const msg = err instanceof Error ? err.message
+          : (err as { message?: string })?.message
+            ?? 'network or parse failure'
+        setError(msg)
         setScene(null)
         setHeightfield(null)
         setNavMesh(null)

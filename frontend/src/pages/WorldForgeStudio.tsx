@@ -22,6 +22,11 @@ import {
   aliveAgents, loadStoredSelection, representatives, storeSelection,
 } from '../lib/organismSelection'
 
+/** Hard cap on organisms handed to either 3D renderer (phone budget).
+ *  The picker warns above its softer budget; this cap is stated in
+ *  the UI wherever it bites so nothing is silently dropped. */
+const RENDER_CAP = 60
+
 const DEFAULT_POPULATION: Record<string, number> = Object.fromEntries(
   Object.entries(LIVING_FOREST_DEFAULTS).map(([s, m]) => [s, m.count]))
 
@@ -35,6 +40,11 @@ export default function WorldForgeStudio() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [drought, setDrought] = useState<{ baseline: Record<string, unknown>; drought: Record<string, unknown>; shifts: Record<string, unknown> } | null>(null)
   const [loadError, setLoadError] = useState('')
+  const [droughtBusy, setDroughtBusy] = useState(false)
+  const [droughtError, setDroughtError] = useState('')
+  // Explicit picker "Clear": an empty selection the user asked for
+  // (render none), distinct from "no selection yet" (render all).
+  const [selectionCleared, setSelectionCleared] = useState(false)
   const [agentSource, setAgentSource] = useState('')
   const setBackendDayNight = useDayNight((s) => s.setBackendDayNight)
   const [searchParams] = useSearchParams()
@@ -48,6 +58,7 @@ export default function WorldForgeStudio() {
   const deepLinkId = searchParams.get('organism')
 
   function applySelection(ids: string[], label: string) {
+    setSelectionCleared(ids.length === 0)
     setSelectedIds(new Set(ids))
     setSelectionLabel(label)
     storeSelection({ ids, label })
@@ -60,7 +71,10 @@ export default function WorldForgeStudio() {
     const stored = loadStoredSelection()
     let ids = stored?.ids.filter((id) => aliveIds.has(id)) ?? []
     let label = stored?.label ?? 'Representatives (1–2 per species)'
-    if (!ids.length) ids = representatives(agents)
+    // A stored explicit Clear stays cleared across reloads.
+    const cleared = !!stored && stored.ids.length === 0 && label === 'None' && !deepLinkId
+    if (!ids.length && !cleared) ids = representatives(agents)
+    if (cleared) setSelectionCleared(true)
     if (deepLinkId && aliveIds.has(deepLinkId)) {
       if (!ids.includes(deepLinkId)) ids = [...ids, deepLinkId]
       setSelectedId(deepLinkId)
@@ -72,12 +86,13 @@ export default function WorldForgeStudio() {
   }, [agents])
 
   const displayAgents = useMemo(() => {
+    if (selectionCleared) return []
     if (!selectedIds.size) return agents
     const filtered = agents.filter((a) => selectedIds.has(a.id))
     // A fresh Live Simulation run has new ids: never show an empty
     // world because the stored selection belongs to another roster.
     return filtered.some((a) => a.alive) ? filtered : agents
-  }, [agents, selectedIds])
+  }, [agents, selectedIds, selectionCleared])
   const aliveCount = useMemo(() => aliveAgents(agents).length, [agents])
 
   // The persistent automation world is the default population: the
@@ -85,7 +100,7 @@ export default function WorldForgeStudio() {
   // habitat and the generated-world tandem viewer. A Live Simulation
   // run replaces them (labelled as such); 404 (no automation state
   // on this deployment) leaves the previous behaviour untouched.
-  async function loadPersistentWorld(terrainSizeM = 240) {
+  async function loadPersistentWorld(terrainSizeM = 240, manual = false) {
     try {
       const snap = await api.getPersistentWorld(terrainSizeM)
       if (Array.isArray(snap.agents) && snap.agents.length > 0) {
@@ -96,8 +111,13 @@ export default function WorldForgeStudio() {
         setAgentSource(
           `Persistent world · tick ${snap.world_tick} · ` +
           `${snap.population} alive · persisted ${when}`)
+      } else if (manual) {
+        setAgentSource('Persistent world returned no organisms — try Live Simulation below.')
       }
-    } catch { /* no persistent state here — Live Simulation path */ }
+    } catch {
+      /* no persistent state here — Live Simulation path */
+      if (manual) setAgentSource('Persistent world unreachable — try Live Simulation below.')
+    }
   }
 
   useEffect(() => {
@@ -111,13 +131,25 @@ export default function WorldForgeStudio() {
   }, [])
 
   async function runDrought() {
-    if (!world) return
-    const result = await api.droughtExperiment(world.id, population, 120, 42)
-    setDrought(result)
-    setMetrics(result.drought as Record<string, unknown>)
-    // show the drought end-state agents by re-running the drought sim
-    const sim = await api.simulateWorld(world.id, population, 120, 42, 0.8)
-    setAgents(sim.render_state.agents as WorldAgentState[])
+    if (!world || droughtBusy) return
+    setDroughtBusy(true)
+    setDroughtError('')
+    try {
+      const result = await api.droughtExperiment(world.id, population, 120, 42)
+      if (!result?.baseline || !result?.drought) {
+        throw new Error(result?.detail ?? 'unexpected drought response')
+      }
+      setDrought(result)
+      setMetrics(result.drought as Record<string, unknown>)
+      // show the drought end-state agents by re-running the drought sim
+      const sim = await api.simulateWorld(world.id, population, 120, 42, 0.8)
+      setAgents(sim.render_state.agents as WorldAgentState[])
+      setAgentSource('Drought experiment end-state (not the persistent world)')
+    } catch (e) {
+      setDroughtError(`Drought experiment failed: ${e instanceof Error ? e.message : String(e)}`)
+    } finally {
+      setDroughtBusy(false)
+    }
   }
 
   return (
@@ -144,7 +176,7 @@ export default function WorldForgeStudio() {
       </div>
       {world && (
         <div className="mt-4 rounded border border-graphite-700 bg-graphite-800 p-2">
-          <div className="mb-2 flex items-center justify-between">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-semibold">{world.name} <span className="text-xs text-gray-400">· {world.biome} · {world.entities.length} entities · {world.zones.length} zones · HD compartment environment in habitat below</span></h2>
             <span className="flex flex-wrap gap-3">
               <label className="text-xs"><input type="checkbox" checked={autonomous} onChange={(e) => setAutonomous(e.target.checked)} /> Autonomous movement</label>
@@ -158,32 +190,45 @@ export default function WorldForgeStudio() {
               selectionLabel={selectionLabel}
               onChange={applySelection}
               focusedId={selectedId}
+              renderCap={RENDER_CAP}
             />
           </div>
-          <WorldRenderer world={world} agents={displayAgents} showNav={showNav} selectedId={selectedId} onSelectAgent={setSelectedId} autonomous={autonomous} maxAgents={Math.max(1, Math.min(displayAgents.length, 60))} />
+          <WorldRenderer world={world} agents={displayAgents} showNav={showNav} selectedId={selectedId} onSelectAgent={setSelectedId} autonomous={autonomous} maxAgents={Math.max(1, Math.min(displayAgents.length, RENDER_CAP))} />
           {aliveCount > 0 && (
             <p className="mt-1 text-xs text-gray-500">
-              Showing {displayAgents.filter((a) => a.alive).length} of{' '}
-              {aliveCount} living organisms in 3D — all continue
-              simulating; unselected organisms remain in the
-              Observatory and ecosystem state.
+              Showing {Math.min(displayAgents.filter((a) => a.alive).length, RENDER_CAP)} of{' '}
+              {aliveCount} living organisms in 3D
+              {displayAgents.filter((a) => a.alive).length > RENDER_CAP
+                ? ` (render cap ${RENDER_CAP} — narrow the selection to choose which)`
+                : ''}
+              {' '}— all continue simulating; unselected organisms
+              remain in the Observatory and ecosystem state.
             </p>
           )}
           {agentSource && (
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <span className="text-xs text-emerald-300">{agentSource}</span>
-              <button onClick={() => loadPersistentWorld(world.sim_geometry?.terrain_size_m || 240)}
+              <button onClick={() => loadPersistentWorld(world.sim_geometry?.terrain_size_m || 240, true)}
                 className="rounded bg-graphite-700 px-2 py-0.5 text-xs">Refresh persistent world</button>
             </div>
           )}
-          <div className="mt-2 flex gap-2">
-            <button onClick={runDrought} className="rounded bg-amber-700 px-4 py-1 text-sm font-semibold">Run drought experiment</button>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button onClick={runDrought} disabled={droughtBusy}
+              className="rounded bg-amber-700 px-4 py-1 text-sm font-semibold disabled:opacity-50">
+              {droughtBusy ? 'Running drought…' : 'Run drought experiment'}
+            </button>
             <span className="text-xs text-gray-400 self-center">Drought: water and food decline, organisms shift to remaining water and shelter, competition rises — measured, not asserted.</span>
           </div>
+          {droughtError && <p className="mt-2 break-words text-sm text-red-400">{droughtError}</p>}
         </div>
       )}
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        <WorldGenerator onWorld={(w) => { setWorld(w as WorldData); setAgents([]); setMetrics(null) }} />
+        <WorldGenerator onWorld={(w) => {
+          const next = w as WorldData
+          setWorld(next); setAgents([]); setMetrics(null)
+          setDrought(null); setSelectedId(null); setAgentSource('')
+          loadPersistentWorld(next.sim_geometry?.terrain_size_m || 240)
+        }} />
         <HabitatEditor world={world} />
         <PopulationManager population={population} onChange={setPopulation} />
         <LiveSimulation worldId={world?.id ?? 'living-forest'} population={population} agents={agents}
@@ -200,7 +245,7 @@ export default function WorldForgeStudio() {
       <div className="mt-4">
         <GlbWorldViewer agents={displayAgents} simWorld={world}
           selectedId={selectedId} onSelectAgent={setSelectedId}
-          maxAgents={Math.max(1, Math.min(displayAgents.length, 60))} />
+          maxAgents={Math.max(1, Math.min(displayAgents.length, RENDER_CAP))} />
       </div>
     </div>
   )

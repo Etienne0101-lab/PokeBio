@@ -73,7 +73,7 @@ export function parseLedgerVersion(input: unknown): LedgerVersion | null {
     input.ledger_seq, input.merge_seq, input.index,
   )
   const hash = firstString(
-    input.hash, input.sha256, input.digest, input.checksum,
+    input.hash, input.content_hash, input.sha256, input.digest, input.checksum,
     input.ledger_hash, input.state_hash, input.id,
   )
   if (seq == null && hash == null) return null
@@ -121,6 +121,8 @@ function normalizeConflict(raw: unknown, index: number): TraitConflict | null {
     ['remote', ['remote_value', 'remote']],
     ['left', ['left_value', 'left']],
     ['right', ['right_value', 'right']],
+    ['side A', ['a_value', 'a']],
+    ['side B', ['b_value', 'b']],
     ['current', ['current_value', 'current']],
     ['incoming', ['incoming_value', 'incoming']],
   ]

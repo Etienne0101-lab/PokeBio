@@ -18,7 +18,7 @@ type AnyObj = Record<string, any>
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="rounded border border-graphite-700 bg-graphite-800 p-4">
+    <section className="min-w-0 rounded border border-graphite-700 bg-graphite-800 p-4">
       <h2 className="mb-3 text-lg font-semibold text-forest-300">{title}</h2>
       {children}
     </section>
@@ -30,7 +30,8 @@ function LocusTable({ title, summary, trace }: { title: string; summary: AnyObj 
   return (
     <div>
       <h3 className="mb-2 text-sm font-semibold text-gray-200">{title}</h3>
-      <table className="w-full text-left text-xs">
+      <div className="overflow-x-auto">
+      <table className="w-full min-w-[26rem] text-left text-xs">
         <thead>
           <tr className="text-gray-500">
             <th className="py-1">Locus</th><th>Genotype</th><th>Field</th><th>Effect</th><th>Value</th>
@@ -51,18 +52,41 @@ function LocusTable({ title, summary, trace }: { title: string; summary: AnyObj 
           })}
         </tbody>
       </table>
+      </div>
     </div>
   )
 }
 
+// Backend errors are {detail: string | {blocks, reasons} | [...]};
+// api.ts throws the raw body. Show the guard's words, not JSON.
+function errText(e: unknown): string {
+  const msg = String(e)
+  const m = msg.match(/\{.*\}/s) || msg.match(/\[.*\]/s)
+  if (m) {
+    try {
+      const detail = JSON.parse(m[0])?.detail ?? JSON.parse(m[0])
+      if (typeof detail === 'string') return detail
+      if (Array.isArray(detail?.blocks)) return detail.blocks.join('; ')
+      if (Array.isArray(detail)) return detail.map((d: AnyObj) => d?.msg ?? String(d)).join('; ')
+    } catch { /* keep raw message */ }
+  }
+  return msg
+}
+
 export default function GeneticsLab() {
-  // Species from the genetics API (seed-data), falling back to the
-  // benchmark organisms, then the labelled Gen 1 dex list.
-  const { species: speciesList, source: speciesSource } = useSpeciesList(async () => {
-    const seed = await api.geneticsSeedData().catch(() => null)
-    const rows = (seed as AnyObj | null)?.species
-    return Array.isArray(rows) && rows.length ? seed : api.listOrganisms()
-  })
+  // Picker species from the benchmark organisms (all 151 — founder
+  // draws and same-species breeding work for every one). The genetics
+  // seed-data `species` field is a dict of the few species with skewed
+  // founder allele frequencies, not a species list; those names are
+  // kept only to label which founders use skewed frequencies.
+  const [skewedSpecies, setSkewedSpecies] = useState<string[]>([])
+  const { species: speciesList, source: speciesSource } = useSpeciesList(() => api.listOrganisms())
+  useEffect(() => {
+    api.geneticsSeedData()
+      .then((d: AnyObj) => setSkewedSpecies(
+        d?.species && typeof d.species === 'object' ? Object.keys(d.species) : []))
+      .catch(() => { /* label simply absent offline */ })
+  }, [])
   const [loci, setLoci] = useState<AnyObj[]>([])
   const [speciesA, setSpeciesA] = useState('pikachu')
   const [speciesB, setSpeciesB] = useState('pikachu')
@@ -80,9 +104,15 @@ export default function GeneticsLab() {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
+  const [lociError, setLociError] = useState<string | null>(null)
+  const [heritabilityError, setHeritabilityError] = useState<string | null>(null)
+  const [breedProgress, setBreedProgress] = useState(0)
   useEffect(() => {
-    api.geneticsLoci().then((d) => setLoci(d.loci)).catch(() => {})
-    api.geneticsHeritability().then(setHeritability).catch(() => {})
+    api.geneticsLoci()
+      .then((d) => setLoci(Array.isArray(d.loci) ? d.loci : []))
+      .catch((e) => setLociError(errText(e)))
+    api.geneticsHeritability().then(setHeritability)
+      .catch((e) => setHeritabilityError(errText(e)))
   }, [])
 
   const loadFounders = async () => {
@@ -93,7 +123,7 @@ export default function GeneticsLab() {
         api.geneticsGenotype({ species: speciesB, seed: seed + 1 }),
       ])
       setGenoA(a); setGenoB(b); setCross(null); setObserved(null); setObservedN(0)
-    } catch (e) { setError(String(e)) } finally { setBusy(false) }
+    } catch (e) { setError(errText(e)) } finally { setBusy(false) }
   }
 
   const predictCross = async () => {
@@ -103,26 +133,62 @@ export default function GeneticsLab() {
       setCross(await api.geneticsCross({
         genotype_a: genoA.genotype, genotype_b: genoB.genotype, seed,
       }))
-    } catch (e) { setError(String(e)) } finally { setBusy(false) }
+    } catch (e) { setError(errText(e)) } finally { setBusy(false) }
   }
 
   const breedObserved = async (n = 40) => {
-    setBusy(true); setError(null)
+    setBusy(true); setError(null); setBreedProgress(0)
     try {
+      // Observed counts must come from the same two founders the
+      // predicted cross describes — draw them first if needed, and
+      // pass their genotypes explicitly. Without genotype_a/b the
+      // backend draws fresh founder parents on every breed call, so
+      // the counts would not be comparable to the prediction.
+      let a = genoA; let b = genoB
+      if (!a || !b) {
+        const [fa, fb] = await Promise.all([
+          api.geneticsGenotype({ species: speciesA, seed }),
+          api.geneticsGenotype({ species: speciesB, seed: seed + 1 }),
+        ])
+        a = fa; b = fb; setGenoA(fa); setGenoB(fb)
+      }
       const counts: AnyObj = {}
       for (let i = 0; i < n; i++) {
         const parentA = { id: `${speciesA}_dad`, species: speciesA, sex: 'male', age_ticks: 80, mature: true, energy: 0.9, injury: 0.0, reproductive_drive: 0.8 }
         const parentB = { id: `${speciesB}_mom`, species: speciesB, sex: 'female', age_ticks: 80, mature: true, energy: 0.9, injury: 0.0, reproductive_drive: 0.8 }
-        const res = await api.geneticsBreed(speciesA, seed + i, parentA, parentB)
+        // Direct call: api.geneticsBreed cannot pass genotype_a/b
+        // (shared api.ts) — same base derivation as api.ts.
+        const base = import.meta.env.VITE_API_BASE || '/api/v1'
+        const r = await fetch(`${base}/genetics/breed`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            species: speciesA, seed: seed + i,
+            parent_a: parentA, parent_b: parentB,
+            genotype_a: (a as AnyObj).genotype, genotype_b: (b as AnyObj).genotype,
+          }),
+        })
+        if (!r.ok) {
+          const body = await r.text()
+          let msg = body
+          try {
+            const detail = JSON.parse(body)?.detail
+            msg = Array.isArray(detail?.blocks)
+              ? `Breeding blocked: ${detail.blocks.join('; ')}`
+              : typeof detail === 'string' ? detail : body
+          } catch { /* keep raw body */ }
+          throw new Error(msg)
+        }
+        const res = await r.json()
         const summary = res.genotype_summary as AnyObj
         for (const locus of LOCI) {
           counts[locus] = counts[locus] || {}
           const gt = summary[locus]
           counts[locus][gt] = (counts[locus][gt] || 0) + 1
         }
+        setBreedProgress(i + 1)
+        setObserved({ ...counts }); setObservedN(i + 1)
       }
-      setObserved(counts); setObservedN(n)
-    } catch (e) { setError(String(e)) } finally { setBusy(false) }
+    } catch (e) { setError(errText(e)) } finally { setBusy(false) }
   }
 
   const loadPedigree = async () => {
@@ -130,18 +196,18 @@ export default function GeneticsLab() {
     setBusy(true); setError(null); setSelectedNode(null)
     try {
       setPedigree(await api.geneticsPedigree(lineageId.trim()))
-    } catch (e) { setError(String(e)) } finally { setBusy(false) }
+    } catch (e) { setError(errText(e)) } finally { setBusy(false) }
   }
 
   const loadNodeGenotype = async (organismId: string) => {
     setBusy(true); setError(null)
     try {
       setSelectedNode(await api.geneticsGenotype({ organism_id: organismId }))
-    } catch (e) { setError(String(e)) } finally { setBusy(false) }
+    } catch (e) { setError(errText(e)) } finally { setBusy(false) }
   }
 
   const refreshHeritability = async () => {
-    try { setHeritability(await api.geneticsHeritability()) } catch (e) { setError(String(e)) }
+    try { setHeritability(await api.geneticsHeritability()) } catch (e) { setError(errText(e)) }
   }
 
   const runForest = async () => {
@@ -150,14 +216,14 @@ export default function GeneticsLab() {
       const res = await api.runGeneticsForest(200, 42)
       setForest(res)
       await refreshHeritability()
-    } catch (e) { setError(String(e)) } finally { setBusy(false) }
+    } catch (e) { setError(errText(e)) } finally { setBusy(false) }
   }
 
   const ibdPairs: AnyObj[] = pedigree?.ibd_pairs || []
   const flagged = ibdPairs.filter((p) => p.ibd >= 0.125)
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="min-w-0 space-y-6 p-4 sm:p-6">
       <header>
         <h1 className="text-2xl font-bold text-forest-300">Genetics Lab</h1>
         <p className="text-sm text-gray-400">
@@ -166,20 +232,28 @@ export default function GeneticsLab() {
           labelled speculative — not real Pokémon genetics. No selection inside M2: inheritance is recorded
           and heritability measured; selection stays in the v1.1 shadow sim.
         </p>
-        {error && <p className="mt-2 text-sm text-red-400">{error}</p>}
+        {error && <p className="mt-2 break-words rounded bg-red-900/40 p-3 text-sm text-red-300">{error}</p>}
       </header>
 
       <Section title="Genetic Lab — founders">
         <div className="grid gap-3 sm:grid-cols-2">
-          <SpeciesPicker species={speciesList} value={speciesA} onChange={setSpeciesA} label="Parent A" />
-          <SpeciesPicker species={speciesList} value={speciesB} onChange={setSpeciesB} label="Parent B" />
+          <SpeciesPicker species={speciesList} value={speciesA}
+            onChange={(v) => { setSpeciesA(v); setGenoA(null); setCross(null); setObserved(null); setObservedN(0) }} label="Parent A" />
+          <SpeciesPicker species={speciesList} value={speciesB}
+            onChange={(v) => { setSpeciesB(v); setGenoB(null); setCross(null); setObserved(null); setObservedN(0) }} label="Parent B" />
         </div>
         {speciesSource === 'fallback' && (
           <p className="mt-1 text-xs text-gray-500">Backend unreachable — showing the original 151 from the local dex map.</p>
         )}
+        {skewedSpecies.length > 0 && (
+          <p className="mt-1 break-words text-xs text-gray-500">
+            Founder allele frequencies are skewed for {skewedSpecies.join(', ')} (seed data);
+            every other species draws from the default frequencies.
+          </p>
+        )}
         <div className="mt-3 flex flex-wrap items-end gap-3">
           <label className="text-xs text-gray-400">Seed
-            <input type="number" value={seed} onChange={(e) => setSeed(Number(e.target.value))} className="ml-2 w-20 rounded bg-graphite-700 px-2 py-1 text-sm text-gray-200" />
+            <input type="number" value={seed} onChange={(e) => { setSeed(Number(e.target.value)); setGenoA(null); setGenoB(null); setCross(null); setObserved(null); setObservedN(0) }} className="ml-2 w-20 rounded bg-graphite-700 px-2 py-1 text-sm text-gray-200" />
           </label>
           <button onClick={loadFounders} disabled={busy} className="rounded bg-forest-600 px-3 py-1 text-sm text-white disabled:opacity-50">
             Draw founder genotypes
@@ -188,12 +262,17 @@ export default function GeneticsLab() {
             Predict offspring distribution
           </button>
           <button onClick={() => breedObserved(40)} disabled={busy} className="rounded bg-graphite-600 px-3 py-1 text-sm text-white disabled:opacity-50">
-            Breed 40× and count observed
+            {busy && breedProgress > 0 ? `Breeding… ${breedProgress}/40` : 'Breed 40× and count observed'}
           </button>
         </div>
+        <p className="mt-2 text-xs text-gray-500">
+          Observed counts breed the two displayed founders (drawn first if needed) through the guarded
+          /genetics/breed endpoint, so they are directly comparable to the predicted cross.
+          Cross-species pairs still have to pass the egg-group guard.
+        </p>
         <div className="mt-4 grid gap-4 md:grid-cols-2">
-          <LocusTable title={`Parent A — ${speciesA}`} summary={genoA?.summary || null} trace={genoA?.trace || null} />
-          <LocusTable title={`Parent B — ${speciesB}`} summary={genoB?.summary || null} trace={genoB?.trace || null} />
+          <LocusTable title={`Parent A — ${genoA?.species ?? speciesA}`} summary={genoA?.summary || null} trace={genoA?.trace || null} />
+          <LocusTable title={`Parent B — ${genoB?.species ?? speciesB}`} summary={genoB?.summary || null} trace={genoB?.trace || null} />
         </div>
         {genoA && (
           <div className="mt-4 text-xs text-gray-400">
@@ -205,13 +284,17 @@ export default function GeneticsLab() {
         )}
       </Section>
 
-      {cross && (
+      {(cross || observed) && (
         <Section title="Predicted vs observed offspring distribution">
           <p className="mb-3 text-xs text-gray-400">
             Mendelian prediction per locus (no birth) beside observed counts from {observedN} real breed calls
-            through the same guarded /genetics/breed endpoint. Expected 1:2:1 for a heterozygous × heterozygous cross.
+            of the same two founders through the guarded /genetics/breed endpoint.
+            Expected 1:2:1 for a heterozygous × heterozygous cross.
+            {!cross && ' Predict the cross above to fill the prediction column.'}
+            {cross && !observed && ' Breed 40× above to fill the observed column.'}
           </p>
-          <table className="w-full text-left text-xs">
+          <div className="overflow-x-auto">
+          <table className="w-full min-w-[34rem] text-left text-xs">
             <thead>
               <tr className="text-gray-500">
                 <th className="py-1">Locus</th><th>Predicted</th><th>Observed (n={observedN})</th><th>Expected trait mean</th>
@@ -221,13 +304,14 @@ export default function GeneticsLab() {
               {LOCI.map((locus) => (
                 <tr key={locus} className="border-t border-graphite-700 text-gray-300">
                   <td className="py-1 font-mono">{locus}</td>
-                  <td>{Object.entries(cross.probabilities[locus] || {}).map(([gt, p]) => `${gt} ${(p as number).toFixed(2)}`).join('  ')}</td>
+                  <td>{cross ? Object.entries(cross.probabilities[locus] || {}).map(([gt, p]) => `${gt} ${(p as number).toFixed(2)}`).join('  ') : '—'}</td>
                   <td>{observed?.[locus] ? Object.entries(observed[locus]).map(([gt, c]) => `${gt} ${c}`).join('  ') : '—'}</td>
-                  <td>{cross.expected_traits?.[locus]?.mean ?? ''} (min {cross.expected_traits?.[locus]?.min ?? ''}, max {cross.expected_traits?.[locus]?.max ?? ''})</td>
+                  <td>{cross ? `${cross.expected_traits?.[locus]?.mean ?? ''} (min ${cross.expected_traits?.[locus]?.min ?? ''}, max ${cross.expected_traits?.[locus]?.max ?? ''})` : '—'}</td>
                 </tr>
               ))}
             </tbody>
           </table>
+          </div>
         </Section>
       )}
 
@@ -236,7 +320,10 @@ export default function GeneticsLab() {
           Each locus maps to exactly one existing PhysiologyParams / Personality field. No locus for electrical
           output or specialized organs. No linkage in M2 (independent assortment only).
         </p>
-        <table className="w-full text-left text-xs">
+        {lociError && <p className="mb-2 break-words text-sm text-red-400">Locus registry unavailable: {lociError}</p>}
+        {!lociError && loci.length === 0 && <p className="mb-2 text-sm text-gray-500">Loading locus registry…</p>}
+        <div className="overflow-x-auto">
+        <table className="w-full min-w-[36rem] text-left text-xs">
           <thead>
             <tr className="text-gray-500"><th className="py-1">Locus</th><th>Trait</th><th>Field</th><th>Model</th><th>Base</th></tr>
           </thead>
@@ -252,16 +339,18 @@ export default function GeneticsLab() {
             ))}
           </tbody>
         </table>
+        </div>
       </Section>
 
       <Section title="Pedigree Explorer — tskit pedigree">
         <div className="flex flex-wrap items-end gap-3">
           <label className="text-xs text-gray-400">Lineage ID
-            <input value={lineageId} onChange={(e) => setLineageId(e.target.value)} placeholder="lin_..." className="ml-2 w-64 rounded bg-graphite-700 px-2 py-1 text-sm text-gray-200" />
+            <input value={lineageId} onChange={(e) => setLineageId(e.target.value)} placeholder="lin_..." className="ml-2 w-56 max-w-full min-w-0 rounded bg-graphite-700 px-2 py-1 text-sm text-gray-200" />
           </label>
-          <button onClick={loadPedigree} disabled={busy} className="rounded bg-forest-600 px-3 py-1 text-sm text-white disabled:opacity-50">Load pedigree</button>
+          <button onClick={loadPedigree} disabled={busy || !lineageId.trim()} className="rounded bg-forest-600 px-3 py-1 text-sm text-white disabled:opacity-50">Load pedigree</button>
           <span className="text-xs text-gray-500">Tip: breed in the Evolution Lab or Genetic Lab, then paste the returned lineage_id here.</span>
         </div>
+        {!pedigree && <p className="mt-3 text-sm text-gray-500">No pedigree loaded yet.</p>}
         {pedigree && (
           <div className="mt-4">
             <p className="text-xs text-gray-400">
@@ -275,7 +364,7 @@ export default function GeneticsLab() {
                 <ul className="max-h-64 space-y-1 overflow-auto text-xs">
                   {(pedigree.nodes || []).map((n: AnyObj) => (
                     <li key={n.organism_id}>
-                      <button onClick={() => loadNodeGenotype(n.organism_id)} className="rounded px-2 py-1 text-left font-mono text-electric-300 hover:bg-graphite-700">
+                      <button onClick={() => loadNodeGenotype(n.organism_id)} className="max-w-full break-all rounded px-2 py-1 text-left font-mono text-electric-300 hover:bg-graphite-700">
                         {n.organism_id} · gen {n.generation} · {Object.values(n.genotype || {}).join(' ')}
                       </button>
                     </li>
@@ -284,7 +373,7 @@ export default function GeneticsLab() {
                 <h3 className="mb-2 mt-4 text-sm font-semibold text-gray-200">Parent links</h3>
                 <ul className="max-h-32 space-y-1 overflow-auto text-xs text-gray-400">
                   {(pedigree.edges || []).map((e: AnyObj, i: number) => (
-                    <li key={i} className="font-mono">{e.from} → {e.to}</li>
+                    <li key={i} className="break-all font-mono">{e.from} → {e.to}</li>
                   ))}
                 </ul>
               </div>
@@ -293,7 +382,7 @@ export default function GeneticsLab() {
                 <ul className="max-h-64 space-y-1 overflow-auto text-xs">
                   {ibdPairs.length === 0 && <li className="text-gray-500">No related pairs in this family.</li>}
                   {ibdPairs.map((p: AnyObj, i: number) => (
-                    <li key={i} className={p.ibd >= 0.125 ? 'rounded bg-yellow-900/40 px-2 py-1 font-mono text-yellow-200' : 'px-2 py-1 font-mono text-gray-400'}>
+                    <li key={i} className={p.ibd >= 0.125 ? 'break-all rounded bg-yellow-900/40 px-2 py-1 font-mono text-yellow-200' : 'break-all px-2 py-1 font-mono text-gray-400'}>
                       {p.a} ↔ {p.b}: IBD {p.ibd}{p.ibd >= 0.25 ? ' — would block a pairing' : p.ibd >= 0.125 ? ' — flagged, score reduced' : ''}
                     </li>
                   ))}
@@ -318,13 +407,18 @@ export default function GeneticsLab() {
             Run Living Forest with genetics (200 steps, seed 42)
           </button>
           <span className="text-xs text-gray-500">
-            h² is the regression slope with n and SE — never a bare number. Additive loci are expected ≈ 0.5
-            under random mating with environmental variance; the M2 trait map has no environmental variance,
-            so measured slopes run ≈ 1.0 (see the build report — G-M2-2).
+            h² is the regression slope with n and SE — never a bare number. The regression runs on measured
+            phenotypes (genetic value plus seeded environmental deviation), so additive loci are expected
+            ≈ 0.5 under random mating; THERM (partial dominance) ≈ 0.4–0.5.
           </span>
         </div>
+        {heritabilityError && !heritability && (
+          <p className="mt-3 break-words text-sm text-red-400">Heritability unavailable: {heritabilityError}</p>
+        )}
+        {!heritability && !heritabilityError && <p className="mt-3 text-sm text-gray-500">Loading heritability…</p>}
         {heritability && (
-          <table className="mt-3 w-full text-left text-xs">
+          <div className="mt-3 overflow-x-auto">
+          <table className="w-full min-w-[24rem] text-left text-xs">
             <thead>
               <tr className="text-gray-500"><th className="py-1">Trait</th><th>h² (slope)</th><th>n</th><th>SE</th><th>r</th></tr>
             </thead>
@@ -335,14 +429,16 @@ export default function GeneticsLab() {
                   <td>{v.h2 ?? '—'}</td>
                   <td>{v.n}</td>
                   <td>{v.se ?? '—'}</td>
-                  <td>{v.r ?? '—'}</td>
+                  <td>{v.r ?? '—'}{v.note ? <span className="text-gray-500"> ({v.note})</span> : null}</td>
                 </tr>
               ))}
             </tbody>
           </table>
+          </div>
         )}
-        <p className="mt-2 text-xs text-gray-500">
+        <p className="mt-2 break-words text-xs text-gray-500">
           Births recorded: {heritability?.births_recorded ?? '—'} (n for regression: {heritability?.n_births ?? '—'}).
+          {heritability?.note ? ` ${String(heritability.note)}` : ''}
         </p>
         {forest && (
           <p className="mt-2 text-xs text-gray-400">

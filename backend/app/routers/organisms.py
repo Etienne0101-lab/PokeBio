@@ -24,7 +24,7 @@ def list_organisms():
 
 @router.get("/{pokemon_id}")
 def get_organism(pokemon_id: str):
-    profile = STORE.get(pokemon_id)
+    profile = STORE.get(pokemon_id) or STORE.get_clone(pokemon_id)
     if profile is None:
         raise HTTPException(status_code=404, detail=f"no organism profile for {pokemon_id}")
     return profile.model_dump(mode="json")
@@ -54,9 +54,14 @@ def clone(pokemon_id: str):
     if profile is None:
         raise HTTPException(status_code=404, detail="not found")
     clone_p = profile.model_copy(deep=True)
-    clone_p.id = f"org_user_{pokemon_id}_clone"
+    # Unique clone id; stored apart from the species catalogue so
+    # the original profile is never overwritten.
+    n = 1
+    while STORE.get_clone(f"org_user_{pokemon_id}_clone{n}") is not None:
+        n += 1
+    clone_p.id = f"org_user_{pokemon_id}_clone{n}"
     clone_p.version = 1
-    return STORE.upsert(clone_p).model_dump(mode="json")
+    return STORE.add_clone(clone_p).model_dump(mode="json")
 
 @router.get("/{pokemon_id}/versions")
 def versions(pokemon_id: str):

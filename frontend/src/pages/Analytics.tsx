@@ -1,6 +1,6 @@
 // Analytics — validation/plausibility report for the selected
 // organism from POST /organisms/{species}/validate.
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api'
 import { useStore } from '../store/useStore'
 import {
@@ -15,12 +15,16 @@ export default function Analytics() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  // Clear the previous report and guard by sequence so a stale
+  // species' scores are never shown under the new selection.
+  const seq = useRef(0)
   const run = useCallback((species: string) => {
-    setBusy(true); setError(null)
+    const mine = ++seq.current
+    setBusy(true); setError(null); setReport(null)
     api.validateOrganism(species)
-      .then((d: AnyObj) => setReport(d))
-      .catch((e) => { setReport(null); setError(`Validation failed: ${String(e)}`) })
-      .finally(() => setBusy(false))
+      .then((d: AnyObj) => { if (seq.current === mine) setReport(d) })
+      .catch((e) => { if (seq.current === mine) setError(`Validation failed: ${String(e)}`) })
+      .finally(() => { if (seq.current === mine) setBusy(false) })
   }, [])
   useEffect(() => { run(selectedPokemon) }, [selectedPokemon, run])
 
@@ -34,7 +38,7 @@ export default function Analytics() {
         className="mt-5 rounded bg-forest-600 px-4 py-2 text-sm font-medium text-white hover:bg-forest-500 disabled:opacity-50">
         {busy ? 'Validating…' : `Re-validate ${titleCase(selectedPokemon)}`}
       </button>
-      <LoadError loading={false} error={error} />
+      <LoadError loading={busy} error={error} what="validation report" />
       {report && (
         <div className="mt-4 grid min-w-0 gap-4">
           <Card title={`Validation — ${titleCase(report.organism ?? selectedPokemon)}`}>

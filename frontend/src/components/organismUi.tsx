@@ -186,10 +186,12 @@ export function OrganismHeader({ profile }: { profile: AnyObj }) {
 export function BaseStats({ profile }: { profile: AnyObj }) {
   const stats: AnyObj = profile.canonical_data?.base_stats ?? {}
   if (!Object.keys(stats).length) return null
+  // Canonical base stats run to 255 (e.g. Blissey HP); a 160 max
+  // clamped real values to a full bar.
   return (
     <div className="mt-3 grid gap-2 sm:grid-cols-2">
       {Object.entries(stats).map(([k, v]) => (
-        <StatBar key={k} label={titleCase(k)} value={v} max={160} />
+        <StatBar key={k} label={titleCase(k)} value={v} max={255} />
       ))}
     </div>
   )
@@ -256,7 +258,7 @@ function TreeNode({ node, depth }: { node: AnyObj; depth: number }) {
   return (
     <li className="min-w-0">
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 py-0.5" style={{ paddingLeft: depth * 14 }}>
-        <span className={children.length ? 'font-semibold text-gray-100' : 'text-gray-300'}>{titleCase(node.name)}</span>
+        <span className={`min-w-0 break-words ${children.length ? 'font-semibold text-gray-100' : 'text-gray-300'}`}>{titleCase(node.name)}</span>
         {node.type && <span className="rounded bg-graphite-700 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-gray-400">{node.type}</span>}
         {typeof node.energy_cost === 'number' && <span className="text-xs text-gray-500">energy {fmtVal(node.energy_cost)}</span>}
         {node.description && <span className="min-w-0 break-words text-xs text-gray-500">— {node.description}</span>}

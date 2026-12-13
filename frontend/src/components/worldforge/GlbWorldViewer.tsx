@@ -96,6 +96,7 @@ export function GlbWorldViewer({ agents = [], simWorld = null,
   const [loadedUrl, setLoadedUrl] = useState('')
   const [decimated, setDecimated] = useState<boolean | null>(null)
   const [tandem, setTandem] = useState(true)
+  const [panoramaFailed, setPanoramaFailed] = useState(false)
   const [showNavMesh, setShowNavMesh] = useState(false)
 
   const base = endpoint.trim().replace(/\/+$/, '') || PROXY_BASE
@@ -132,7 +133,8 @@ export function GlbWorldViewer({ agents = [], simWorld = null,
     try {
       const r = await fetch(
         `${base}/worlds/${encodeURIComponent(worldId.trim())}`)
-      if (!r.ok) throw new Error(`${r.status} ${await r.text()}`)
+      if (!r.ok) throw new Error(`${r.status} ${(await r.text()).slice(0, 300)}`)
+      setPanoramaFailed(false)
       setWorld(await r.json())
     } catch (e) {
       setWorld(null)
@@ -187,7 +189,10 @@ export function GlbWorldViewer({ agents = [], simWorld = null,
           World ID
           <input
             value={worldId}
-            onChange={(e) => setWorldId(e.target.value)}
+            onChange={(e) => {
+              setWorldId(e.target.value)
+              setWorld(null); setWorldError(''); setDecimated(null)
+            }}
             className="mt-1 block w-full min-w-0 rounded bg-graphite-700 px-2 py-1.5 text-sm text-gray-200"
           />
         </label>
@@ -237,13 +242,19 @@ export function GlbWorldViewer({ agents = [], simWorld = null,
               <span className="text-gray-500"> · provider: {String(world.provider)}</span>
             ) : null}
           </p>
-          {panoramaUrl && (
+          {panoramaUrl && !panoramaFailed && (
             <img
               src={panoramaUrl}
               alt={`Panorama for ${String(world.world_id ?? worldId)}`}
               className="max-w-full rounded border border-graphite-700"
               loading="lazy"
+              onError={() => setPanoramaFailed(true)}
             />
+          )}
+          {panoramaUrl && panoramaFailed && (
+            <p className="text-xs text-amber-400">
+              Panorama image failed to load — the 3D scene below is unaffected.
+            </p>
           )}
         </div>
       )}

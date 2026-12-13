@@ -30,13 +30,18 @@ export default function ExportCenter() {
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url; a.download = `${selectedPokemon}-profile.json`; a.click()
-    URL.revokeObjectURL(url)
+    // Revoking synchronously can cancel the download in some browsers.
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
     setNotice(`Profile JSON downloaded for ${titleCase(selectedPokemon)}.`)
   }
 
   const copyJson = () => {
     if (!profile) return
-    navigator.clipboard?.writeText(JSON.stringify(profile, null, 2))
+    if (!navigator.clipboard?.writeText) {
+      setNotice('Clipboard unavailable in this browser — use Download JSON.')
+      return
+    }
+    navigator.clipboard.writeText(JSON.stringify(profile, null, 2))
       .then(() => setNotice('Profile JSON copied to clipboard.'))
       .catch(() => setNotice('Clipboard unavailable in this browser — use Download JSON.'))
   }

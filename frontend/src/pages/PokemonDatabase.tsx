@@ -6,19 +6,29 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api } from '../lib/api'
 import { useStore } from '../store/useStore'
-import { dexOf, useSpeciesList } from '../lib/species'
+import { GEN1_SPECIES, dexOf, normalizeSpeciesList } from '../lib/species'
 import { ChronotypeBadge } from '../components/daynight/badges'
 import { parseChronotype, type Chronotype } from '../lib/daynight'
 
 export default function PokemonDatabase() {
   const { selectedPokemon, setSelectedPokemon } = useStore()
-  const { species, source, loading } = useSpeciesList(() => api.listOrganisms())
+  const [species, setSpecies] = useState<string[]>(GEN1_SPECIES)
+  const [source, setSource] = useState<'api' | 'fallback'>('fallback')
+  const [loading, setLoading] = useState(true)
   const [query, setQuery] = useState('')
-  // Chronotype per species, only when backend rows actually carry it.
+  // Chronotype per species, only when backend rows actually carry it
+  // (live /organisms rows have no chronotype field today, so badges
+  // stay absent until the backend sends one). Derived from the SAME
+  // payload as the species list — /organisms returns full profiles
+  // (~1.1 MB), so fetching it twice for badges doubled phone data.
   const [chronotypes, setChronotypes] = useState<Record<string, Chronotype>>({})
   useEffect(() => {
+    let cancelled = false
     api.listOrganisms()
       .then((d: { organisms?: Record<string, unknown>[] }) => {
+        if (cancelled) return
+        const list = normalizeSpeciesList(d)
+        if (list.length) { setSpecies(list); setSource('api') }
         const map: Record<string, Chronotype> = {}
         for (const row of d.organisms ?? []) {
           const name = String(row.pokemon ?? row.species ?? row.name ?? '').toLowerCase()
@@ -27,17 +37,19 @@ export default function PokemonDatabase() {
         }
         setChronotypes(map)
       })
-      .catch(() => { /* badges simply absent offline */ })
+      .catch(() => { /* labelled local fallback stays; badges absent offline */ })
+      .finally(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
   }, [])
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase()
+    const q = query.trim().toLowerCase().replace(/^#/, '')
     if (!q) return species
     return species.filter((s) =>
       s.includes(q) || String(dexOf(s) ?? '').padStart(3, '0') === q.padStart(3, '0'))
   }, [species, query])
 
   return (
-    <div className="p-4 sm:p-6">
+    <div className="min-w-0 p-4 sm:p-6">
       <h1 className="text-2xl font-bold text-forest-300">Pokémon Database</h1>
       <p className="mt-2 break-words text-gray-400">
         Benchmark species records from the backend, with source provenance.

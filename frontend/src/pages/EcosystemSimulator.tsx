@@ -31,6 +31,7 @@ export default function EcosystemSimulator() {
   const metrics: AnyObj = result?.metrics ?? {}
   const events: AnyObj[] = Array.isArray(result?.events) ? result.events : []
   const finals: AnyObj[] = Array.isArray(result?.final_states) ? result.final_states : []
+  const history: AnyObj[] = Array.isArray(result?.metrics_history) ? result.metrics_history : []
 
   return (
     <PageShell title="Ecosystem Simulator"
@@ -67,6 +68,9 @@ export default function EcosystemSimulator() {
         </Link>
       </div>
       {error && <p className="mt-3 break-words rounded border border-red-900 bg-red-950/40 p-3 text-sm text-red-300">{error}</p>}
+      {!result && !error && !busy && (
+        <p className="mt-3 text-sm text-gray-500">No run yet — set population, steps and seed, then run. Same seed and settings reproduce the same run.</p>
+      )}
       {result && (
         <div className="mt-5 grid min-w-0 gap-4">
           <Card title={`Run complete — ${fmtVal(result.steps_run)} steps, status ${fmtVal(result.status)}`}>
@@ -74,14 +78,37 @@ export default function EcosystemSimulator() {
             <p className="mt-2 text-xs text-gray-500">
               Deterministic: {fmtVal(result.deterministic)} · final organisms: {finals.length} · events: {events.length}
             </p>
+            {history.length > 1 && (
+              <p className="mt-1 break-words text-xs text-gray-500">
+                Avg energy {fmtVal(history[0].avg_energy)} → {fmtVal(history[history.length - 1].avg_energy)}
+                {' · '}avg hunger {fmtVal(history[0].avg_hunger)} → {fmtVal(history[history.length - 1].avg_hunger)}
+                {' · '}population {fmtVal(history[0].population)} → {fmtVal(history[history.length - 1].population)}
+              </p>
+            )}
           </Card>
+          {finals.length > 0 && (
+            <Card title={`Final organisms (${finals.length})`}>
+              <ul className="mt-2 max-h-48 space-y-1 overflow-y-auto text-sm text-gray-300">
+                {finals.map((f, i) => (
+                  <li key={f.id ?? i} className="break-words">
+                    {fmtVal(f.id)} · {titleCase(f.species)} · {titleCase(f.behavior)}
+                    {' · '}{f.alive ? 'alive' : 'dead'}
+                    {typeof f.physiology?.energy === 'number'
+                      ? ` · energy ${fmtVal(f.physiology.energy)}` : ''}
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
           {events.length > 0 && (
             <Card title="Recent events">
               <ul className="mt-2 max-h-48 space-y-1 overflow-y-auto text-sm text-gray-300">
                 {events.slice(-15).map((e, i) => (
                   <li key={i} className="break-words">
-                    step {fmtVal(e.step ?? e.tick)}: {fmtVal(e.type ?? e.event ?? e)}
+                    step {fmtVal(e.step ?? e.tick)}: {titleCase(e.type ?? e.event ?? '')}
+                    {e.agent ? ` · ${fmtVal(e.agent)}` : ''}
                     {e.species ? ` · ${fmtVal(e.species)}` : ''}
+                    {e.cause ? ` · cause: ${titleCase(e.cause)}` : ''}
                   </li>
                 ))}
               </ul>

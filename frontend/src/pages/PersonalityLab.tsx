@@ -97,6 +97,35 @@ function MergeSummaryLine({ summary }: { summary: MergeSummary }) {
   )
 }
 
+// Backend error bodies are {detail: "..."}; api.ts throws the raw
+// body text. Surface the detail, not the JSON wrapper.
+function errorDetail(e: unknown): string {
+  const msg = String(e)
+  const m = msg.match(/\{.*\}/s)
+  if (m) {
+    try {
+      const detail = JSON.parse(m[0])?.detail
+      if (typeof detail === 'string') return detail
+    } catch { /* keep raw message */ }
+  }
+  return msg
+}
+
+// The backend's pending conflicts carry {trait, field, base, a, b,
+// resolution, governance}; lib/traitLedger only recognises named
+// sides (api/world/…), so a/b options would render as "not reported"
+// and resolution would be a dead control. Fill options from a/b here.
+function withConflictOptions(conflicts: TraitConflict[]): TraitConflict[] {
+  return conflicts.map((c) => {
+    if (c.options.length) return c
+    const raw = c.raw as AnyObj
+    const options: ConflictOption[] = []
+    if ('a' in raw) options.push({ value: raw.a, source: 'side A (canonical ledger)' })
+    if ('b' in raw) options.push({ value: raw.b, source: 'side B (submitted registry)' })
+    return { ...c, options }
+  })
+}
+
 function topMood(individual: AnyObj): string {
   const intensities: AnyObj = individual?.mood?.intensities || {}
   const top = Object.entries(intensities)
@@ -131,6 +160,9 @@ export default function PersonalityLab() {
   const [mergeNotice, setMergeNotice] = useState<string | null>(null)
   const [mergeUnavailable, setMergeUnavailable] = useState(false)
   const [resolveUnavailable, setResolveUnavailable] = useState(false)
+  const [profileLoading, setProfileLoading] = useState(true)
+  const [profileError, setProfileError] = useState<string | null>(null)
+  const [chronotypeInfo, setChronotypeInfo] = useState<AnyObj | null>(null)
 
   useEffect(() => {
     api.personalityInfo()
@@ -142,7 +174,7 @@ export default function PersonalityLab() {
   const loadRegistry = useCallback(() => {
     api.personalityTraits()
       .then((d: AnyObj) => { setRegistry(d); setRegistryError(null) })
-      .catch((e) => setRegistryError(String(e)))
+      .catch((e) => setRegistryError(errorDetail(e)))
   }, [])
   useEffect(() => { loadRegistry() }, [loadRegistry])
 
@@ -151,7 +183,7 @@ export default function PersonalityLab() {
     try {
       await api.personalityAcceptTrait(name)
       loadRegistry()
-    } catch (e) { setError(String(e)) } finally { setBusy('') }
+    } catch (e) { setError(errorDetail(e)) } finally { setBusy('') }
   }
 
   // Governed merge: reconciles the API registry with the sim-world
@@ -161,18 +193,22 @@ export default function PersonalityLab() {
     setBusy('merge'); setMergeNotice(null)
     try {
       const res = await api.personalityMergeTraits()
-      setMergeSummary(normalizeMergeSummary(res))
+      const summary = normalizeMergeSummary(res)
+      const mergeHash = (res as AnyObj)?.ledger_version?.content_hash
+      setMergeSummary(summary && mergeHash && summary.version && !summary.version.hash
+        ? { ...summary, version: { ...summary.version, hash: String(mergeHash) } }
+        : summary)
       setMergeNotice('Governed merge complete. Registry refreshed below.')
       loadRegistry()
     } catch (e) {
       const msg = String(e)
-      if (/\b(404|405)\b/.test(msg)) {
+      if (/\b(404|405|409)\b/.test(msg)) {
         setMergeUnavailable(true)
         setMergeNotice(
-          'Merge endpoint not available on this backend yet — ' +
-          'the trait ledger has not been deployed here. Nothing was changed.')
+          'Governed merge unavailable on this backend — ' +
+          `${errorDetail(e)} Nothing was changed.`)
       } else {
-        setMergeNotice(`Merge failed: ${msg}`)
+        setMergeNotice(`Merge failed: ${errorDetail(e)}`)
       }
     } finally { setBusy('') }
   }
@@ -185,9 +221,7 @@ export default function PersonalityLab() {
         field: conflict.field,
         ...(conflict.id ? { conflict_id: conflict.id } : {}),
         chosen_value: option.value,
-        value: option.value,
-        ...(option.source ? { source: option.source } : {}),
-        resolution: 'explicit resolution via Personality Lab',
+        reason: 'explicit resolution via Personality Lab',
       })
       setMergeNotice(
         `Conflict on ${conflict.trait.replace(/_/g, ' ')} (${conflict.field}) ` +
@@ -195,25 +229,37 @@ export default function PersonalityLab() {
       loadRegistry()
     } catch (e) {
       const msg = String(e)
-      if (/\b(404|405)\b/.test(msg)) {
+      if (/\b(404|405|409)\b/.test(msg)) {
         setResolveUnavailable(true)
         setMergeNotice(
-          'Conflict-resolution endpoint not available on this backend yet — ' +
-          'conflicts are shown read-only. Nothing was auto-resolved.')
+          'Conflict resolution unavailable on this backend — ' +
+          `${errorDetail(e)} Conflicts are shown read-only; nothing was auto-resolved.`)
       } else {
-        setMergeNotice(`Resolution failed: ${msg}`)
+        setMergeNotice(`Resolution failed: ${errorDetail(e)}`)
       }
     } finally { setBusy('') }
   }
 
   useEffect(() => {
+    let cancelled = false
     setProfile(null)
+    setProfileLoading(true)
+    setProfileError(null)
+    setChronotypeInfo(null)
     setIndividuals([])
     setEncounters({})
     setInterpretation(null)
     api.personalitySpecies(species)
-      .then(setProfile)
-      .catch((e) => setError(`Could not load ${species} profile: ${String(e)}`))
+      .then((d) => { if (!cancelled) setProfile(d) })
+      .catch((e) => {
+        if (!cancelled) setProfileError(`Could not load ${species} profile: ${errorDetail(e)}`)
+      })
+      .finally(() => { if (!cancelled) setProfileLoading(false) })
+    const base = import.meta.env.VITE_API_BASE || '/api/v1'
+    fetch(`${base}/personality/chronotypes/${encodeURIComponent(species)}`)
+      .then(async (r) => { if (r.ok && !cancelled) setChronotypeInfo(await r.json()) })
+      .catch(() => { /* badge simply absent offline */ })
+    return () => { cancelled = true }
   }, [species])
 
   async function generate() {
@@ -221,7 +267,7 @@ export default function PersonalityLab() {
     try {
       const res = await api.personalityGenerate(species, seed, count)
       setIndividuals(res.individuals || [])
-    } catch (e) { setError(String(e)) } finally { setBusy('') }
+    } catch (e) { setError(errorDetail(e)) } finally { setBusy('') }
   }
 
   async function runEncounters() {
@@ -244,10 +290,12 @@ export default function PersonalityLab() {
         })
         results[individual.individual_id] = res
         updated.push(res.individual || individual)
+        // Publish incrementally so a mid-loop failure keeps the
+        // encounters that already completed.
+        setEncounters({ ...results })
+        setIndividuals([...updated, ...individuals.slice(updated.length)])
       }
-      setEncounters(results)
-      setIndividuals(updated)
-    } catch (e) { setError(String(e)) } finally { setBusy('') }
+    } catch (e) { setError(errorDetail(e)) } finally { setBusy('') }
   }
 
   async function interpret() {
@@ -260,16 +308,19 @@ export default function PersonalityLab() {
       })
       setInterpretation(res)
       loadRegistry()
-    } catch (e) { setError(String(e)) } finally { setBusy('') }
+    } catch (e) { setError(errorDetail(e)) } finally { setBusy('') }
   }
 
   const apiSpecies = normalizeSpeciesList(info?.species)
   const speciesList = apiSpecies.length ? apiSpecies : GEN1_SPECIES
   const kernel: AnyObj | null = profile?.kernel || null
   const speciesChronotype = parseChronotype(
-    profile?.chronotype ?? kernel?.chronotype ?? profile?.species_profile?.chronotype)
+    chronotypeInfo?.chronotype ?? profile?.chronotype ?? kernel?.chronotype)
   const chronotypeProvenance: string | null =
-    profile?.chronotype_provenance ?? kernel?.chronotype_provenance ?? null
+    chronotypeInfo
+      ? `${String(chronotypeInfo.provenance ?? 'backend')}` +
+        (chronotypeInfo.rationale ? ` — ${String(chronotypeInfo.rationale)}` : '')
+      : profile?.chronotype_provenance ?? kernel?.chronotype_provenance ?? null
   const displayedDayNight = useDayNight((s) => s.displayed)
   const evidence: AnyObj[] = profile?.evidence || []
   const providers: AnyObj[] = info?.providers || []
@@ -335,7 +386,12 @@ export default function PersonalityLab() {
           )}
         </div>
 
-        {!kernel && <p className="mt-3 text-sm text-gray-500">Loading kernel…</p>}
+        {!kernel && profileLoading && <p className="mt-3 text-sm text-gray-500">Loading kernel…</p>}
+        {!kernel && !profileLoading && (
+          <p className="mt-3 break-words text-sm text-red-400">
+            {profileError ?? `No personality kernel returned for ${species}.`}
+          </p>
+        )}
         {kernel && (
           <div className="mt-4 grid gap-4 md:grid-cols-2">
             <div className="space-y-1.5">
@@ -390,7 +446,11 @@ export default function PersonalityLab() {
 
       <Section title={`Evidence records (${evidence.length})`}>
         {evidence.length === 0 && (
-          <p className="text-sm text-gray-500">No evidence records loaded.</p>
+          <p className="text-sm text-gray-500">
+            {profileLoading ? 'Loading evidence records…'
+              : profileError ? 'Evidence unavailable — profile failed to load.'
+              : `No evidence records for ${species}.`}
+          </p>
         )}
         <ul className="space-y-2">
           {evidence.map((r) => (
@@ -546,7 +606,12 @@ export default function PersonalityLab() {
                             updated, core traits unchanged:{' '}
                             {String(enc.experience.traits_unchanged)}
                             {enc.experience.adaptation
-                              ? ` · adaptation: ${fmtVal(enc.experience.adaptation)}`
+                              ? ` · adaptation pressure: ${fmtVal(enc.experience.adaptation.pressure)}` +
+                                (Array.isArray(enc.experience.adaptation.crystallized) &&
+                                 enc.experience.adaptation.crystallized.length
+                                  ? ` · crystallized: ${enc.experience.adaptation.crystallized
+                                      .map((c: AnyObj) => String(c.label ?? c.trait ?? c.name ?? 'trait')).join(', ')}`
+                                  : '')
                               : ''}
                           </p>
                         )}
@@ -651,7 +716,15 @@ export default function PersonalityLab() {
           parameters, not canon; accepted ones can be expressed, inherited, and spread socially.
         </p>
         {(() => {
-          const ledger = extractLedger(registry)
+          const rawLedger = extractLedger(registry)
+          const contentHash = (registry?.ledger_version as AnyObj | undefined)?.content_hash
+          const ledger = {
+            ...rawLedger,
+            version: rawLedger.version
+              ? { ...rawLedger.version, hash: rawLedger.version.hash ?? (contentHash ? String(contentHash) : null) }
+              : rawLedger.version,
+            conflicts: withConflictOptions(rawLedger.conflicts),
+          }
           const shownMerge = mergeSummary ?? ledger.lastMerge
           const versionText = formatLedgerVersion(mergeSummary?.version ?? ledger.version)
           return (
@@ -726,6 +799,13 @@ export default function PersonalityLab() {
                           <span className="capitalize">{c.trait.replace(/_/g, ' ')}</span>
                           <span className="text-gray-500"> · {c.field}</span>
                         </p>
+                        {(c.raw as AnyObj).governance ? (
+                          <p className="mt-0.5 break-words text-xs text-gray-500">
+                            {String((c.raw as AnyObj).governance)}
+                            {'base' in (c.raw as AnyObj)
+                              ? ` · base value kept: ${formatConflictValue((c.raw as AnyObj).base)}` : ''}
+                          </p>
+                        ) : null}
                         {c.options.length === 0 ? (
                           <p className="mt-1 break-words text-xs text-gray-500">
                             Competing values not reported by the backend.

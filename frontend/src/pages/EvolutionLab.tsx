@@ -23,13 +23,29 @@ function Bar({ label, value }: { label: string; value: number | null }) {
   const pct = Math.round(Math.max(0, Math.min(1, v)) * 100)
   return (
     <div className="flex items-center gap-2 text-xs">
-      <span className="w-36 text-gray-400">{label}</span>
-      <div className="h-2 flex-1 rounded bg-graphite-700">
+      <span className="w-32 shrink-0 text-gray-400 sm:w-36">{label}</span>
+      <div className="h-2 min-w-0 flex-1 rounded bg-graphite-700">
         <div className="h-2 rounded bg-forest-400" style={{ width: `${pct}%` }} />
       </div>
-      <span className="w-10 text-right text-gray-300">{pct}%</span>
+      <span className="w-10 shrink-0 text-right text-gray-300">{pct}%</span>
     </div>
   )
+}
+
+// Backend errors are {detail: string | {blocks, reasons} | [...]};
+// api.ts throws the raw body. Show the guard's words, not JSON.
+function errText(e: unknown): string {
+  const msg = String(e)
+  const m = msg.match(/\{.*\}/s) || msg.match(/\[.*\]/s)
+  if (m) {
+    try {
+      const detail = JSON.parse(m[0])?.detail ?? JSON.parse(m[0])
+      if (typeof detail === 'string') return detail
+      if (Array.isArray(detail?.blocks)) return detail.blocks.join('; ')
+      if (Array.isArray(detail)) return detail.map((d: Record<string, unknown>) => d?.msg ?? String(d)).join('; ')
+    } catch { /* keep raw message */ }
+  }
+  return msg
 }
 
 export default function EvolutionLab() {
@@ -58,8 +74,12 @@ export default function EvolutionLab() {
   const [evolved, setEvolved] = useState<Record<string, unknown> | null>(null)
   const [evoEvents, setEvoEvents] = useState<Record<string, unknown>[]>([])
 
+  const [seedError, setSeedError] = useState<string | null>(null)
+  const [evoEventsLoaded, setEvoEventsLoaded] = useState(false)
   useEffect(() => {
-    api.evolutionSeedData().then((d) => setSeedRows(d.species)).catch(() => {})
+    api.evolutionSeedData()
+      .then((d) => setSeedRows(Array.isArray(d.species) ? d.species : []))
+      .catch((e) => setSeedError(errText(e)))
   }, [])
   // Breeding species from evolution seed-data rows, else benchmarks.
   const seedSpecies = normalizeSpeciesList(seedRows)
@@ -81,7 +101,7 @@ export default function EvolutionLab() {
       setCompat(await api.evolutionCompatibility(
         parentDesc(speciesA, 'male', `${speciesA}_dad`),
         parentDesc(speciesB, 'female', `${speciesB}_mom`)))
-    } catch (e) { setError(String(e)) } finally { setBusy(false) }
+    } catch (e) { setError(errText(e)) } finally { setBusy(false) }
   }
 
   const breed = async () => {
@@ -91,14 +111,14 @@ export default function EvolutionLab() {
         parentDesc(speciesA, 'male', `${speciesA}_dad`),
         parentDesc(speciesB, 'female', `${speciesB}_mom`))
       setBred(r); setOffspringId(r.offspring_id); setDev(null); setDevEvents([])
-    } catch (e) { setError(String(e)) } finally { setBusy(false) }
+    } catch (e) { setError(errText(e)) } finally { setBusy(false) }
   }
 
   const loadDev = async () => {
     if (!offspringId) return
     setBusy(true); setError(null)
     try { setDev(await api.evolutionOffspringDevelopment(offspringId)) }
-    catch (e) { setError(String(e)) } finally { setBusy(false) }
+    catch (e) { setError(errText(e)) } finally { setBusy(false) }
   }
 
   const advance = async (steps: number) => {
@@ -106,15 +126,18 @@ export default function EvolutionLab() {
     setBusy(true); setError(null)
     try {
       const r = await api.evolutionAdvanceOffspring(offspringId, steps)
+      if (!r?.development || !Array.isArray(r.events)) {
+        throw new Error(typeof r?.detail === 'string' ? r.detail : 'unexpected advance response')
+      }
       setDev({ development: r.development, inherited_params: (dev as Record<string, unknown> | null)?.inherited_params, juvenile_state: (dev as Record<string, unknown> | null)?.juvenile_state, genome: (dev as Record<string, unknown> | null)?.genome })
       setDevEvents((ev) => [...r.events, ...ev].slice(0, 20))
-    } catch (e) { setError(String(e)) } finally { setBusy(false) }
+    } catch (e) { setError(errText(e)) } finally { setBusy(false) }
   }
 
   const runForest = async () => {
     setBusy(true); setError(null)
     try { setForest(await api.runEvolutionForest(200, 42)) }
-    catch (e) { setError(String(e)) } finally { setBusy(false) }
+    catch (e) { setError(errText(e)) } finally { setBusy(false) }
   }
 
   // Evolution Chains (M3 Part B) — canonical individual evolution.
@@ -135,13 +158,13 @@ export default function EvolutionLab() {
     try {
       const [c, s] = await Promise.all([api.canonicalChain(chainSpecies), api.canonicalStages(chainSpecies)])
       setChain(c); setChainStages(s)
-    } catch (e) { setError(String(e)) } finally { setBusy(false) }
+    } catch (e) { setError(errText(e)) } finally { setBusy(false) }
   }
 
   const checkEligibility = async () => {
     setBusy(true); setError(null); setElig(null)
     try { setElig(await api.canonicalEligibility(evoFacts(), evoContext())) }
-    catch (e) { setError(String(e)) } finally { setBusy(false) }
+    catch (e) { setError(errText(e)) } finally { setBusy(false) }
   }
 
   const evolve = async () => {
@@ -149,14 +172,20 @@ export default function EvolutionLab() {
     try {
       const r = await api.canonicalEvolve(evoFacts(), evoContext())
       setEvolved(r)
-      setEvoEvents(await api.canonicalEvents(evoOrganismId))
-    } catch (e) { setError(String(e)) } finally { setBusy(false) }
+      const ev = await api.canonicalEvents(evoOrganismId)
+      setEvoEvents(Array.isArray(ev) ? ev : (ev?.events ?? []))
+      setEvoEventsLoaded(true)
+    } catch (e) { setError(errText(e)) } finally { setBusy(false) }
   }
 
   const loadEvoEvents = async () => {
     setBusy(true); setError(null)
-    try { setEvoEvents(await api.canonicalEvents(evoOrganismId)) }
-    catch (e) { setError(String(e)) } finally { setBusy(false) }
+      try {
+        const ev = await api.canonicalEvents(evoOrganismId)
+        setEvoEvents(Array.isArray(ev) ? ev : (ev?.events ?? []))
+        setEvoEventsLoaded(true)
+      }
+    catch (e) { setError(errText(e)) } finally { setBusy(false) }
   }
 
   const devStage = (dev?.development as Record<string, unknown> | undefined)?.stage as string | undefined
@@ -178,18 +207,28 @@ export default function EvolutionLab() {
         and physiology guards — they can never force an incompatible or immature pairing. Offspring
         hatch as stage-scaled juveniles, never as adults. All numbers below are measured by the backend.
       </p>
-      {error && <p className="mt-4 rounded bg-red-900/40 p-3 text-sm text-red-300">{error}</p>}
+      {error && <p className="mt-4 break-words rounded bg-red-900/40 p-3 text-sm text-red-300">{error}</p>}
 
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <section className="rounded border border-graphite-700 bg-graphite-800 p-4">
+        <section className="min-w-0 rounded border border-graphite-700 bg-graphite-800 p-4">
           <h2 className="text-lg font-semibold text-electric-300">Breeding Laboratory</h2>
           <p className="mt-1 text-sm text-gray-400">Pick two organisms and examine compatibility, then breed through the guards.</p>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <SpeciesPicker species={breedingSpecies} value={speciesA} onChange={setSpeciesA} label="Parent A (male)" />
-            <SpeciesPicker species={breedingSpecies} value={speciesB} onChange={setSpeciesB} label="Parent B (female)" />
+            <SpeciesPicker species={breedingSpecies} value={speciesA}
+              onChange={(v) => { setSpeciesA(v); setCompat(null); setBred(null) }} label="Parent A (male)" />
+            <SpeciesPicker species={breedingSpecies} value={speciesB}
+              onChange={(v) => { setSpeciesB(v); setCompat(null); setBred(null) }} label="Parent B (female)" />
           </div>
           {!seedSpecies.length && benchmarkSource === 'fallback' && (
             <p className="mt-1 text-xs text-gray-500">Backend unreachable — showing the original 151 from the local dex map.</p>
+          )}
+          {seedError && (
+            <p className="mt-1 break-words text-xs text-amber-300">
+              Reference life-history seed data unavailable ({seedError}) — breeding still runs through the backend guards.
+            </p>
+          )}
+          {!compat && !bred && (
+            <p className="mt-3 text-sm text-gray-500">No result yet — check compatibility, or breed through the guards.</p>
           )}
           <div className="mt-3 flex flex-wrap gap-3">
             <button onClick={checkCompat} disabled={busy} className="rounded bg-forest-600 px-3 py-1 text-sm hover:bg-forest-500 disabled:opacity-50">Check compatibility</button>
@@ -205,8 +244,12 @@ export default function EvolutionLab() {
           {bred && (
             <div className="mt-4 space-y-1 text-sm">
               <p className="text-forest-300">Offspring {String(bred.offspring_id)} ({String(bred.sex)}) — embryo, not adult.</p>
-              <p className="text-gray-300">Nest: {fmtVal((bred.nest_site as Record<string, unknown>)?.nest_type)} · care level {String(bred.care_level)}</p>
-              <p className="text-gray-300">Predicted ranges: {fmtVal(bred.predicted_offspring_ranges)}</p>
+              <p className="break-words text-gray-300">Nest: {fmtVal((bred.nest_site as Record<string, unknown>)?.nest_type)} · care level {String(bred.care_level)} · lineage <span className="break-all">{String(bred.lineage_id ?? '—')}</span></p>
+              <p className="break-words text-gray-300">
+                Predicted ranges (±5% of inherited value):{' '}
+                {Object.entries((bred.predicted_offspring_ranges as Record<string, number[]>) ?? {})
+                  .map(([k, r]) => `${k.replace(/_/g, ' ')} ${r[0]}–${r[1]}`).join(' · ')}
+              </p>
               <p className="text-gray-400">Inherited temp tolerance: {String((bred.event as Record<string, unknown>)?.details ? ((bred.event as Record<string, unknown>).details as Record<string, unknown>).inherited_temp_tolerance_c : '')} °C</p>
             </div>
           )}
@@ -214,21 +257,29 @@ export default function EvolutionLab() {
             <div className="mt-4 text-xs text-gray-400">
               <p className="font-semibold text-gray-300">Reference life history (seed data — not measured Pokémon biology)</p>
               {seedRows.filter((r) => r.species === speciesA).map((r) => (
-                <p key={String(r.species)}>Maturation {String(r.maturation_ticks)} ticks · lifespan {String(r.lifespan_ticks)} · clutch {String(r.offspring_per_breeding)} · {String(r.mating_system)} · care {String(r.parental_care)}</p>
+                <p key={String(r.species)} className="break-words">Maturation {String(r.maturation_ticks)} ticks · lifespan {String(r.lifespan_ticks)} · clutch {String(r.offspring_per_breeding)} · {String(r.mating_system)} · care {String(r.parental_care)}</p>
               ))}
+              {!seedRows.some((r) => r.species === speciesA) && (
+                <p>No seed life-history row for {speciesA} — the backend uses its default maturation/lifespan for this species.</p>
+              )}
             </div>
           )}
         </section>
 
-        <section className="rounded border border-graphite-700 bg-graphite-800 p-4">
+        <section className="min-w-0 rounded border border-graphite-700 bg-graphite-800 p-4">
           <h2 className="text-lg font-semibold text-electric-300">Offspring Development</h2>
           <p className="mt-1 text-sm text-gray-400">Incubation, hatching, juvenile growth, maturation — physiology scales with stage.</p>
           <div className="mt-4 flex flex-wrap gap-3">
-            <input value={offspringId} onChange={(e) => setOffspringId(e.target.value)} placeholder="offspring id" className="rounded border border-graphite-600 bg-graphite-900 px-2 py-1 text-sm" />
+            <input value={offspringId} onChange={(e) => setOffspringId(e.target.value)} placeholder="offspring id" className="min-w-0 max-w-full flex-1 rounded border border-graphite-600 bg-graphite-900 px-2 py-1 text-sm sm:flex-none" />
             <button onClick={loadDev} disabled={busy || !offspringId} className="rounded bg-forest-600 px-3 py-1 text-sm hover:bg-forest-500 disabled:opacity-50">Load</button>
             <button onClick={() => advance(10)} disabled={busy || !offspringId} className="rounded bg-graphite-600 px-3 py-1 text-sm hover:bg-graphite-500 disabled:opacity-50">Advance 10 ticks</button>
             <button onClick={() => advance(40)} disabled={busy || !offspringId} className="rounded bg-graphite-600 px-3 py-1 text-sm hover:bg-graphite-500 disabled:opacity-50">Advance 40 ticks</button>
           </div>
+          {!devRec?.development && (
+            <p className="mt-4 text-sm text-gray-500">
+              {offspringId ? 'Not loaded yet — Load, or Advance to move development forward.' : 'Breed above (the offspring id fills in), or paste an offspring id from an earlier breed.'}
+            </p>
+          )}
           {devRec && devRec.development && (
             <div className="mt-4 space-y-3">
               <div className="flex flex-wrap gap-1">
@@ -259,19 +310,20 @@ export default function EvolutionLab() {
         </section>
       </div>
 
-      <section className="mt-6 rounded border border-graphite-700 bg-graphite-800 p-4">
+      <section className="mt-6 min-w-0 rounded border border-graphite-700 bg-graphite-800 p-4">
         <h2 className="text-lg font-semibold text-electric-300">Living Forest — autonomous breeding</h2>
         <p className="mt-1 text-sm text-gray-400">Runs the forest with evolution enabled: pairings are chosen by the organisms themselves, inside the simulation.</p>
         <button onClick={runForest} disabled={busy} className="mt-3 rounded bg-forest-600 px-3 py-1 text-sm hover:bg-forest-500 disabled:opacity-50">Run 200 steps (seed 42)</button>
+        {!evoStats && <p className="mt-3 text-sm text-gray-500">No run yet.</p>}
         {evoStats && (
-          <div className="mt-3 text-sm text-gray-300">
+          <div className="mt-3 break-words text-sm text-gray-300">
             <p>Pairings {String((evoStats.stats as Record<string, unknown>).pairings)} · pairing failures {String((evoStats.stats as Record<string, unknown>).pairing_failures)} · fertilizations {String((evoStats.stats as Record<string, unknown>).fertilizations)} · hatchings {String((evoStats.stats as Record<string, unknown>).hatchings)} · maturations {String((evoStats.stats as Record<string, unknown>).maturations)} · care feedings {String((evoStats.stats as Record<string, unknown>).care_feedings)}</p>
             <p className="text-xs text-gray-400">Deterministic per seed — re-running seed 42 reproduces these numbers exactly.</p>
           </div>
         )}
       </section>
 
-      <section className="mt-6 rounded border border-graphite-700 bg-graphite-800 p-4">
+      <section className="mt-6 min-w-0 rounded border border-graphite-700 bg-graphite-800 p-4">
         <h2 className="text-lg font-semibold text-electric-300">Evolution Chains — canonical individual evolution (M3 Part B)</h2>
         <p className="mt-1 text-sm text-gray-400">
           Chains are canonical fictional data from PokéAPI (evolution-chain), distinct from biological interpretation.
@@ -284,7 +336,7 @@ export default function EvolutionLab() {
             <SpeciesPicker
               species={chainSpeciesList}
               value={chainSpecies}
-              onChange={setChainSpecies}
+              onChange={(v) => { setChainSpecies(v); setChain(null); setChainStages(null); setElig(null); setEvolved(null) }}
               label="Chain species"
               flagLaterGeneration
             />
@@ -329,6 +381,7 @@ export default function EvolutionLab() {
           <button onClick={loadEvoEvents} disabled={busy} className="rounded bg-graphite-600 px-3 py-1 text-sm hover:bg-graphite-500 disabled:opacity-50">Load event history</button>
           </div>
         </div>
+        {!chainStages && <p className="mt-4 text-sm text-gray-500">No chain loaded yet — Load chain for {chainSpecies}.</p>}
         {chainStages && (
           <div className="mt-4 text-sm text-gray-300">
             <p>Chain {(chain as Record<string, unknown> | null)?.chain_id ? ` #${String((chain as Record<string, unknown>).chain_id)}` : ''} — stages:</p>
@@ -359,7 +412,19 @@ export default function EvolutionLab() {
             <p>Eligible: <span className={elig.eligible ? 'text-forest-300' : 'text-red-300'}>{String(elig.eligible)}</span>
               {elig.target_species ? ` → ${String(elig.target_species)}` : ''}</p>
             {((elig.reasons as string[]) || []).map((r, i) => <p key={i} className="text-gray-300">· {r}</p>)}
-            {elig.trigger ? <p className="text-xs text-gray-400">Trigger: {fmtVal(elig.trigger)}</p> : null}
+            {elig.trigger ? (
+              <p className="break-words text-xs text-gray-400">
+                Matched trigger: {(() => {
+                  const t = elig.trigger as Record<string, unknown>
+                  return [t.trigger, t.min_level ? `level ≥ ${String(t.min_level)}` : null,
+                    t.item ? `item ${String(t.item)}` : null,
+                    t.min_happiness ? `happiness ≥ ${String(t.min_happiness)}` : null,
+                    t.time_of_day ? String(t.time_of_day) : null,
+                    t.version_group ? `(${String(t.version_group)})` : null]
+                    .filter(Boolean).join(' · ')
+                })()}
+              </p>
+            ) : null}
           </div>
         )}
         {evolved && (
@@ -368,10 +433,13 @@ export default function EvolutionLab() {
             organism {String(((evolved.event as Record<string, unknown>) || {}).organism_id)} · identity preserved.
           </p>
         )}
+        {evoEventsLoaded && evoEvents.length === 0 && (
+          <p className="mt-4 text-sm text-gray-500">No canonical evolution events recorded for {evoOrganismId} yet (events are in-memory and reset on backend restart).</p>
+        )}
         {evoEvents.length > 0 && (
           <div className="mt-4 text-xs text-gray-400">
             <p className="font-semibold text-gray-300">Evolution event history — {evoOrganismId}</p>
-            {evoEvents.map((e, i) => <p key={i}>· {String(e.from_species)} → {String(e.to_species)} (step {String(e.step ?? '—')}, trigger {String((e.trigger as Record<string, unknown>)?.trigger ?? e.trigger ?? '—')})</p>)}
+            {evoEvents.map((e, i) => <p key={i} className="break-words">· {String(e.from_species)} → {String(e.to_species)} (step {String(e.step ?? '—')}, trigger {String((e.trigger as Record<string, unknown>)?.trigger ?? e.trigger ?? '—')})</p>)}
           </div>
         )}
       </section>
@@ -393,7 +461,7 @@ function ChainTree({ node, depth }: { node: Record<string, unknown>; depth: numb
       <p className="break-words font-mono text-gray-300">{String(node.species)}{(node as Record<string, unknown>).is_baby ? ' (baby)' : ''}{isLaterGeneration(String(node.species)) ? ' (later generation — canonical chain data)' : ''}</p>
       {edges.map((e, i) => (
         <div key={i}>
-          <p className="text-gray-400">→ {String(e.to_species)}: {((e.details as Record<string, unknown>[]) || []).map((d) => `${String(d.trigger)}${d.min_level ? ` ≥ ${String(d.min_level)}` : ''}${d.item ? ` (${String(d.item)})` : ''}${d.min_happiness ? ` happiness ≥ ${String(d.min_happiness)}` : ''}${d.time_of_day ? ` ${String(d.time_of_day)}` : ''}`).join(' | ') || 'no details'}</p>
+          <p className="break-words text-gray-400">→ {String(e.to_species)}: {((e.details as Record<string, unknown>[]) || []).map((d) => `${String(d.trigger)}${d.min_level ? ` ≥ ${String(d.min_level)}` : ''}${d.item ? ` (${String(d.item)})` : ''}${d.min_happiness ? ` happiness ≥ ${String(d.min_happiness)}` : ''}${d.time_of_day ? ` ${String(d.time_of_day)}` : ''}`).join(' | ') || 'no details'}</p>
           <ChainTree node={e.node as Record<string, unknown>} depth={depth + 1} />
         </div>
       ))}

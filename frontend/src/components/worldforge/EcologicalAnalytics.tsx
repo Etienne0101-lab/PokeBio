@@ -15,30 +15,70 @@ export function EcologicalAnalytics({ agents, metrics, drought }: {
     bySpecies[a.species] = (bySpecies[a.species] ?? 0) + 1
     byBehavior[a.behavior] = (byBehavior[a.behavior] ?? 0) + 1
   }
+  const aliveFromAgents = agents.filter((a) => a.alive).length
+  // Two metrics shapes reach this panel: Live Simulation metrics
+  // (alive / avg_hydration / competition_events / zone occupancy)
+  // and the persistent-world snapshot (population / avg_energy /
+  // avg_hunger / avg_stress, no hydration or competition). Render
+  // only fields that are actually present — never "undefined".
+  const num = (v: unknown): string | null =>
+    typeof v === 'number' && Number.isFinite(v)
+      ? String(Math.round(v * 1000) / 1000) : null
+  const cards: [string, string][] = []
+  if (metrics) {
+    const alive = num(metrics.alive) ?? (agents.length ? String(aliveFromAgents) : null)
+    const population = num(metrics.population)
+    if (alive !== null) {
+      cards.push(['Alive', population !== null ? `${alive} / ${population}` : alive])
+    }
+    const fields: [string, string][] = [
+      ['Avg energy', 'avg_energy'], ['Avg hydration', 'avg_hydration'],
+      ['Avg hunger', 'avg_hunger'], ['Avg stress', 'avg_stress'],
+      ['Competition', 'competition_events'],
+      ['Predation', 'predation_events'],
+      ['Water-zone use', 'water_zone_occupancy'],
+      ['Shelter-zone use', 'shelter_zone_occupancy'],
+    ]
+    for (const [label, key] of fields) {
+      const v = num(metrics[key])
+      if (v !== null) cards.push([label, v])
+    }
+  }
+  const shift = (label: string, key: string) => {
+    const b = num(drought?.baseline[key])
+    const d = num(drought?.drought[key])
+    return b !== null && d !== null ? `${label} ${b} → ${d}` : null
+  }
+  const droughtLine = drought ? [
+    shift('Alive', 'alive'), shift('Hydration', 'avg_hydration'),
+    shift('Hunger', 'avg_hunger'), shift('Stress', 'avg_stress'),
+    shift('Competition', 'competition_events'),
+    shift('Water-zone occupancy', 'water_zone_occupancy'),
+  ].filter(Boolean).join(' · ') : ''
   return (
     <section className="rounded border border-graphite-700 bg-graphite-800 p-4">
       <h3 className="font-semibold text-forest-300">5 · Ecological Analytics</h3>
-      {metrics ? (
+      {cards.length > 0 ? (
         <div className="mt-2 grid grid-cols-2 gap-2 text-sm md:grid-cols-4">
-          <div className="rounded bg-graphite-900 p-2">Alive<br /><b>{String(metrics.alive)} / {String(metrics.population)}</b></div>
-          <div className="rounded bg-graphite-900 p-2">Avg energy<br /><b>{String(metrics.avg_energy)}</b></div>
-          <div className="rounded bg-graphite-900 p-2">Avg hydration<br /><b>{String(metrics.avg_hydration)}</b></div>
-          <div className="rounded bg-graphite-900 p-2">Competition<br /><b>{String(metrics.competition_events)}</b></div>
-          <div className="rounded bg-graphite-900 p-2">Predation<br /><b>{String(metrics.predation_events)}</b></div>
-          <div className="rounded bg-graphite-900 p-2">Water-zone use<br /><b>{String(metrics.water_zone_occupancy)}</b></div>
-          <div className="rounded bg-graphite-900 p-2">Shelter-zone use<br /><b>{String(metrics.shelter_zone_occupancy)}</b></div>
-          <div className="rounded bg-graphite-900 p-2">Avg stress<br /><b>{String(metrics.avg_stress)}</b></div>
+          {cards.map(([label, value]) => (
+            <div key={label} className="rounded bg-graphite-900 p-2">
+              {label}<br /><b>{value}</b>
+            </div>
+          ))}
         </div>
       ) : <p className="mt-2 text-sm text-gray-400">Run a simulation to see live metrics.</p>}
       <h4 className="mt-3 text-sm font-semibold">Population distribution (alive)</h4>
-      <ul className="text-sm">{Object.entries(bySpecies).map(([s, n]) => <li key={s} className="capitalize">{s}: {n}</li>)}</ul>
+      {Object.keys(bySpecies).length > 0
+        ? <ul className="text-sm">{Object.entries(bySpecies).map(([s, n]) => <li key={s} className="capitalize">{s}: {n}</li>)}</ul>
+        : <p className="text-sm text-gray-400">No living organisms loaded yet.</p>}
       <h4 className="mt-3 text-sm font-semibold">Behaviour mix</h4>
-      <ul className="text-sm">{Object.entries(byBehavior).map(([b, n]) => <li key={b}>{b}: {n}</li>)}</ul>
-      {drought && (
+      {Object.keys(byBehavior).length > 0
+        ? <ul className="text-sm">{Object.entries(byBehavior).map(([b, n]) => <li key={b}>{b}: {n}</li>)}</ul>
+        : <p className="text-sm text-gray-400">—</p>}
+      {drought && droughtLine && (
         <div className="mt-3 rounded bg-graphite-900 p-2 text-xs">
           <h4 className="text-sm font-semibold text-amber-300">Drought experiment — measured shifts (baseline → drought)</h4>
-          <p>Alive {String(drought.baseline.alive)} → {String(drought.drought.alive)} · Hydration {String(drought.baseline.avg_hydration)} → {String(drought.drought.avg_hydration)} · Hunger {String(drought.baseline.avg_hunger)} → {String(drought.drought.avg_hunger)} · Stress {String(drought.baseline.avg_stress)} → {String(drought.drought.avg_stress)}</p>
-          <p>Competition {String(drought.baseline.competition_events)} → {String(drought.drought.competition_events)} (Δ {String(drought.shifts.competition_events)}) · Water-zone occupancy {String(drought.baseline.water_zone_occupancy)} → {String(drought.drought.water_zone_occupancy)}</p>
+          <p>{droughtLine}</p>
         </div>
       )}
     </section>

@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import Layout from './components/Layout'
 import Dashboard from './pages/Dashboard'
 import PokemonDatabase from './pages/PokemonDatabase'
@@ -48,6 +48,7 @@ export default function App() {
           <Route path="/population" element={<PopulationLab />} />
           <Route path="/personality" element={<PersonalityLab />} />
           <Route path="/observatory" element={<Observatory />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>
     </BrowserRouter>

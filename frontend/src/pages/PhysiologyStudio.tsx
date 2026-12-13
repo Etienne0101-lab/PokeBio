@@ -28,7 +28,14 @@ export default function PhysiologyStudio() {
                 {UNIT_VARS.filter((k) => phys[k] !== undefined && phys[k] !== null)
                   .map((k) => <StatBar key={k} label={titleCase(k)} value={phys[k]} />)}
               </div>
-              <KeyVals data={phys} keys={['temperature_c', 'specialized_reserve_name']} />
+              {UNIT_VARS.every((k) => phys[k] === undefined || phys[k] === null) && (
+                <p className="mt-2 text-sm text-gray-500">No physiological state variables in this profile.</p>
+              )}
+              {/* specialized_reserve_name is null for most species — omit rather than show a dash row. */}
+              <KeyVals data={Object.fromEntries(
+                ['temperature_c', 'specialized_reserve_name']
+                  .filter((k) => phys[k] !== undefined && phys[k] !== null)
+                  .map((k) => [k, phys[k]]))} />
             </Card>
             <div className="grid min-w-0 content-start gap-4">
               <Card title="Physiology parameters">

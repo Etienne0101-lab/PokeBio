@@ -15,12 +15,31 @@ const NAV = [
   ['/observatory', 'Communication Observatory'],
 ]
 
+/** Stamp of the JS bundle actually loaded (hashed filename), so a
+ *  stale phone tab/cache is visible at a glance: compare with the
+ *  latest deployed bundle name. Dev server serves /src/main.tsx. */
+function buildStamp(): string {
+  if (typeof document === 'undefined') return 'dev'
+  const src = document
+    .querySelector('script[src*="/assets/"]')
+    ?.getAttribute('src') ?? ''
+  const name = src.split('/').pop() ?? ''
+  return name.replace(/^index-/, '').replace(/\.js$/, '') || 'dev'
+}
+
 export default function Layout() {
   const { pathname } = useLocation()
   const { backendOnline } = useStore()
   const [menuOpen, setMenuOpen] = useState(false)
   // Close the phone menu on navigation.
   useEffect(() => { setMenuOpen(false) }, [pathname])
+  useEffect(() => {
+    if (!menuOpen) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenuOpen(false) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [menuOpen])
+  const [stamp] = useState(buildStamp)
   const currentLabel = NAV.find(([to]) => to === pathname)?.[1] ?? 'PokeBio'
   const backendText = backendOnline === null ? 'checking…'
     : backendOnline ? 'online' : 'offline (PokéAPI fallback)'
@@ -29,6 +48,7 @@ export default function Layout() {
 
   const navLinks = (onNavigate?: () => void) => NAV.map(([to, label]) => (
     <Link key={to} to={to} onClick={onNavigate}
+      aria-current={pathname === to ? 'page' : undefined}
       className={`block rounded px-3 py-2 text-sm ${pathname === to ? 'bg-graphite-700 text-forest-300' : 'text-gray-300 hover:bg-graphite-700'}`}>
       {label}
     </Link>
@@ -60,7 +80,7 @@ export default function Layout() {
             <div className="grid grid-cols-2 gap-1">
               {navLinks(() => setMenuOpen(false))}
             </div>
-            <p className="px-3 pb-1 pt-3 text-xs text-gray-500">Backend: {backendText}</p>
+            <p className="px-3 pb-1 pt-3 text-xs text-gray-500">Backend: {backendText} · build {stamp}</p>
           </nav>
         )}
       </header>
@@ -74,6 +94,7 @@ export default function Layout() {
         <p className="mt-1 text-xs text-gray-500">Physiology drives behavior. Behavior drives interactions.</p>
         <nav className="mt-6 space-y-1">{navLinks()}</nav>
         <p className="mt-6 text-xs text-gray-500">Backend: {backendText}</p>
+        <p className="mt-1 text-xs text-gray-600" title="Loaded JS bundle — if this does not match the latest deploy, hard-refresh">build {stamp}</p>
       </aside>
 
       <main className="min-w-0 flex-1 overflow-auto"><Outlet /></main>

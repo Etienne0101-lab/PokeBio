@@ -30,7 +30,16 @@ export default function BehaviorStudio() {
                     <StatBar key={k} label={titleCase(k)} value={v} />
                   ))}
                 </div>
-                {profile.social_model && <KeyVals data={profile.social_model} />}
+                {Object.keys(personality).length === 0 && (
+                  <p className="mt-2 text-sm text-gray-500">No personality parameters in this profile.</p>
+                )}
+                {profile.social_model && (
+                  <KeyVals data={{
+                    ...profile.social_model,
+                    ...(profile.social_model.grouping
+                      ? { grouping: titleCase(profile.social_model.grouping) } : {}),
+                  }} />
+                )}
               </Card>
               <Card title={`Utility rules (${rules.length})`}>
                 {rules.length === 0
@@ -44,7 +53,7 @@ export default function BehaviorStudio() {
                             <span className="font-normal text-gray-500"> · trigger: {fmtVal(r.trigger)}</span>
                           </p>
                           <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
-                            {(['physiological_need', 'relevance', 'opportunity', 'preference', 'cost', 'risk'] as const)
+                            {(['physiological_need', 'relevance', 'opportunity', 'preference', 'context_modifier', 'cost', 'risk'] as const)
                               .filter((k) => typeof r[k] === 'number')
                               .map((k) => <StatBar key={k} label={titleCase(k)} value={r[k]} />)}
                           </div>

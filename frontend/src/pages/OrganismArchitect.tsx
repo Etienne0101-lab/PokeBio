@@ -19,7 +19,14 @@ export default function OrganismArchitect() {
   const generate = () => {
     setBusy(true); setNotice(null)
     api.generateOrganism(selectedPokemon)
-      .then(() => { setNotice(`Profile generated/refreshed for ${titleCase(selectedPokemon)}.`); reload() })
+      // Backend generate returns the existing profile unchanged when
+      // one already exists — say so instead of claiming a refresh.
+      .then((p: { version?: number }) => {
+        setNotice(`Profile ready for ${titleCase(selectedPokemon)}` +
+          (p?.version ? ` (v${p.version})` : '') +
+          '. Existing profiles are returned unchanged by the backend.')
+        reload()
+      })
       .catch((e) => setNotice(`Generation failed: ${String(e)}`))
       .finally(() => setBusy(false))
   }
@@ -47,10 +54,19 @@ export default function OrganismArchitect() {
             <Card title="Canonical base stats"><BaseStats profile={profile} /></Card>
             <Card title="Validation"><ValidationScores validation={profile.validation} /></Card>
             <Card title="Ecology & morphology">
-              <KeyVals data={{ ...(profile.ecology ?? {}), ...(profile.morphology ?? {}) }} />
+              <KeyVals data={{
+                ...(profile.ecology ?? {}),
+                ...(profile.morphology ?? {}),
+                evolution_chain: Array.isArray(profile.ecology?.evolution_chain) &&
+                  profile.ecology.evolution_chain.length
+                  ? profile.ecology.evolution_chain.map(titleCase).join(' → ')
+                  : 'none recorded',
+              }} />
             </Card>
             <Card title="Habitat">
-              <KeyVals data={profile.habitat}
+              <KeyVals data={profile.habitat
+                ? { ...profile.habitat, biome: titleCase(profile.habitat.biome) }
+                : profile.habitat}
                 keys={['name', 'biome', 'temperature_c', 'humidity', 'light_level',
                        'water_available', 'food_available', 'vegetation_density']} />
             </Card>

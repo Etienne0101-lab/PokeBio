@@ -2,7 +2,7 @@
 // selected organism: hypotheses with mechanisms/evidence, analogue
 // cards, contradiction check. Provider is local structured reasoning
 // unless a live LLM is configured (labelled honestly from /ai/status).
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api'
 import { useStore } from '../store/useStore'
 import {
@@ -18,12 +18,16 @@ export default function AIResearchAssistant() {
   const [busy, setBusy] = useState(false)
   const [runError, setRunError] = useState<string | null>(null)
 
+  // Sequence guard: a slow interpretation for a previous species
+  // must not land under the new selection.
+  const seq = useRef(0)
   const run = useCallback((species: string) => {
+    const mine = ++seq.current
     setBusy(true); setRunError(null)
     api.aiInterpret(species)
-      .then((d: AnyObj) => setResult(d))
-      .catch((e) => { setResult(null); setRunError(`Interpretation failed: ${String(e)}`) })
-      .finally(() => setBusy(false))
+      .then((d: AnyObj) => { if (seq.current === mine) setResult(d) })
+      .catch((e) => { if (seq.current === mine) { setResult(null); setRunError(`Interpretation failed: ${String(e)}`) } })
+      .finally(() => { if (seq.current === mine) setBusy(false) })
   }, [])
 
   // Re-run whenever the selection changes so results always match it.
@@ -62,6 +66,7 @@ export default function AIResearchAssistant() {
         )}
       </div>
       {runError && <p className="mt-3 break-words rounded border border-red-900 bg-red-950/40 p-3 text-sm text-red-300">{runError}</p>}
+      {busy && <p className="mt-3 text-sm text-gray-500">Reasoning about {titleCase(selectedPokemon)}…</p>}
 
       {result && !busy && (
         <div className="mt-5 grid min-w-0 gap-4">

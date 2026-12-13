@@ -11,7 +11,9 @@ async function fetchJson(url: string) {
 }
 
 export const api = {
-  health: () => fetchJson('/health'),
+  // Derive from API_BASE so health works when the API is hosted on
+  // another origin (VITE_API_BASE set); '/api/v1' -> '/health'.
+  health: () => fetchJson(`${API_BASE.replace(/\/api\/v1$/, '')}/health`),
   listOrganisms: () => fetchJson(`${API_BASE}/organisms`),
   getOrganism: (name: string) => fetchJson(`${API_BASE}/organisms/${name}`),
   generateOrganism: (pokemon: string) =>
@@ -33,7 +35,7 @@ export const api = {
     fetch(`${API_BASE}/simulations`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ population, steps, seed }),
-    }).then((r) => r.json()),
+    }).then(async (r) => { if (!r.ok) throw new Error(await r.text()); return r.json() }),
   exportOrganism: async (pokemon: string) => {
     const job = await fetch(`${API_BASE}/exports/organism`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -58,15 +60,15 @@ export const api = {
   generateWorld: (prompt: string, settings: Record<string, unknown> = {}) =>
     fetch(`${API_BASE}/worldforge/generate`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ prompt, settings }),
+      body: JSON.stringify({ prompt, settings, provider: settings.provider }),
     }).then(async (r) => { if (!r.ok) throw new Error(await r.text()); return r.json() }),
   analyzeWorld: (id: string) =>
-    fetch(`${API_BASE}/worldforge/worlds/${id}/analyze`, { method: 'POST' }).then((r) => r.json()),
+    fetch(`${API_BASE}/worldforge/worlds/${id}/analyze`, { method: 'POST' }).then(async (r) => { if (!r.ok) throw new Error(`${r.status} ${await r.text()}`); return r.json() }),
   populateWorld: (id: string, population: Record<string, number>) =>
     fetch(`${API_BASE}/worldforge/worlds/${id}/populate`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ population }),
-    }).then((r) => r.json()),
+    }).then(async (r) => { if (!r.ok) throw new Error(`${r.status} ${await r.text()}`); return r.json() }),
   simulateWorld: (id: string, population: Record<string, number>, steps = 100, seed = 42, drought = 0) =>
     fetch(`${API_BASE}/worldforge/worlds/${id}/simulate`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -101,7 +103,7 @@ export const api = {
     fetch(`${API_BASE}/worldforge/worlds/${id}/experiments/drought`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ population, steps, seed }),
-    }).then((r) => r.json()),
+    }).then(async (r) => { if (!r.ok) throw new Error(`${r.status} ${await r.text()}`); return r.json() }),
   worldFields: (id: string, x = 0, z = 0) =>
     fetchJson(`${API_BASE}/worldforge/worlds/${id}/fields?x=${x}&z=${z}`),
   aiInterpret: (pokemon: string) =>
@@ -124,7 +126,7 @@ export const api = {
     fetch(`${API_BASE}/autopoiesis/organisms/${id}/tick`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ steps, ...(physiology ? { physiology } : {}) }),
-    }).then((r) => r.json()),
+    }).then(async (r) => { if (!r.ok) throw new Error(`${r.status} ${await r.text()}`); return r.json() }),
   proposeMutation: (id: string, source: 'rule_based' | 'ai' = 'rule_based') =>
     fetch(`${API_BASE}/autopoiesis/organisms/${id}/mutations/propose`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -134,22 +136,22 @@ export const api = {
     fetch(`${API_BASE}/autopoiesis/organisms/${id}/mutations/${mutationId}/evaluate`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ steps, seed }),
-    }).then((r) => r.json()),
+    }).then(async (r) => { if (!r.ok) throw new Error(`${r.status} ${await r.text()}`); return r.json() }),
   getLineage: (id: string) => fetchJson(`${API_BASE}/autopoiesis/organisms/${id}/lineage`),
   reproduceOrganism: (id: string) =>
-    fetch(`${API_BASE}/autopoiesis/organisms/${id}/reproduce`, { method: 'POST' }).then((r) => r.json()),
+    fetch(`${API_BASE}/autopoiesis/organisms/${id}/reproduce`, { method: 'POST' }).then(async (r) => { if (!r.ok) throw new Error(`${r.status} ${await r.text()}`); return r.json() }),
   setDormancy: (id: string, action: 'enter' | 'exit') =>
     fetch(`${API_BASE}/autopoiesis/organisms/${id}/dormancy`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action }),
-    }).then((r) => r.json()),
+    }).then(async (r) => { if (!r.ok) throw new Error(`${r.status} ${await r.text()}`); return r.json() }),
   recycleOrganism: (id: string) =>
-    fetch(`${API_BASE}/autopoiesis/organisms/${id}/recycle`, { method: 'POST' }).then((r) => r.json()),
+    fetch(`${API_BASE}/autopoiesis/organisms/${id}/recycle`, { method: 'POST' }).then(async (r) => { if (!r.ok) throw new Error(`${r.status} ${await r.text()}`); return r.json() }),
   rollbackMutation: (id: string, mutationId: string) =>
     fetch(`${API_BASE}/autopoiesis/organisms/${id}/lineage/rollback`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ mutation_id: mutationId }),
-    }).then((r) => r.json()),
+    }).then(async (r) => { if (!r.ok) throw new Error(`${r.status} ${await r.text()}`); return r.json() }),
   runAutopoieticForest: (steps = 120, seed = 42) =>
     fetch(`${API_BASE}/autopoiesis/simulations/living-forest`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -176,7 +178,7 @@ export const api = {
     fetch(`${API_BASE}/evolution/offspring/${id}/advance`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ steps }),
-    }).then((r) => r.json()),
+    }).then(async (r) => { if (!r.ok) throw new Error(`${r.status} ${await r.text()}`); return r.json() }),
   evolutionParentalCare: (id: string) => fetchJson(`${API_BASE}/evolution/parental-care/${id}`),
   runEvolutionForest: (steps = 200, seed = 42) =>
     fetch(`${API_BASE}/evolution/simulations/living-forest`, {

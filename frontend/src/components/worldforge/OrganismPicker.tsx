@@ -12,13 +12,15 @@ import {
 } from '../../lib/organismSelection'
 
 export function OrganismPicker({ agents, selectedIds, selectionLabel,
-  onChange, focusedId }: {
+  onChange, focusedId, renderCap }: {
   agents: WorldAgentState[]
   selectedIds: Set<string>
   selectionLabel: string
   onChange: (ids: string[], label: string) => void
   /** Currently inspected organism (family preset anchor). */
   focusedId?: string | null
+  /** Hard renderer cap; stated when the selection exceeds it. */
+  renderCap?: number
 }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -27,6 +29,7 @@ export function OrganismPicker({ agents, selectedIds, selectionLabel,
   const [groups, setGroups] = useState<SocialGroupOption[] | null>(null)
   const [busy, setBusy] = useState('')
   const [note, setNote] = useState('')
+  const [groupChoice, setGroupChoice] = useState('')
 
   const alive = useMemo(() => aliveAgents(agents), [agents])
   const species = useMemo(
@@ -61,16 +64,14 @@ export function OrganismPicker({ agents, selectedIds, selectionLabel,
     const fetched = await fetchSocialGroups()
     setGroups(fetched)
     setBusy('')
-    if (!fetched.length) {
-      setNote('No social groups reported by the backend yet.')
-    }
+    setNote(fetched.length ? '' : 'No social groups reported by the backend yet.')
   }
 
   async function loadHubs() {
     setBusy('hubs')
     const ids = await fetchHubIds(agents)
     setBusy('')
-    if (ids.length) onChange(ids, 'Most connected hubs')
+    if (ids.length) { setNote(''); onChange(ids, 'Most connected hubs') }
     else setNote('Relationship network unavailable — hubs preset skipped.')
   }
 
@@ -94,9 +95,11 @@ export function OrganismPicker({ agents, selectedIds, selectionLabel,
         </span>
         <span className={`text-xs ${overBudget ? 'text-amber-300' : 'text-gray-500'}`}>
           Render budget ~{RENDER_BUDGET}
-          {overDensity
-            ? ' — above comfortable density: expect crowding and slower frames on phones; nothing is silently dropped.'
-            : overBudget ? ' — above budget, may slow phones.' : ''}
+          {renderCap !== undefined && selectedIds.size > renderCap
+            ? ` — renderers cap at ${renderCap}, so ${selectedIds.size - renderCap} selected will not be drawn; narrow the selection to choose which.`
+            : overDensity
+              ? ' — above comfortable density: expect crowding and slower frames on phones.'
+              : overBudget ? ' — above budget, may slow phones.' : ''}
         </span>
       </div>
 
@@ -141,8 +144,9 @@ export function OrganismPicker({ agents, selectedIds, selectionLabel,
               Social group
               <select
                 className="ml-2 max-w-full rounded bg-graphite-700 px-2 py-1 text-xs text-gray-200"
-                defaultValue=""
+                value={groupChoice}
                 onChange={(e) => {
+                  setGroupChoice(e.target.value)
                   const group = groups.find((g) => g.id === e.target.value)
                   if (group) {
                     const aliveIds = new Set(alive.map((a) => a.id))
@@ -214,10 +218,10 @@ export function OrganismPicker({ agents, selectedIds, selectionLabel,
                     <span className="capitalize">{a.species}</span>
                     {' '}<span className="text-gray-500">{a.id}</span>
                   </span>
-                  <span className="ml-auto shrink-0 text-xs text-gray-500">
+                  <span className="ml-auto min-w-0 truncate text-xs text-gray-500">
                     {a.compartment_id ?? '—'}
                     {a.sleep_state ? ` · ${a.sleep_state}` : ''}
-                    {a.behavior ? ` · ${a.behavior}` : ''}
+                    {a.behavior ? <span className="hidden sm:inline">{` · ${a.behavior}`}</span> : ''}
                   </span>
                 </label>
               </li>

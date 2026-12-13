@@ -35,6 +35,14 @@ export default function HabitatBuilder() {
 
   const create = () => {
     if (!name.trim()) { setNotice('Give the habitat a name first.'); return }
+    // Backend stores habitats by id in one dict: reusing a preset's
+    // name/id (e.g. "Desert") would silently overwrite that preset.
+    const newId = name.trim().toLowerCase().replace(/\s+/g, '_')
+    if ((habitats ?? []).some((h) => h.id === newId ||
+        String(h.name ?? '').toLowerCase() === name.trim().toLowerCase())) {
+      setNotice(`A habitat named “${name.trim()}” already exists — pick a different name so it is not overwritten.`)
+      return
+    }
     setBusy(true); setNotice(null)
     api.createHabitat({
       name: name.trim(), biome: name.trim().toLowerCase().replace(/\s+/g, '_'),
@@ -61,6 +69,9 @@ export default function HabitatBuilder() {
         </p>
       )}
       <LoadError loading={loading} error={error} what="habitats" />
+      {habitats && habitats.length === 0 && !loading && (
+        <p className="mt-4 text-sm text-gray-500">No habitats reported by the backend yet — create one below.</p>
+      )}
       {habitats && (
         <div className="mt-5 grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {habitats.map((h) => (
@@ -68,6 +79,7 @@ export default function HabitatBuilder() {
               <p className="mt-1 text-sm text-gray-400">
                 {fmtVal(h.temperature_c)}°C · biome {titleCase(h.biome)}
               </p>
+              {h.description && <p className="mt-1 break-words text-sm text-gray-500">{h.description}</p>}
               <div className="mt-2 grid gap-1.5">
                 {UNIT_FIELDS.filter((k) => typeof h[k] === 'number')
                   .map((k) => <StatBar key={k} label={titleCase(k)} value={h[k]} />)}
