@@ -31,6 +31,15 @@ import {
   normalizeOrganismSocial, normalizeRepertoire, pretty,
   type OrganismSocial, type RepertoireSignal,
 } from '../../lib/social'
+import {
+  biomeForSpecies, fetchCompartments, formatCost, prettyBiome,
+  requestCompartment, GENERATION_MINUTES,
+  type CompartmentEntry,
+} from '../../lib/environmentAssets'
+import {
+  AmbientParticles, ContactShadow, MeshedGround, PanoramaSky,
+  biomeEnv, groundHeightAt, groundNormalAt,
+} from './viewerEnvironment'
 
 export interface Organism3DViewerProps {
   species: string
@@ -84,11 +93,12 @@ function Controls({ autoRotate, targetY }: { autoRotate: boolean; targetY: numbe
 
 /** In-place locomotion demo: walk/run/swim/fly circle the disc,
  *  heading tangent; flyers hover, swimmers bob, climbers rise. */
-function Rig({ drive, action, family, speed }: {
+function Rig({ drive, action, family, speed, biome }: {
   drive: OrganismDrive
   action: SemanticState
   family: string
   speed: number
+  biome: string
 }) {
   const angle = useRef(0)
   useFrame((_, dt) => {
@@ -100,7 +110,11 @@ function Rig({ drive, action, family, speed }: {
     if (moving) angle.current += omega * step
     const a = angle.current
     const t = performance.now() / 1000
-    drive.position = [Math.cos(a) * radius, 0, Math.sin(a) * radius]
+    const px = Math.cos(a) * radius, pz = Math.sin(a) * radius
+    // Feet rest on the meshed ground; same sampler feeds foot IK.
+    drive.position = [px, groundHeightAt(biome, px, pz), pz]
+    drive.surfaceNormal = groundNormalAt(biome, px, pz)
+    drive.terrainHeightAt = (x, z) => groundHeightAt(biome, x, z)
     drive.heading = moving ? -a : Math.sin(t * 0.3) * 0.4
     drive.velocity = action === 'run' ? 4.5 : moving ? 1.8 : 0
     drive.semanticState = action
@@ -160,6 +174,14 @@ export default function Organism3DViewer(props: Organism3DViewerProps) {
     secondary: 0.85, fidelity: 0,
     onRigMapped: (r) => setRig(r),
   }).current
+  const [envMode, setEnvMode] = useState<'panorama' | 'studio'>('panorama')
+  const [softPano, setSoftPano] = useState(false)
+  const [particles, setParticles] = useState(true)
+  const [biomePick, setBiomePick] = useState<string | null>(null)
+  const [entries, setEntries] = useState<CompartmentEntry[]>([])
+  const [panoFailed, setPanoFailed] = useState(false)
+  const [genArm, setGenArm] = useState(false)
+  const [genMsg, setGenMsg] = useState<string | null>(null)
   const [manifest, setManifest] = useState<ModelManifest | null>(null)
   const [signal, setSignal] = useState<RepertoireSignal | null>(null)
   const [social, setSocial] = useState<OrganismSocial | null>(null)
@@ -235,6 +257,23 @@ export default function Organism3DViewer(props: Organism3DViewerProps) {
   }, [])
   useEffect(() => () => window.clearTimeout(reactionTimer.current), [])
 
+  const biome = biomePick ?? biomeForSpecies(species)
+  const biomeEntry = entries.find((e) => e.biome === biome)
+  const grasslandEntry = entries.find((e) => e.biome === 'grassland')
+  const ownPano = biomeEntry?.status === 'live'
+    ? biomeEntry.panoramaUrl : null
+  const panoUrl = ownPano ?? grasslandEntry?.panoramaUrl
+    ?? '/api/v1/worldforge/generated/worlds/hw-24dbc464315e/assets/panorama.png'
+  const panoIsStandIn = !ownPano
+  const env = biomeEnv(biome)
+  useEffect(() => {
+    let cancelled = false
+    fetchCompartments()
+      .then((snap) => { if (!cancelled) setEntries(snap.entries) })
+      .catch(() => { /* labelled fallback panorama URL above */ })
+    return () => { cancelled = true }
+  }, [])
+  useEffect(() => { setGenArm(false); setGenMsg(null) }, [biome])
   const family = manifest?.locomotion_family ?? 'bipedal'
   const displayH = manifest ? displayHeightM(manifest) : 2.2
   const baseState: SemanticState = clipState
@@ -307,7 +346,12 @@ export default function Organism3DViewer(props: Organism3DViewerProps) {
         <span className="text-xs text-gray-500">
           drag to orbit · pinch/scroll to zoom · tap the Pokémon
         </span>
-        <span className="ml-auto flex gap-1.5">
+        <span className="ml-auto flex flex-wrap gap-1.5">
+          <button type="button" className={btn(envMode === 'panorama')}
+            onClick={() => setEnvMode(
+              envMode === 'panorama' ? 'studio' : 'panorama')}>
+            {envMode === 'panorama' ? 'Panorama' : 'Studio'}
+          </button>
           <button type="button" className={btn(autoRotate)}
             onClick={() => setAutoRotate((v) => !v)}>Auto-rotate</button>
           <button type="button" className={btn(night)}
@@ -366,23 +410,36 @@ export default function Organism3DViewer(props: Organism3DViewerProps) {
           camera={{ position: [displayH * 2.4, displayH * 1.3, displayH * 2.8], fov: 42 }}
           gl={{ antialias: true, powerPreference: 'low-power' }}
         >
+          {envMode === 'panorama' && !panoFailed && (
+            <PanoramaSky url={panoUrl} night={night} soft={softPano}
+              onError={() => setPanoFailed(true)} />
+          )}
+          {envMode === 'panorama' && (
+            <fog attach="fog"
+              args={[night ? '#1c2a44' : env.fog, 18, 52]} />
+          )}
           <ambientLight intensity={night ? 0.35 : 0.85} />
           <directionalLight
             position={[6, 10, 4]}
             intensity={night ? 0.5 : 1.6}
-            color={night ? '#9fb4dd' : '#fff4e0'} />
+            color={night ? '#9fb4dd' : env.lightTint} />
           <pointLight position={[-6, 4, -4]}
             intensity={night ? 0.7 : 0.35} color={night ? '#7aa2ff' : '#cfe8ff'} />
-          {/* Ground disc + soft shadow catcher */}
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]}>
-            <circleGeometry args={[4.6, 40]} />
-            <meshStandardMaterial color={night ? '#1c2b3a' : '#2e4a38'} />
+          {/* Meshed, textured ground (flat stage, biome relief) */}
+          <MeshedGround biome={biome} night={night} />
+          <mesh rotation={[-Math.PI / 2, 0, 0]}
+            position={[0, groundHeightAt(biome, 0, 4.6) + 0.04, 0]}>
+            <ringGeometry args={[4.55, 4.65, 48]} />
+            <meshBasicMaterial color={night ? '#3d5a80' : '#57a773'}
+              transparent opacity={0.55} />
           </mesh>
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.0, 0]}>
-            <ringGeometry args={[4.55, 4.65, 40]} />
-            <meshBasicMaterial color={night ? '#3d5a80' : '#57a773'} />
-          </mesh>
-          <Rig drive={drive} action={semanticState} family={family} speed={speed} />
+          {particles && envMode === 'panorama' && (
+            <AmbientParticles biome={biome} night={night} />
+          )}
+          <ContactShadow biome={biome}
+            getPosition={() => drive.position} />
+          <Rig drive={drive} action={semanticState} family={family}
+            speed={speed} biome={biome} />
           {reachDemo && <ReachOrb drive={upaasDrive} />}
           <OrganismModel
             key={species}
@@ -397,11 +454,77 @@ export default function Organism3DViewer(props: Organism3DViewerProps) {
           />
           <Controls autoRotate={autoRotate} targetY={displayH * 0.55} />
         </Canvas>
+        {envMode === 'panorama' && (
+          <div className="pointer-events-none absolute inset-0"
+            style={{ background: 'radial-gradient(ellipse at center, transparent 62%, rgba(0,0,0,0.38) 100%)' }} />
+        )}
         {reaction && (
           <div className="pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 rounded-full bg-black/70 px-3 py-1 text-xs font-medium capitalize text-white">
             {species.replace(/-/g, ' ')} {reaction}
           </div>
         )}
+      </div>
+
+      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-gray-400">
+        <span className="font-semibold text-forest-300">Environment</span>
+        <select value={biome} aria-label="Viewer biome"
+          onChange={(e) => setBiomePick(e.target.value)}
+          className="rounded bg-graphite-700 px-1.5 py-1 text-gray-200">
+          {(entries.length
+            ? entries.map((e) => e.biome)
+            : [biome]).map((b) => (
+            <option key={b} value={b}>{prettyBiome(b)}</option>
+          ))}
+        </select>
+        {biomePick && (
+          <button type="button" className={btn(false)}
+            onClick={() => setBiomePick(null)}>
+            Species biome
+          </button>
+        )}
+        <button type="button" className={btn(softPano)}
+          onClick={() => setSoftPano((v) => !v)}>Soft focus</button>
+        <button type="button" className={btn(particles)}
+          onClick={() => setParticles((v) => !v)}>Particles</button>
+        <span className="break-words">
+          {envMode === 'studio'
+            ? 'Studio backdrop · meshed textured ground'
+            : panoFailed
+              ? 'Panorama failed to load — gradient backdrop, meshed ground'
+              : panoIsStandIn
+                ? `HD panorama: grassland stand-in (${prettyBiome(biome)} not generated yet) · meshed ${env.family} ground`
+                : `HD panorama: ${prettyBiome(biome)} (generated) · meshed ${env.family} ground`}
+        </span>
+        {biomeEntry && biomeEntry.status === 'spec_only' && (
+          genArm ? (
+            <>
+              <span className="text-amber-300">
+                Generate {prettyBiome(biome)} HD world?
+                {' '}{formatCost(biomeEntry.estimatedCostUsd ?? 0.59)},
+                ~{GENERATION_MINUTES} min, budget-guarded.
+              </span>
+              <button type="button" className={btn(true)}
+                onClick={() => {
+                  setGenArm(false)
+                  requestCompartment(biome)
+                    .then((e) => setGenMsg(
+                      `Generation requested — status ${e?.status ?? 'queued'}. It will appear here when live.`))
+                    .catch((err) => setGenMsg(
+                      `Request failed: ${String(err).slice(0, 140)}`))
+                }}>
+                Confirm generate
+              </button>
+              <button type="button" className={btn(false)}
+                onClick={() => setGenArm(false)}>Cancel</button>
+            </>
+          ) : (
+            <button type="button" className={btn(false)}
+              onClick={() => setGenArm(true)}>
+              Generate panorama for this biome
+            </button>
+          )
+        )}
+        {genMsg && <span className="break-words text-electric-300">{genMsg}</span>}
       </div>
 
       <div className="mt-2 flex flex-wrap items-center gap-1.5">

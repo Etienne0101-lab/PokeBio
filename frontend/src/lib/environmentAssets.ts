@@ -219,6 +219,11 @@ const SPECIES_BIOME: Record<string, string> = {
   kadabra: 'temperate_forest', alakazam: 'temperate_forest',
 }
 
+/** Species' heuristic home biome (labelled heuristic in UI). */
+export function biomeForSpecies(species: string): string {
+  return SPECIES_BIOME[species.toLowerCase()] ?? 'grassland'
+}
+
 export interface BiomeSuggestion {
   biome: string
   /** Share of alive population whose heuristic niche matches. */
