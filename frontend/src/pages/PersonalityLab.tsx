@@ -13,6 +13,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api } from '../lib/api'
 import SpeciesPicker from '../components/SpeciesPicker'
 import { GEN1_SPECIES, normalizeSpeciesList } from '../lib/species'
+import { fmtVal } from '../components/organismUi'
 import { ChronotypeBadge, SleepStateBadge } from '../components/daynight/badges'
 import { DayNightClock } from '../components/daynight/DayNightClock'
 import {
@@ -545,7 +546,7 @@ export default function PersonalityLab() {
                             updated, core traits unchanged:{' '}
                             {String(enc.experience.traits_unchanged)}
                             {enc.experience.adaptation
-                              ? ` · adaptation: ${JSON.stringify(enc.experience.adaptation)}`
+                              ? ` · adaptation: ${fmtVal(enc.experience.adaptation)}`
                               : ''}
                           </p>
                         )}

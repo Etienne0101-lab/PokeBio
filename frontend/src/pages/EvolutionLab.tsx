@@ -13,6 +13,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
 import SpeciesPicker from '../components/SpeciesPicker'
+import { fmtVal } from '../components/organismUi'
 import { isLaterGeneration, normalizeSpeciesList, useSpeciesList } from '../lib/species'
 
 const STAGES = ['fertilization', 'embryonic', 'incubation', 'hatching', 'juvenile', 'subadult', 'adult', 'senescent']
@@ -204,8 +205,8 @@ export default function EvolutionLab() {
           {bred && (
             <div className="mt-4 space-y-1 text-sm">
               <p className="text-forest-300">Offspring {String(bred.offspring_id)} ({String(bred.sex)}) — embryo, not adult.</p>
-              <p className="text-gray-300">Nest: {JSON.stringify((bred.nest_site as Record<string, unknown>)?.nest_type)} · care level {String(bred.care_level)}</p>
-              <p className="text-gray-300">Predicted ranges: {JSON.stringify(bred.predicted_offspring_ranges)}</p>
+              <p className="text-gray-300">Nest: {fmtVal((bred.nest_site as Record<string, unknown>)?.nest_type)} · care level {String(bred.care_level)}</p>
+              <p className="text-gray-300">Predicted ranges: {fmtVal(bred.predicted_offspring_ranges)}</p>
               <p className="text-gray-400">Inherited temp tolerance: {String((bred.event as Record<string, unknown>)?.details ? ((bred.event as Record<string, unknown>).details as Record<string, unknown>).inherited_temp_tolerance_c : '')} °C</p>
             </div>
           )}
@@ -340,13 +341,13 @@ export default function EvolutionLab() {
             </div>
             <p className="mt-2 text-xs text-gray-400">
               Pre-evolution: {String((chainStages.stage as Record<string, unknown>).pre_evolution ?? 'none')} ·
-              evolves to: {JSON.stringify((chainStages.stage as Record<string, unknown>).evolves_to)} ·
-              restrictions: {JSON.stringify((chainStages.stage as Record<string, unknown>).restrictions)}
+              evolves to: {fmtVal((chainStages.stage as Record<string, unknown>).evolves_to)} ·
+              restrictions: {fmtVal((chainStages.stage as Record<string, unknown>).restrictions)}
             </p>
             {((chain as Record<string, unknown> | null)?.root as Record<string, unknown> | undefined) && (
               <div className="mt-2 text-xs text-gray-400">
                 <p className="font-semibold text-gray-300">Trigger details (canonical):</p>
-                {JSON.stringify((chain as Record<string, unknown>).root, null, 0).length > 0 && (
+                {(chain as Record<string, unknown>).root != null && (
                   <ChainTree node={(chain as Record<string, unknown>).root as Record<string, unknown>} depth={0} />
                 )}
               </div>
@@ -358,7 +359,7 @@ export default function EvolutionLab() {
             <p>Eligible: <span className={elig.eligible ? 'text-forest-300' : 'text-red-300'}>{String(elig.eligible)}</span>
               {elig.target_species ? ` → ${String(elig.target_species)}` : ''}</p>
             {((elig.reasons as string[]) || []).map((r, i) => <p key={i} className="text-gray-300">· {r}</p>)}
-            {elig.trigger ? <p className="text-xs text-gray-400">Trigger: {JSON.stringify(elig.trigger)}</p> : null}
+            {elig.trigger ? <p className="text-xs text-gray-400">Trigger: {fmtVal(elig.trigger)}</p> : null}
           </div>
         )}
         {evolved && (

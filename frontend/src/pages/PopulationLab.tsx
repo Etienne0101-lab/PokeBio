@@ -13,6 +13,7 @@ import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
 import SpeciesPicker from '../components/SpeciesPicker'
 import { useSpeciesList } from '../lib/species'
+import { fmtVal } from '../components/organismUi'
 
 const LOCI = ['THERM', 'SIZE', 'METAB', 'SPEED', 'HYDRO', 'RECOV', 'BOLD', 'SOC']
 
@@ -153,7 +154,7 @@ export default function PopulationLab() {
         {run && (
           <p className="mt-3 text-xs text-gray-400">
             Run {run.run_id} · {run.steps_run} steps · max generation {run.max_generation} · {run.births_total} sexual births ·
-            census {JSON.stringify(run.final_census)} · pairings {run.behavior?.pairings} · hatchings {run.behavior?.hatchings} ·
+            census {fmtVal(run.final_census)} · pairings {run.behavior?.pairings} · hatchings {run.behavior?.hatchings} ·
             care feedings {run.behavior?.care_feedings} · variants introduced {run.variants_introduced?.length ?? 0} ·
             bottlenecks {run.bottlenecks?.length ?? 0} · migration events {run.migration?.total_events ?? 0}
           </p>

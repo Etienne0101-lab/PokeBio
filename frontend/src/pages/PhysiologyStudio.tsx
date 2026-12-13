@@ -1,22 +1,59 @@
-import { useEffect, useState } from 'react'
-import { api } from '../lib/api'
+// Physiology Studio — live physiological variables, parameters and
+// specialized organs from the selected organism's profile.
 import { useStore } from '../store/useStore'
+import {
+  Card, KeyVals, LoadError, OrganismHeader, PageShell, RawData,
+  SpeciesSelect, StatBar, fmtVal, titleCase, useOrganism, type AnyObj,
+} from '../components/organismUi'
+
+const UNIT_VARS = ['energy', 'hunger', 'hydration', 'fatigue', 'stress', 'injury',
+  'thermal_stress', 'social_need', 'reproductive_drive', 'specialized_reserve', 'electrical_reserve']
 
 export default function PhysiologyStudio() {
   const { selectedPokemon } = useStore()
-  const [data, setData] = useState<unknown>(null)
-  const [error, setError] = useState<string | null>(null)
-  useEffect(() => {
-    api.listOrganisms().then(setData).catch((e) => setError(String(e)))
-  }, [])
+  const { profile, loading, error } = useOrganism(selectedPokemon)
+  const phys: AnyObj = profile?.physiology ?? {}
+  const organs: AnyObj[] = Array.isArray(profile?.specialized_organs) ? profile.specialized_organs : []
   return (
-    <div className="p-6">
-      <h1 className="text-2xl font-bold text-forest-300">Physiology Studio</h1>
-      <p className="mt-2 text-gray-400">Live physiological variables, specialized organ modules and energy-flow graphs.</p>
-      <p className="mt-4 text-sm text-gray-500">Selected organism: <span className="text-electric-400">{selectedPokemon}</span></p>
-      {error ? <p className="mt-4 text-sm text-red-400">Backend unreachable. The studio falls back to live PokéAPI for canonical data.</p>
-       : data ? <pre className="mt-4 overflow-auto rounded bg-graphite-800 p-4 text-xs">{JSON.stringify(data, null, 2).slice(0, 2000)}</pre>
-       : <p className="mt-4 text-sm text-gray-500">Loading from backend…</p>}
-    </div>
+    <PageShell title="Physiology Studio"
+      blurb="Physiological variables, specialized organ modules and energy parameters for the selected organism.">
+      <SpeciesSelect />
+      <LoadError loading={loading} error={error} what="organism profile" />
+      {profile && (
+        <>
+          <OrganismHeader profile={profile} />
+          <div className="mt-5 grid min-w-0 gap-4 lg:grid-cols-2">
+            <Card title="Physiological state">
+              <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                {UNIT_VARS.filter((k) => phys[k] !== undefined && phys[k] !== null)
+                  .map((k) => <StatBar key={k} label={titleCase(k)} value={phys[k]} />)}
+              </div>
+              <KeyVals data={phys} keys={['temperature_c', 'specialized_reserve_name']} />
+            </Card>
+            <div className="grid min-w-0 content-start gap-4">
+              <Card title="Physiology parameters">
+                <KeyVals data={profile.physiology_params} />
+              </Card>
+              <Card title={`Specialized organs (${organs.length})`}>
+                {organs.length === 0
+                  ? <p className="mt-2 text-sm text-gray-500">No specialized organs modelled for this species.</p>
+                  : organs.map((o, i) => (
+                    <div key={i} className="mt-2 min-w-0 rounded border border-graphite-700 bg-graphite-900/50 p-3">
+                      <p className="break-words font-medium capitalize text-gray-100">{titleCase(o.name)}</p>
+                      {o.description && <p className="mt-1 break-words text-sm text-gray-400">{o.description}</p>}
+                      <p className="mt-1 break-words text-xs text-gray-500">
+                        {fmtVal(o.classification)} · capacity {fmtVal(o.capacity)} ·
+                        recharge {fmtVal(o.recharge_rate)} · cost/use {fmtVal(o.energy_cost_per_use)}
+                      </p>
+                    </div>
+                  ))}
+              </Card>
+            </div>
+          </div>
+          <RawData data={{ physiology: phys, physiology_params: profile.physiology_params }}
+            label="Raw physiology (JSON)" />
+        </>
+      )}
+    </PageShell>
   )
 }

@@ -24,9 +24,10 @@ export const api = {
     fetch(`${API_BASE}/analogues/discover`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ pokemon, characteristics }),
-    }).then((r) => r.json()),
+    }).then(async (r) => { if (!r.ok) throw new Error(await r.text()); return r.json() }),
   validateOrganism: (name: string) =>
-    fetch(`${API_BASE}/organisms/${name}/validate`, { method: 'POST' }).then((r) => r.json()),
+    fetch(`${API_BASE}/organisms/${name}/validate`, { method: 'POST' })
+      .then(async (r) => { if (!r.ok) throw new Error(await r.text()); return r.json() }),
   listHabitats: () => fetchJson(`${API_BASE}/habitats`),
   runSimulation: (population: Record<string, number>, steps = 100, seed = 42) =>
     fetch(`${API_BASE}/simulations`, {
@@ -37,8 +38,9 @@ export const api = {
     const job = await fetch(`${API_BASE}/exports/organism`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ pokemon }),
-    }).then((r) => r.json())
+    }).then(async (r) => { if (!r.ok) throw new Error(await r.text()); return r.json() })
     const res = await fetch(`${API_BASE}/exports/${job.job_id}`)
+    if (!res.ok) throw new Error(`export download failed: ${res.status}`)
     const blob = await res.blob()
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
@@ -106,7 +108,7 @@ export const api = {
     fetch(`${API_BASE}/ai/interpret`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ pokemon }),
-    }).then((r) => r.json()),
+    }).then(async (r) => { if (!r.ok) throw new Error(await r.text()); return r.json() }),
   // Autopoiesis v1.1 — native autonomous behavioral manifestation.
   // Lifecycle phases emerge from physiology guards; mutations are
   // validated data evaluated in shadow sims; lineage is versioned.
@@ -297,6 +299,16 @@ export const api = {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ limit, offset }),
     }).then(async (r) => { if (!r.ok) throw new Error(await r.text()); return r.json() }),
+  organismVersions: (name: string) => fetchJson(`${API_BASE}/organisms/${name}/versions`),
+  cloneOrganism: (name: string) =>
+    fetch(`${API_BASE}/organisms/${name}/clone`, { method: 'POST' })
+      .then(async (r) => { if (!r.ok) throw new Error(await r.text()); return r.json() }),
+  createHabitat: (payload: Record<string, unknown>) =>
+    fetch(`${API_BASE}/habitats`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }).then(async (r) => { if (!r.ok) throw new Error(await r.text()); return r.json() }),
+  biologyOrganisms: () => fetchJson(`${API_BASE}/biology/organisms`),
   // Direct PokéAPI fallback (canonical data only).
   pokeapiSpecies: (name: string) => fetchJson(`${POKEAPI}/pokemon/${name}`),
   pokeapiList: (limit = 151) => fetchJson(`${POKEAPI}/pokemon?limit=${limit}`),

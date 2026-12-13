@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
 import SpeciesPicker from '../components/SpeciesPicker'
 import { useSpeciesList } from '../lib/species'
+import { RawData, fmtVal } from '../components/organismUi'
 
 const PHASES = ['initialize', 'grow', 'mature', 'mutate', 'reproduce', 'dormancy', 'recycle']
 
@@ -200,9 +201,10 @@ export default function AutopoiesisStudio() {
               className="rounded bg-electric-600 px-3 py-1 text-sm hover:bg-electric-500 disabled:opacity-50">Evaluate in shadow sim</button>
           </div>
           {proposal && (
-            <pre className="mt-3 overflow-auto rounded bg-graphite-900 p-3 text-xs text-gray-300">
-              {JSON.stringify(proposal, null, 2)}
-            </pre>
+            <div className="mt-3 min-w-0 rounded bg-graphite-900 p-3 text-xs text-gray-300">
+              <p className="break-words">{fmtVal(proposal)}</p>
+              <RawData data={proposal} label="Raw proposal patch (JSON)" />
+            </div>
           )}
           {verdict && (
             <div className="mt-3 rounded bg-graphite-900 p-3 text-xs text-gray-300">
@@ -211,8 +213,8 @@ export default function AutopoiesisStudio() {
                 {String((verdict as { reason?: string }).reason ?? '')}
               </p>
               <p className="mt-1">Fitness delta: {String((verdict as { fitness_delta?: number }).fitness_delta ?? '')}</p>
-              <p>Control: {JSON.stringify((verdict as { control?: unknown }).control)}</p>
-              <p>Mutant: {JSON.stringify((verdict as { mutant?: unknown }).mutant)}</p>
+              <p className="break-words">Control: {fmtVal((verdict as { control?: unknown }).control)}</p>
+              <p className="break-words">Mutant: {fmtVal((verdict as { mutant?: unknown }).mutant)}</p>
             </div>
           )}
         </section>
@@ -228,9 +230,10 @@ export default function AutopoiesisStudio() {
           </div>
           {org && <p className="mt-2 text-xs text-gray-400">Offspring: {org.offspring} · Adopted: {org.mutations_adopted} · Rejected: {org.mutations_rejected} · Dormancy ticks: {org.dormancy_ticks}</p>}
           {lineage && (
-            <pre className="mt-3 overflow-auto rounded bg-graphite-900 p-3 text-xs text-gray-300">
-              {JSON.stringify(lineage, null, 2)}
-            </pre>
+            <div className="mt-3 min-w-0 rounded bg-graphite-900 p-3 text-xs text-gray-300">
+              <p className="break-words">{fmtVal(lineage)}</p>
+              <RawData data={lineage} label="Raw lineage graph (JSON)" />
+            </div>
           )}
           {events.length > 0 && (
             <div className="mt-3">
@@ -263,9 +266,11 @@ export default function AutopoiesisStudio() {
             Run Living Forest with autopoiesis (120 steps, seed 42)
           </button>
           {forest && (
-            <pre className="mt-3 max-h-64 overflow-auto rounded bg-graphite-900 p-3 text-xs text-gray-300">
-              {JSON.stringify((forest as { autopoiesis?: unknown }).autopoiesis ?? forest, null, 2)}
-            </pre>
+            <div className="mt-3 min-w-0 rounded bg-graphite-900 p-3 text-xs text-gray-300">
+              <p className="break-words">{fmtVal((forest as { autopoiesis?: unknown }).autopoiesis ?? forest)}</p>
+              <RawData data={(forest as { autopoiesis?: unknown }).autopoiesis ?? forest}
+                label="Raw forest autopoiesis (JSON)" />
+            </div>
           )}
         </section>
       </div>

@@ -1,22 +1,64 @@
-import { useEffect, useState } from 'react'
-import { api } from '../lib/api'
+// Behavior Studio — behavior tree, utility rules and personality
+// parameters from the selected organism's profile.
 import { useStore } from '../store/useStore'
+import {
+  BehaviorTree, Card, KeyVals, LoadError, OrganismHeader, PageShell,
+  RawData, SpeciesSelect, StatBar, fmtVal, titleCase, useOrganism, type AnyObj,
+} from '../components/organismUi'
 
 export default function BehaviorStudio() {
   const { selectedPokemon } = useStore()
-  const [data, setData] = useState<unknown>(null)
-  const [error, setError] = useState<string | null>(null)
-  useEffect(() => {
-    api.listOrganisms().then(setData).catch((e) => setError(String(e)))
-  }, [])
+  const { profile, loading, error } = useOrganism(selectedPokemon)
+  const rules: AnyObj[] = Array.isArray(profile?.behavior_rules) ? profile.behavior_rules : []
+  const personality: AnyObj = profile?.personality ?? {}
   return (
-    <div className="p-6">
-      <h1 className="text-2xl font-bold text-forest-300">Behavior Studio</h1>
-      <p className="mt-2 text-gray-400">Visual behavior-tree editor, utility curves and instinct configuration.</p>
-      <p className="mt-4 text-sm text-gray-500">Selected organism: <span className="text-electric-400">{selectedPokemon}</span></p>
-      {error ? <p className="mt-4 text-sm text-red-400">Backend unreachable. The studio falls back to live PokéAPI for canonical data.</p>
-       : data ? <pre className="mt-4 overflow-auto rounded bg-graphite-800 p-4 text-xs">{JSON.stringify(data, null, 2).slice(0, 2000)}</pre>
-       : <p className="mt-4 text-sm text-gray-500">Loading from backend…</p>}
-    </div>
+    <PageShell title="Behavior Studio"
+      blurb="Behavior tree, utility rules and personality parameters for the selected organism. Editing is not exposed by the backend yet — this view is read-only.">
+      <SpeciesSelect />
+      <LoadError loading={loading} error={error} what="organism profile" />
+      {profile && (
+        <>
+          <OrganismHeader profile={profile} />
+          <div className="mt-5 grid min-w-0 gap-4 lg:grid-cols-2">
+            <Card title="Behavior tree">
+              <BehaviorTree tree={profile.behavior_tree} />
+            </Card>
+            <div className="grid min-w-0 content-start gap-4">
+              <Card title="Personality parameters">
+                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  {Object.entries(personality).map(([k, v]) => (
+                    <StatBar key={k} label={titleCase(k)} value={v} />
+                  ))}
+                </div>
+                {profile.social_model && <KeyVals data={profile.social_model} />}
+              </Card>
+              <Card title={`Utility rules (${rules.length})`}>
+                {rules.length === 0
+                  ? <p className="mt-2 text-sm text-gray-500">No behavior rules in this profile.</p>
+                  : (
+                    <div className="mt-2 grid gap-2">
+                      {rules.map((r, i) => (
+                        <div key={i} className="min-w-0 rounded border border-graphite-700 bg-graphite-900/50 p-3">
+                          <p className="break-words text-sm font-medium text-gray-100">
+                            {titleCase(r.behavior)}
+                            <span className="font-normal text-gray-500"> · trigger: {fmtVal(r.trigger)}</span>
+                          </p>
+                          <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
+                            {(['physiological_need', 'relevance', 'opportunity', 'preference', 'cost', 'risk'] as const)
+                              .filter((k) => typeof r[k] === 'number')
+                              .map((k) => <StatBar key={k} label={titleCase(k)} value={r[k]} />)}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+              </Card>
+            </div>
+          </div>
+          <RawData data={{ behavior_tree: profile.behavior_tree, behavior_rules: rules }}
+            label="Raw behavior model (JSON)" />
+        </>
+      )}
+    </PageShell>
   )
 }

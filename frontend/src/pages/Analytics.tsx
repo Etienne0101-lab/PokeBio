@@ -1,22 +1,60 @@
-import { useEffect, useState } from 'react'
+// Analytics — validation/plausibility report for the selected
+// organism from POST /organisms/{species}/validate.
+import { useCallback, useEffect, useState } from 'react'
 import { api } from '../lib/api'
 import { useStore } from '../store/useStore'
+import {
+  Card, LoadError, OrganismHeader, PageShell, RawData, SpeciesSelect,
+  ValidationScores, fmtVal, titleCase, useOrganism, type AnyObj,
+} from '../components/organismUi'
 
 export default function Analytics() {
   const { selectedPokemon } = useStore()
-  const [data, setData] = useState<unknown>(null)
+  const { profile } = useOrganism(selectedPokemon)
+  const [report, setReport] = useState<AnyObj | null>(null)
+  const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  useEffect(() => {
-    api.listOrganisms().then(setData).catch((e) => setError(String(e)))
+
+  const run = useCallback((species: string) => {
+    setBusy(true); setError(null)
+    api.validateOrganism(species)
+      .then((d: AnyObj) => setReport(d))
+      .catch((e) => { setReport(null); setError(`Validation failed: ${String(e)}`) })
+      .finally(() => setBusy(false))
   }, [])
+  useEffect(() => { run(selectedPokemon) }, [selectedPokemon, run])
+
+  const contradictions: unknown[] = Array.isArray(report?.contradictions) ? report.contradictions : []
   return (
-    <div className="p-6">
-      <h1 className="text-2xl font-bold text-forest-300">Analytics</h1>
-      <p className="mt-2 text-gray-400">Biological plausibility scores and validation reports, by category.</p>
-      <p className="mt-4 text-sm text-gray-500">Selected organism: <span className="text-electric-400">{selectedPokemon}</span></p>
-      {error ? <p className="mt-4 text-sm text-red-400">Backend unreachable. The studio falls back to live PokéAPI for canonical data.</p>
-       : data ? <pre className="mt-4 overflow-auto rounded bg-graphite-800 p-4 text-xs">{JSON.stringify(data, null, 2).slice(0, 2000)}</pre>
-       : <p className="mt-4 text-sm text-gray-500">Loading from backend…</p>}
-    </div>
+    <PageShell title="Analytics"
+      blurb="Biological plausibility scores and validation reports, by category.">
+      <SpeciesSelect />
+      {profile && <OrganismHeader profile={profile} />}
+      <button type="button" onClick={() => run(selectedPokemon)} disabled={busy}
+        className="mt-5 rounded bg-forest-600 px-4 py-2 text-sm font-medium text-white hover:bg-forest-500 disabled:opacity-50">
+        {busy ? 'Validating…' : `Re-validate ${titleCase(selectedPokemon)}`}
+      </button>
+      <LoadError loading={false} error={error} />
+      {report && (
+        <div className="mt-4 grid min-w-0 gap-4">
+          <Card title={`Validation — ${titleCase(report.organism ?? selectedPokemon)}`}>
+            <ValidationScores validation={report} />
+          </Card>
+          <Card title="Contradictions">
+            {contradictions.length === 0
+              ? <p className="mt-2 text-sm text-forest-300">None detected.</p>
+              : <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-amber-300">
+                  {contradictions.map((c, i) => <li key={i} className="break-words">{fmtVal(c)}</li>)}
+                </ul>}
+          </Card>
+          {profile?.validation && (
+            <Card title="Stored profile validation">
+              <ValidationScores validation={profile.validation} />
+            </Card>
+          )}
+          <RawData data={report} label="Raw validation report (JSON)" />
+        </div>
+      )}
+    </PageShell>
   )
 }

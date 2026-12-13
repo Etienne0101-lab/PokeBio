@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { api } from '../../lib/api'
 import type { WorldData } from '../../visualization/worldTypes'
+import { RawData, fmtVal } from '../organismUi'
 
 export function HabitatEditor({ world }: { world: WorldData | null }) {
   const [sample, setSample] = useState<Record<string, unknown> | null>(null)
@@ -29,7 +30,12 @@ export function HabitatEditor({ world }: { world: WorldData | null }) {
         <button onClick={async () => setSample(await api.worldFields(world.id, 0, 0))} className="rounded bg-graphite-700 px-3 py-1 text-xs">Sample fields at (0, 0)</button>
         <button onClick={async () => setSample(await api.analyzeWorld(world.id))} className="rounded bg-graphite-700 px-3 py-1 text-xs">Re-run interpretation</button>
       </div>
-      {sample && <pre className="mt-2 max-h-40 overflow-auto rounded bg-graphite-900 p-2 text-xs">{JSON.stringify(sample, null, 1)}</pre>}
+      {sample && (
+        <div className="mt-2 min-w-0 rounded bg-graphite-900 p-2 text-xs">
+          <p className="break-words text-gray-300">{fmtVal(sample)}</p>
+          <RawData data={sample} label="Raw field sample (JSON)" />
+        </div>
+      )}
     </section>
   )
 }
