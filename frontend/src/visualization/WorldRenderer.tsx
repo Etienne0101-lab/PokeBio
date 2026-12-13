@@ -21,7 +21,9 @@ import { NavigationOverlay } from './NavigationOverlay'
 import { EnvironmentalEffects } from './EnvironmentalEffects'
 import { DayNightSky } from './DayNightSky'
 import { livePalette, useDayNight } from '../lib/daynight'
-import { AutonomousOrganisms } from '../organism3d/bridge/AutonomousOrganisms'
+import {
+  AutonomousOrganisms, type ExpressiveStats,
+} from '../organism3d/bridge/AutonomousOrganisms'
 import {
   fetchBackendNavMesh, NAV_SOURCE_LABEL, type NavMeshData,
 } from '../organism3d/navigation/navMesh'
@@ -131,6 +133,10 @@ export function WorldRenderer({ world, agents, showNav = false, selectedId, onSe
   const precip = Number(world.weather?.precipitation ?? 0.2)
   const terrainSizeM = world.sim_geometry.terrain_size_m || 240
   const [modelsEnabled, setModelsEnabled] = useState(true)
+  // UPAAS expressive animation (emotion → body language + LOD).
+  const [expressive, setExpressive] = useState(true)
+  const [expressiveStats, setExpressiveStats] =
+    useState<ExpressiveStats | null>(null)
   const setBackendDayNight = useDayNight((s) => s.setBackendDayNight)
   // Backend day/night state, when supplied, drives the shared engine;
   // otherwise the labelled local preview cycle runs.
@@ -487,6 +493,19 @@ export function WorldRenderer({ world, agents, showNav = false, selectedId, onSe
           />
           Compartments
         </label>
+        {autonomous && (
+          <label
+            className="flex items-center gap-1 text-gray-300"
+            title="UPAAS: OSIA emotion drives posture, gait, gaze and social displays; fidelity L0–L3 by distance/selection. Analytic balance/bump/landing reactions (no per-organism rigid bodies)."
+          >
+            <input
+              type="checkbox"
+              checked={expressive}
+              onChange={(e) => setExpressive(e.target.checked)}
+            />
+            Expressive animation (UPAAS)
+          </label>
+        )}
         {entry && (entry.status === 'spec_only' || entry.status === 'failed'
           || entry.status === 'budget_blocked') && (
           <button
@@ -594,7 +613,7 @@ export function WorldRenderer({ world, agents, showNav = false, selectedId, onSe
             </>
           )}
           {autonomous
-            ? <AutonomousOrganisms world={effectiveWorld} agents={agents} selectedId={selectedId} onSelect={onSelectAgent} modelsEnabled={modelsEnabled} maxAgents={maxAgents} navMesh={navMesh} showNavMesh={showNav} />
+            ? <AutonomousOrganisms world={effectiveWorld} agents={agents} selectedId={selectedId} onSelect={onSelectAgent} modelsEnabled={modelsEnabled} maxAgents={maxAgents} navMesh={navMesh} showNavMesh={showNav} expressive={expressive} onExpressiveStats={setExpressiveStats} />
             : (
               <OrganismRenderer
                 agents={displayAgents} selectedId={selectedId} onSelect={onSelectAgent}
@@ -625,6 +644,18 @@ export function WorldRenderer({ world, agents, showNav = false, selectedId, onSe
           ? ' · overlay: green walkable / blue water / red obstacle, markers = interaction points, white line = selected path'
           : ' · enable “Show nav / resource overlay” for the navmesh layer'}
       </p>
+      {autonomous && expressiveStats && (
+        <p className="mt-1 text-xs text-gray-500">
+          Expressive animation (UPAAS): {expressiveStats.source}
+          {' · '}fidelity L0 {expressiveStats.counts[0]}
+          {' / '}L1 {expressiveStats.counts[1]}
+          {' / '}L2 {expressiveStats.counts[2]}
+          {' / '}L3 {expressiveStats.counts[3]}
+          {' · '}{expressiveStats.osiaOrganisms} with live OSIA emotion
+          {' · '}posture/gait/gaze/displays are presentation of sim
+          state; balance/bump/landing reactions analytic
+        </p>
+      )}
 
       {/* Live compartment legend + change feed */}
       {showCompartments && envNote && (

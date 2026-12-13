@@ -1,0 +1,433 @@
+// UPAAS animator — additive articulation/expression layer.
+//
+// Runs AFTER shipped clips (AnimationController) and the UCAS
+// procedural layer each frame, adding: facial expression, head/eye
+// look-at, reach IK, foot-placement IK, FABRIK tail/spine chains, and
+// spring-damper secondary motion (ears, tail, wings, antennae, fins).
+// Additive layers compose: locomotion + look + expression + secondary
+// happen simultaneously without interrupting each other.
+//
+// Bone offsets are tracked per bone and removed before re-applying, so
+// the layer composes with clip/procedural writers instead of fighting
+// or accumulating. If another writer overwrote a bone since last frame
+// (detected by quaternion mismatch), its value is treated as the base.
+import * as THREE from 'three'
+import {
+  SpringDamper, clamp, clamp01, solveFabrik, solveTwoBone,
+  v3, yawPitchOf, type Vec3,
+} from './math'
+import {
+  blinkAmount, type OrganismExpression,
+} from './expression'
+import { romFor, type FidelityLevel, type RigFamily } from './anatomy'
+import { mapRig, type MappedBone, type RigMap } from './rigMap'
+
+export interface UpaasParams {
+  expression: OrganismExpression
+  /** Look target in organism-local space (+Z forward), or null. */
+  lookTargetLocal?: Vec3 | null
+  /** Reach target in organism-local space, or null. */
+  reachTargetLocal?: Vec3 | null
+  /** Terrain height sampler (world x,z) for foot-placement IK. */
+  terrainHeightAt?: ((x: number, z: number) => number | null) | null
+  /** Organism world position + heading, for terrain IK. */
+  worldPosition?: Vec3
+  heading?: number
+  /** Secondary-motion strength 0..1. */
+  secondary?: number
+  fidelity?: FidelityLevel
+  velocity?: number
+  /** Blink phase seed (per individual). */
+  seed?: number
+}
+
+/** Mutable per-frame drive channel (mirrors OrganismDrive pattern). */
+export interface UpaasDrive {
+  expression: OrganismExpression
+  lookTargetLocal: Vec3 | null
+  reachTargetLocal: Vec3 | null
+  secondary: number
+  fidelity: FidelityLevel
+  terrainHeightAt?: ((x: number, z: number) => number | null) | null
+  onRigMapped?: (rig: RigMap) => void
+}
+
+const _q1 = new THREE.Quaternion()
+const _q2 = new THREE.Quaternion()
+const _q3 = new THREE.Quaternion()
+const _v1 = new THREE.Vector3()
+const _v2 = new THREE.Vector3()
+const _e = new THREE.Euler()
+
+interface OffsetRecord {
+  offset: THREE.Quaternion
+  applied: THREE.Quaternion
+}
+
+export class UpaasAnimator {
+  readonly rig: RigMap
+  private family: RigFamily
+  private body: THREE.Group
+  private instance: THREE.Object3D
+  private offsets = new Map<THREE.Bone, OffsetRecord>()
+  private springs = new Map<string, SpringDamper>()
+  private smoothedExpr: OrganismExpression | null = null
+  private lookYaw = new SpringDamper(0, 7, 0.85)
+  private lookPitch = new SpringDamper(0, 7, 0.85)
+
+  constructor(
+    body: THREE.Group, instance: THREE.Object3D, family: RigFamily,
+  ) {
+    this.body = body
+    this.instance = instance
+    this.family = family
+    this.rig = mapRig(instance)
+  }
+
+  private spring(key: string, omega: number, zeta: number): SpringDamper {
+    let s = this.springs.get(key)
+    if (!s) { s = new SpringDamper(0, omega, zeta); this.springs.set(key, s) }
+    return s
+  }
+
+  /** Current base quaternion of a bone with our previous offset removed. */
+  private baseQuaternion(bone: THREE.Bone): THREE.Quaternion {
+    const rec = this.offsets.get(bone)
+    if (!rec) return bone.quaternion.clone()
+    // If another writer (clip/procedural) overwrote the bone, its
+    // current value is the new base — do not subtract a stale offset.
+    if (bone.quaternion.angleTo(rec.applied) > 0.02) {
+      return bone.quaternion.clone()
+    }
+    return bone.quaternion.clone().multiply(_q1.copy(rec.offset).invert())
+  }
+
+  private applyOffset(bone: THREE.Bone, offset: THREE.Quaternion): void {
+    const base = this.baseQuaternion(bone)
+    const applied = base.multiply(offset)
+    bone.quaternion.copy(applied)
+    this.offsets.set(bone, { offset: offset.clone(), applied: applied.clone() })
+  }
+
+  private applyEuler(
+    mapped: MappedBone, pitch: number, yaw: number, roll: number,
+  ): void {
+    const rom = romFor(this.family, mapped.component)
+    _e.set(
+      clamp(pitch, rom.pitch[0], rom.pitch[1]),
+      clamp(yaw, rom.yaw[0], rom.yaw[1]),
+      clamp(roll, rom.roll[0], rom.roll[1]),
+      'YXZ',
+    )
+    this.applyOffset(mapped.bone, _q2.setFromEuler(_e))
+  }
+
+  /** Orient a bone so its child direction points at a world target. */
+  private orientToward(
+    mapped: MappedBone, worldTarget: THREE.Vector3, maxAngle: number,
+    strength = 1,
+  ): void {
+    const bone = mapped.bone
+    const child = bone.children.find((c) => (c as THREE.Bone).isBone)
+    if (!child) return
+    bone.updateWorldMatrix(true, false)
+    child.updateWorldMatrix(true, false)
+    const bonePos = bone.getWorldPosition(_v1)
+    const childPos = child.getWorldPosition(_v2)
+    const currentDir = childPos.sub(bonePos)
+    if (currentDir.lengthSq() < 1e-10) return
+    currentDir.normalize()
+    const desiredDir = worldTarget.clone().sub(bonePos)
+    if (desiredDir.lengthSq() < 1e-10) return
+    desiredDir.normalize()
+    const angle = currentDir.angleTo(desiredDir)
+    if (angle < 1e-4) return
+    const axis = new THREE.Vector3().crossVectors(currentDir, desiredDir)
+    if (axis.lengthSq() < 1e-10) return
+    axis.normalize()
+    const deltaWorld = new THREE.Quaternion()
+      .setFromAxisAngle(axis, Math.min(angle, maxAngle) * strength)
+    const boneWorldQ = bone.getWorldQuaternion(new THREE.Quaternion())
+    const parentWorldQ = bone.parent
+      ? bone.parent.getWorldQuaternion(new THREE.Quaternion())
+      : new THREE.Quaternion()
+    const desiredLocal = parentWorldQ.invert()
+      .multiply(deltaWorld).multiply(boneWorldQ)
+    const base = this.baseQuaternion(bone)
+    const offset = base.clone().invert().multiply(desiredLocal)
+    this.applyOffset(bone, offset)
+    bone.updateWorldMatrix(false, true)
+  }
+
+  private bonesOf(component: MappedBone['component']): MappedBone[] {
+    return this.rig.byComponent[component] ?? []
+  }
+
+  update(elapsed: number, dt: number, p: UpaasParams): void {
+    const fidelity = p.fidelity ?? 0
+    if (fidelity >= 3) { this.reset(); return }
+    const step = Math.min(dt, 0.05)
+    const secondary = clamp01(p.secondary ?? 0.8)
+    // Smooth expression transitions (~0.25s) so state changes melt.
+    const target = p.expression
+    if (!this.smoothedExpr) this.smoothedExpr = { ...target }
+    const k = 1 - Math.exp(-step / 0.25)
+    const e = this.smoothedExpr
+    for (const key of [
+      'blinkLeft', 'blinkRight', 'jawOpen', 'mouth', 'tension',
+      'alertness', 'droop', 'posture', 'puff', 'headTilt',
+    ] as const) {
+      e[key] += (target[key] - e[key]) * k
+    }
+    e.eyeDirection = target.eyeDirection
+
+    const t = elapsed
+    const blink = blinkAmount(t, p.seed ?? 0, e.alertness,
+      clamp01(1 - e.alertness) * (e.blinkLeft + e.blinkRight) / 2)
+    const blinkL = clamp01(Math.max(e.blinkLeft, blink))
+    const blinkR = clamp01(Math.max(e.blinkRight, blink))
+    const tremor = e.tension > 0.75
+      ? Math.sin(t * 31) * 0.008 * (e.tension - 0.75) * 4 : 0
+
+    // -- whole-body organic expression (composes over procedural) -----
+    // Procedural layer rewrites body transform each frame before us,
+    // so additive edits here never accumulate.
+    this.body.rotation.x += -e.posture * 0.16 + tremor
+    this.body.rotation.z += e.headTilt * 0.25
+    this.body.position.y += e.posture * 0.05 - e.droop * 0.03
+    const puffScale = 1 + e.puff * 0.07
+    this.body.scale.x *= puffScale
+    this.body.scale.z *= puffScale
+    // Breathing depth follows tension/alertness (secondary layer).
+    const breath = Math.sin(t * (1.1 + e.alertness * 1.3))
+      * 0.008 * (1.2 - e.tension * 0.6) * secondary
+    this.body.scale.y *= 1 + breath
+
+    if (this.rig.wholeBodyFallback) return
+
+    // -- look-at: gaze -> neck/head/eyes, ROM-clamped ------------------
+    let lookYaw = 0
+    let lookPitch = 0
+    if (p.lookTargetLocal) {
+      const yp = yawPitchOf(p.lookTargetLocal)
+      lookYaw = clamp(yp.yaw, -1.25, 1.25)
+      lookPitch = clamp(yp.pitch, -0.7, 0.7)
+    } else {
+      const yp = yawPitchOf(e.eyeDirection)
+      lookYaw = clamp(yp.yaw, -1.25, 1.25)
+      lookPitch = clamp(yp.pitch, -0.7, 0.7)
+    }
+    const yaw = this.lookYaw.step(lookYaw, step)
+    const pitch = this.lookPitch.step(lookPitch, step)
+    for (const neck of this.bonesOf('neck')) {
+      this.applyEuler(neck, -pitch * 0.45, yaw * 0.45, e.headTilt * 0.3)
+    }
+    for (const head of this.bonesOf('head')) {
+      this.applyEuler(head,
+        -pitch * 0.55 + e.droop * 0.22 - e.posture * 0.1,
+        yaw * 0.55,
+        e.headTilt + tremor * 2)
+    }
+    for (const eye of this.bonesOf('eyes')) {
+      this.applyEuler(eye, -pitch * 0.5, yaw * 0.5, 0)
+      const blinkSide = eye.side < 0 ? blinkL : eye.side > 0 ? blinkR
+        : Math.max(blinkL, blinkR)
+      eye.bone.scale.y = Math.max(0.08, 1 - blinkSide * 0.92)
+    }
+
+    // -- facial: jaw, blendshapes ---------------------------------------
+    for (const jaw of this.bonesOf('jaw')) {
+      this.applyEuler(jaw, e.jawOpen * 0.75 + Math.max(0, e.mouth) * 0.05, 0, 0)
+    }
+    for (const bs of this.rig.blendshapes) {
+      const influences = bs.mesh.morphTargetInfluences
+      if (!influences) continue
+      let value = 0
+      switch (bs.semantic) {
+        case 'blink':
+          value = bs.side < 0 ? blinkL : bs.side > 0 ? blinkR
+            : Math.max(blinkL, blinkR)
+          break
+        case 'jaw': value = e.jawOpen; break
+        case 'mouth': value = Math.abs(e.mouth); break
+        case 'brow': value = e.tension * 0.8; break
+        case 'cheek': value = e.puff; break
+        default: value = 0
+      }
+      influences[bs.index] = clamp01(value)
+    }
+
+    // -- secondary appendages: ears / antennae / whiskers / fins -------
+    const sway = Math.sin(t * 2.1) * 0.05 * secondary
+    const velocityLag = clamp((p.velocity ?? 0) * 0.03, 0, 0.25)
+    for (const ear of this.bonesOf('ears')) {
+      const s = this.spring(`ear${ear.side}`, 9, 0.3)
+      const droopAngle = s.step(e.droop * 0.85 - e.alertness * 0.25, step)
+      this.applyEuler(ear,
+        droopAngle * 0.7 + sway + velocityLag,
+        0,
+        (ear.side || 1) * droopAngle * 0.55)
+    }
+    for (const ant of this.bonesOf('antenna')) {
+      const s = this.spring(`ant${ant.side}${ant.depth}`, 7, 0.25)
+      const v = s.step(Math.sin(t * 2.7 + ant.depth) * 0.16 * secondary
+        + e.alertness * 0.1, step)
+      this.applyEuler(ant, v, v * 0.6 * (ant.side || 1), 0)
+    }
+    for (const fin of this.bonesOf('fin')) {
+      const s = this.spring(`fin${fin.side}${fin.depth}`, 8, 0.4)
+      const v = s.step(Math.sin(t * 3.1 + fin.depth * 0.8) * 0.14 * secondary
+        + e.posture * 0.12, step)
+      this.applyEuler(fin, v, 0, (fin.side || 1) * v * 0.7)
+    }
+    for (const wing of this.bonesOf('wing')) {
+      // Fold/display secondary only; flap stays with UCAS/clips.
+      const s = this.spring(`wing${wing.side}${wing.depth}`, 6, 0.45)
+      const v = s.step(e.posture * 0.22 + e.tension * 0.1, step)
+      this.applyEuler(wing, 0, 0, (wing.side || 1) * v * secondary)
+    }
+
+    if (fidelity >= 2) return
+
+    // -- FABRIK chains: tail / spine sway with spring lag ---------------
+    this.instance.updateMatrixWorld(true)
+    const tailChain = this.rig.chains.tail
+    if (tailChain && tailChain.length >= 2) {
+      const swayX = this.spring('tailSway', 5.5, 0.28)
+        .step(Math.sin(t * (1.6 + e.alertness)) * (0.25 + e.alertness * 0.35)
+          * secondary + yaw * 0.2, step)
+      this.applyChainSway(tailChain, swayX, e.posture * 0.3)
+    }
+    const spineChain = this.rig.chains.spine
+    if (spineChain && spineChain.length >= 3
+      && (this.family === 'serpentine' || this.family === 'aquatic')) {
+      const swayX = this.spring('spineSway', 4.5, 0.5)
+        .step(Math.sin(t * 1.9) * 0.3 * secondary, step)
+      this.applyChainSway(spineChain, swayX, 0)
+    }
+
+    if (fidelity >= 1) return
+
+    // -- reach IK (arm chain toward local target) ------------------------
+    if (p.reachTargetLocal) {
+      const arms = this.bonesOf('arm')
+      const hands = this.bonesOf('hand')
+      const side: -1 | 1 = p.reachTargetLocal[0] < 0 ? -1 : 1
+      const chain = [
+        ...arms.filter((a) => a.side === side || a.side === 0),
+        ...hands.filter((h) => h.side === side || h.side === 0),
+      ].sort((a, b) => a.depth - b.depth)
+      if (chain.length >= 2) {
+        const targetWorld = this.localToWorld(p.reachTargetLocal)
+        this.applyFabrikChain(chain, targetWorld, 0.9)
+      }
+    }
+
+    // -- foot-placement IK to terrain ------------------------------------
+    if (p.terrainHeightAt && p.worldPosition) {
+      this.applyFootPlacement(p)
+    }
+  }
+
+  private localToWorld(local: Vec3): THREE.Vector3 {
+    this.body.updateWorldMatrix(true, false)
+    return this.body.localToWorld(new THREE.Vector3(...local))
+  }
+
+  /** FABRIK-solve a bone chain toward a world target, then orient. */
+  private applyFabrikChain(
+    chain: MappedBone[], targetWorld: THREE.Vector3, strength: number,
+  ): void {
+    this.instance.updateMatrixWorld(true)
+    const points: Vec3[] = chain.map((m) => {
+      const wp = m.bone.getWorldPosition(new THREE.Vector3())
+      return [wp.x, wp.y, wp.z]
+    })
+    // Virtual tip beyond last bone so the end bone also orients.
+    const tipBone = chain[chain.length - 1].bone
+    const tipChild = tipBone.children.find((c) => (c as THREE.Bone).isBone)
+    const tipPos = tipChild
+      ? tipChild.getWorldPosition(new THREE.Vector3())
+      : new THREE.Vector3(...points[points.length - 1])
+        .add(new THREE.Vector3(0, 0.2, 0))
+    points.push([tipPos.x, tipPos.y, tipPos.z])
+    const solved = solveFabrik(points,
+      [targetWorld.x, targetWorld.y, targetWorld.z], 10)
+    chain.forEach((mapped, i) => {
+      const next = solved[i + 1]
+      if (!next) return
+      const rom = romFor(this.family, mapped.component)
+      const maxAngle = Math.max(
+        Math.abs(rom.pitch[0]), Math.abs(rom.pitch[1]),
+        Math.abs(rom.yaw[0]), Math.abs(rom.yaw[1]))
+      this.orientToward(mapped, new THREE.Vector3(...next), maxAngle, strength)
+    })
+  }
+
+  /** Lateral sway of a chain via FABRIK toward a displaced tip. */
+  private applyChainSway(chain: MappedBone[], swayX: number, lift: number): void {
+    this.instance.updateMatrixWorld(true)
+    const tip = chain[chain.length - 1].bone
+      .getWorldPosition(new THREE.Vector3())
+    const root = chain[0].bone.getWorldPosition(new THREE.Vector3())
+    const length = tip.distanceTo(root) || 1
+    // Displace tip sideways in organism-local X, scaled by chain length.
+    const localTip = this.body.worldToLocal(tip.clone())
+    localTip.x += swayX * length * 0.45
+    localTip.y += lift * length * 0.2
+    const targetWorld = this.body.localToWorld(localTip)
+    this.applyFabrikChain(chain, targetWorld, 0.65)
+  }
+
+  /** Two-bone leg IK: feet planted at terrain height. */
+  private applyFootPlacement(p: UpaasParams): void {
+    const legs = this.bonesOf('leg')
+    const feet = this.bonesOf('foot')
+    if (!legs.length || !p.terrainHeightAt) return
+    this.instance.updateMatrixWorld(true)
+    for (const side of [-1, 1] as const) {
+      const upper = legs.filter((l) => l.side === side)
+        .sort((a, b) => a.depth - b.depth)[0]
+      const lower = legs.filter((l) => l.side === side)
+        .sort((a, b) => a.depth - b.depth)[1]
+        ?? feet.find((f) => f.side === side)
+      if (!upper || !lower) continue
+      const footBone = feet.find((f) => f.side === side)?.bone ?? lower.bone
+      const rootPos = upper.bone.getWorldPosition(new THREE.Vector3())
+      const midPos = lower.bone.getWorldPosition(new THREE.Vector3())
+      const footPos = footBone.getWorldPosition(new THREE.Vector3())
+      const groundY = p.terrainHeightAt(footPos.x, footPos.z)
+      if (groundY === null) continue
+      const lenA = rootPos.distanceTo(midPos)
+      const lenB = Math.max(0.05, midPos.distanceTo(footPos))
+      if (lenA < 0.03) continue
+      const target: Vec3 = [footPos.x, groundY, footPos.z]
+      const pole: Vec3 = [
+        rootPos.x + Math.sin(p.heading ?? 0),
+        rootPos.y,
+        rootPos.z + Math.cos(p.heading ?? 0),
+      ]
+      const solved = solveTwoBone(
+        [rootPos.x, rootPos.y, rootPos.z], lenA, lenB, target,
+        v3.sub(pole, [rootPos.x, rootPos.y, rootPos.z]))
+      const rom = romFor(this.family, 'leg')
+      const maxAngle = Math.max(Math.abs(rom.pitch[0]), Math.abs(rom.pitch[1]))
+      this.orientToward(upper, new THREE.Vector3(...solved.mid), maxAngle, 0.85)
+      this.orientToward(lower, new THREE.Vector3(...solved.end), maxAngle, 0.85)
+    }
+  }
+
+  /** Remove all additive offsets (fidelity L3 / disposal). */
+  reset(): void {
+    for (const [bone, rec] of this.offsets) {
+      if (bone.quaternion.angleTo(rec.applied) <= 0.02) {
+        bone.quaternion.multiply(_q3.copy(rec.offset).invert())
+      }
+    }
+    this.offsets.clear()
+    for (const bs of this.rig.blendshapes) {
+      if (bs.mesh.morphTargetInfluences) bs.mesh.morphTargetInfluences[bs.index] = 0
+    }
+    for (const eye of this.bonesOf('eyes')) eye.bone.scale.y = 1
+  }
+}

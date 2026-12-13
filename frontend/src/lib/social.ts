@@ -257,6 +257,11 @@ export interface NetworkNode {
   species?: string
   label: string
   degree: number
+  /** Live OSIA node fields (network_view): dominant emotion name,
+   *  valence -1..1, group id. Absent on older backends. */
+  dominantEmotion?: string
+  valence?: number
+  groupId?: string
 }
 
 export interface NetworkEdge {
@@ -266,6 +271,8 @@ export interface NetworkEdge {
   types: string[]
   interactions?: number
   affinity?: number
+  /** parent|offspring|sibling|mate when the edge is kinship. */
+  kinship?: string
 }
 
 /** Overall bond strength 0..1 for opacity/weight ranking. */
@@ -291,6 +298,7 @@ export function normalizeNetwork(payload: unknown): { nodes: NetworkNode[]; edge
       .map((t) => str(t)).filter((t): t is string => Boolean(t)),
     interactions: num(raw.interaction_count ?? raw.interactions),
     affinity: num(raw.affinity),
+    kinship: str(raw.kinship),
   })).filter((e) => e.source && e.target && e.source !== e.target)
 
   const degree = new Map<string, number>()
@@ -304,7 +312,13 @@ export function normalizeNetwork(payload: unknown): { nodes: NetworkNode[]; edge
     const id = str(raw.id ?? raw.organism_id)
     if (!id) continue
     const species = str(raw.species)
-    seen.set(id, { id, species, label: organismLabel(id, species), degree: degree.get(id) ?? 0 })
+    seen.set(id, {
+      id, species, label: organismLabel(id, species),
+      degree: degree.get(id) ?? 0,
+      dominantEmotion: str(raw.dominant_emotion ?? raw.dominantEmotion),
+      valence: num(raw.valence),
+      groupId: str(raw.group_id ?? raw.groupId),
+    })
   }
   for (const id of degree.keys()) {
     if (!seen.has(id)) seen.set(id, { id, label: organismLabel(id), degree: degree.get(id) ?? 0 })

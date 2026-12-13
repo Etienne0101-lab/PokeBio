@@ -20,6 +20,11 @@ import {
 import {
   mapClipName, type SemanticState,
 } from '../animation/AnimationController'
+import {
+  BENCHMARK_FIVE, BENCHMARK_FOCUS, EXPRESSION_LIBRARY, EXPRESSION_NAMES,
+  anatomyProfile, blendExpressions, emotionLabel,
+  type ExpressionName, type RigMap, type UpaasDrive,
+} from '../upaas'
 import { api } from '../../lib/api'
 import { GEN1_SPECIES, dexOf } from '../../lib/species'
 import {
@@ -111,6 +116,21 @@ function Rig({ drive, action, family, speed }: {
   return null
 }
 
+/** Reach-demo target orb, following the UPAAS drive channel. */
+function ReachOrb({ drive }: { drive: UpaasDrive }) {
+  const ref = useRef<{ position: { set: (x: number, y: number, z: number) => void } }>(null)
+  useFrame(() => {
+    const target = drive.reachTargetLocal
+    if (ref.current && target) ref.current.position.set(...target)
+  })
+  return (
+    <mesh ref={ref as never}>
+      <sphereGeometry args={[0.14, 16, 16]} />
+      <meshStandardMaterial color="#ffb020" emissive="#7a4d00" />
+    </mesh>
+  )
+}
+
 export default function Organism3DViewer(props: Organism3DViewerProps) {
   const {
     individualId, contextState, showSpeciesPicker = false,
@@ -127,6 +147,19 @@ export default function Organism3DViewer(props: Organism3DViewerProps) {
   const [night, setNight] = useState(false)
   const [expanded, setExpanded] = useState(false)
   const [visible, setVisible] = useState(true)
+  const [exprA, setExprA] = useState<ExpressionName>('curious')
+  const [exprB, setExprB] = useState<ExpressionName>('affectionate')
+  const [exprMix, setExprMix] = useState(0.35)
+  const [lookAtPointer, setLookAtPointer] = useState(true)
+  const [reachDemo, setReachDemo] = useState(false)
+  const [showJoints, setShowJoints] = useState(false)
+  const [rig, setRig] = useState<RigMap | null>(null)
+  const upaasDrive = useRef<UpaasDrive>({
+    expression: EXPRESSION_LIBRARY.curious,
+    lookTargetLocal: null, reachTargetLocal: null,
+    secondary: 0.85, fidelity: 0,
+    onRigMapped: (r) => setRig(r),
+  }).current
   const [manifest, setManifest] = useState<ModelManifest | null>(null)
   const [signal, setSignal] = useState<RepertoireSignal | null>(null)
   const [social, setSocial] = useState<OrganismSocial | null>(null)
@@ -142,6 +175,34 @@ export default function Organism3DViewer(props: Organism3DViewerProps) {
     if (contextState) { setClipState(contextState); setReaction(null) }
   }, [contextState])
   useEffect(() => { setPicked(null) }, [props.species])
+  useEffect(() => { setRig(null) }, [species])
+  // UPAAS expression drive: blended library expressions, live.
+  const blendedExpression = useMemo(
+    () => blendExpressions(
+      EXPRESSION_LIBRARY[exprA], EXPRESSION_LIBRARY[exprB], exprMix),
+    [exprA, exprB, exprMix])
+  useEffect(() => {
+    upaasDrive.expression = blendedExpression
+  }, [blendedExpression, upaasDrive])
+  useEffect(() => {
+    if (!lookAtPointer) upaasDrive.lookTargetLocal = null
+  }, [lookAtPointer, upaasDrive])
+  // Reach demo target orbits in front of the organism (local space).
+  useEffect(() => {
+    if (!reachDemo) { upaasDrive.reachTargetLocal = null; return }
+    let raf = 0
+    const tick = () => {
+      const t = performance.now() / 1000
+      upaasDrive.reachTargetLocal = [
+        Math.sin(t * 0.9) * 1.2,
+        1.2 + Math.sin(t * 1.7) * 0.5,
+        1.1,
+      ]
+      raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [reachDemo, upaasDrive])
   useEffect(() => {
     let cancelled = false
     setManifest(null); setSignal(null)
@@ -289,7 +350,16 @@ export default function Organism3DViewer(props: Organism3DViewerProps) {
       <div className={`relative w-full overflow-hidden rounded ${
         expanded ? 'h-[70vh]' : compact ? 'h-64' : 'h-80'} ${
         night ? 'bg-[#0b1026]' : 'bg-[#16241c]'}`}
-        style={{ touchAction: 'none' }}>
+        style={{ touchAction: 'none' }}
+        onPointerMove={(ev) => {
+          if (!lookAtPointer) return
+          const rect = ev.currentTarget.getBoundingClientRect()
+          const nx = ((ev.clientX - rect.left) / rect.width) * 2 - 1
+          const ny = ((ev.clientY - rect.top) / rect.height) * 2 - 1
+          // Organism-local look target in front of the face.
+          upaasDrive.lookTargetLocal = [nx * 3.2, displayH * 0.72 - ny * 1.8, 3.2]
+        }}
+        onPointerLeave={() => { upaasDrive.lookTargetLocal = null }}>
         <Canvas
           dpr={[1, 1.75]}
           frameloop={visible ? 'always' : 'never'}
@@ -313,10 +383,12 @@ export default function Organism3DViewer(props: Organism3DViewerProps) {
             <meshBasicMaterial color={night ? '#3d5a80' : '#57a773'} />
           </mesh>
           <Rig drive={drive} action={semanticState} family={family} speed={speed} />
+          {reachDemo && <ReachOrb drive={upaasDrive} />}
           <OrganismModel
             key={species}
             species={species}
             drive={drive}
+            upaas={upaasDrive}
             position={[0, 0, 0]}
             semanticState={semanticState}
             sleepState={semanticState === 'sleep' ? 'asleep' : null}
@@ -350,6 +422,108 @@ export default function Organism3DViewer(props: Organism3DViewerProps) {
             aria-label="Animation speed" className="w-20" />
           {speed.toFixed(1)}×
         </label>
+      </div>
+
+      {/* UPAAS expression + articulation controls */}
+      <div className="mt-2 rounded bg-graphite-900/60 p-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-xs font-semibold text-forest-300">
+            Expression
+          </span>
+          <span className="rounded-full bg-amber-900 px-2 py-0.5 text-xs capitalize text-amber-200">
+            {emotionLabel(blendedExpression)}
+            {exprMix > 0.05 && exprMix < 0.95
+              ? ` (${exprA} + ${exprB})` : ''}
+          </span>
+          <button type="button" className={btn(lookAtPointer)}
+            onClick={() => setLookAtPointer((v) => !v)}>
+            Look at pointer
+          </button>
+          <button type="button" className={btn(reachDemo)}
+            onClick={() => setReachDemo((v) => !v)}>
+            Reach demo (IK)
+          </button>
+          <button type="button" className={btn(showJoints)}
+            onClick={() => setShowJoints((v) => !v)}>
+            Joint inspector
+          </button>
+        </div>
+        <div className="mt-1.5 flex flex-wrap gap-1">
+          {EXPRESSION_NAMES.map((name) => (
+            <button key={name} type="button"
+              className={`${btn(exprA === name)} capitalize`}
+              onClick={() => setExprA(name)}>
+              {name}
+            </button>
+          ))}
+        </div>
+        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-gray-400">
+          <span>Blend with</span>
+          <select value={exprB} aria-label="Second expression to blend"
+            onChange={(e) => setExprB(e.target.value as ExpressionName)}
+            className="rounded bg-graphite-700 px-1.5 py-1 capitalize text-gray-200">
+            {EXPRESSION_NAMES.map((name) => (
+              <option key={name} value={name}>{name}</option>
+            ))}
+          </select>
+          <input type="range" min={0} max={1} step={0.05} value={exprMix}
+            onChange={(e) => setExprMix(Number(e.target.value))}
+            aria-label="Expression blend amount" className="w-24" />
+          <span>{Math.round(exprMix * 100)}%</span>
+          <span className="ml-2">Benchmark 5:</span>
+          {BENCHMARK_FIVE.map((s) => (
+            <button key={s} type="button" title={BENCHMARK_FOCUS[s]}
+              className={`${btn(s === species)} capitalize`}
+              onClick={() => chooseSpecies(s)}>
+              {s}
+            </button>
+          ))}
+        </div>
+        {showJoints && (
+          <div className="mt-2 text-xs text-gray-300">
+            {manifest && (
+              <p className="break-words">
+                Anatomy: {pretty(anatomyProfile(manifest).family)} rig ·{' '}
+                {anatomyProfile(manifest).modelSupport.articulation} articulation
+                {' '}· expects {anatomyProfile(manifest).expectedComponents.join(', ')}
+              </p>
+            )}
+            {rig ? (
+              <>
+                <p className="mt-1 break-words text-gray-400">{rig.summary}</p>
+                {rig.wholeBodyFallback ? (
+                  <p className="mt-1 text-amber-300">
+                    No anatomical bones mapped — expression is whole-body
+                    procedural (posture, squash, breathing), labelled as such.
+                  </p>
+                ) : (
+                  <ul className="mt-1 grid max-h-40 grid-cols-1 gap-x-3 overflow-y-auto sm:grid-cols-2">
+                    {rig.bones.map((b, i) => (
+                      <li key={`${b.name}-${i}`} className="break-all">
+                        <span className="text-forest-300">{b.component}</span>
+                        {b.side !== 0 && (b.side < 0 ? ' L' : ' R')}
+                        {' · '}{b.name}
+                        <span className="text-gray-500">
+                          {' '}({b.confidence.toFixed(2)})
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {rig.blendshapes.length > 0 && (
+                  <p className="mt-1 break-words text-gray-400">
+                    Blendshapes: {rig.blendshapes
+                      .map((b) => `${b.name} (${b.semantic})`).join(', ')}
+                  </p>
+                )}
+              </>
+            ) : (
+              <p className="mt-1 text-gray-500">
+                Rig mapping runs when the model loads…
+              </p>
+            )}
+          </div>
+        )}
       </div>
 
       {signal && action === 'call' && (

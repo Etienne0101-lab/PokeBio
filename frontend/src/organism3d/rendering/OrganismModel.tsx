@@ -23,10 +23,13 @@ import {
   AnimationController, behaviorToSemantic, type SemanticState,
 } from '../animation/AnimationController'
 import { ProceduralAnimator } from '../animation/procedural'
+import { UpaasAnimator, type UpaasDrive } from '../upaas/UpaasAnimator'
+import { expressionFromHabitatParams } from '../upaas/expression'
 import { speciesDisplayHeight, useArtworkTexture } from '../../visualization/pokemonArtwork'
 import { speciesColor } from '../../visualization/worldTypes'
 import { getZzzTexture } from '../../visualization/OrganismRenderer'
 import type { SleepState } from '../../lib/daynight'
+import type { ExpressionParams, FidelityLevel } from '../bridge/expressive'
 
 /** Mutable per-frame drive channel (M4): the autonomous movement layer
  *  writes position/heading/velocity/semantic state here every frame;
@@ -43,11 +46,29 @@ export interface OrganismDrive {
    *  the model pitch/roll-aligns to it, smoothed and tilt-clamped.
    *  Absent/up = flat. Flyers/swimmers send up. */
   surfaceNormal?: [number, number, number]
+  /** UPAAS expressive body language (habitat only; absent in viewer
+   *  pages → neutral posture, unchanged behaviour). Written by the
+   *  autonomous layer each frame, already smoothed + bounded. */
+  expression?: ExpressionParams
+  /** UPAAS fidelity L0–L3: L0 full + facial morphs, L1 posture only,
+   *  L2 animation updates throttled, L3 suspended (position resync
+   *  only). Absent = L0. */
+  fidelity?: FidelityLevel
+  /** Gaze target in organism-local space (+Z forward) for UPAAS
+   *  head/eye look-at IK at L0/L1. */
+  gazeTargetLocal?: [number, number, number] | null
+  /** Reach target (local) for UPAAS arm IK at L0 (food/social). */
+  reachTargetLocal?: [number, number, number] | null
+  /** Terrain sampler for UPAAS foot-placement IK at L0. */
+  terrainHeightAt?: ((x: number, z: number) => number | null) | null
 }
 
 export interface OrganismModelProps {
   species: string
   drive?: OrganismDrive
+  /** UPAAS additive articulation/expression channel. Absent = UCAS only
+   *  (habitat default until a caller opts in). */
+  upaas?: UpaasDrive
   /** Ground/water-surface position; model feet rest here. */
   position: [number, number, number]
   /** Yaw radians the organism faces (smoothed internally). */
@@ -75,6 +96,7 @@ interface ReadyModel {
   instance: THREE.Group
   controller: AnimationController
   procedural: ProceduralAnimator
+  upaasAnimator: UpaasAnimator
   displayH: number
   materials: THREE.Material[]
 }
@@ -112,7 +134,9 @@ function buildInstance(manifest: ModelManifest, model: LoadedModel,
     const controller = new AnimationController(instance, model.animations)
     const procedural = new ProceduralAnimator(
       body, instance, manifest.locomotion_family, manifest.secondary_family, phaseSeed)
-    return { manifest, handle: null as unknown as ModelHandle, instance, controller, procedural, displayH, materials }
+    const upaasAnimator = new UpaasAnimator(
+      body, instance, manifest.locomotion_family)
+    return { manifest, handle: null as unknown as ModelHandle, instance, controller, procedural, upaasAnimator, displayH, materials }
   } catch {
     return null
   }
@@ -126,7 +150,7 @@ const WHITE = new THREE.Color('#ffffff')
 
 export function OrganismModel(props: OrganismModelProps) {
   const {
-    species, drive, position, heading = 0, velocity = 0, behavior = 'idle',
+    species, drive, upaas, position, heading = 0, velocity = 0, behavior = 'idle',
     semanticState, sleepState = null, alive = true, energy = 0.8,
     playfulness = 0.5, flightHeight = 0, selected = false, onSelect,
     phaseSeed = 0,
@@ -135,7 +159,10 @@ export function OrganismModel(props: OrganismModelProps) {
   const [failed, setFailed] = useState(false)
   const outer = useRef<THREE.Group>(null)
   const root = useRef<THREE.Group>(null)
+  const posture = useRef<THREE.Group>(null)
   const body = useRef<THREE.Group>(null)
+  /** L2/L3 animation-update accumulator (fidelity throttling). */
+  const lodAccum = useRef(0)
   const zzz = useRef<THREE.Sprite>(null)
   const headingRef = useRef(heading)
   const velocityRef = useRef(0)
@@ -176,6 +203,7 @@ export function OrganismModel(props: OrganismModelProps) {
       if (built) {
         built.controller.dispose()
         built.procedural.reset()
+        built.upaasAnimator.reset()
         built.materials.forEach((m) => m.dispose())
       }
       handle?.release()
@@ -206,6 +234,15 @@ export function OrganismModel(props: OrganismModelProps) {
       mat.opacity = opacity
     }
   }, [ready, alive, sleepState])
+
+  // Report UPAAS rig mapping to the caller (viewer inspector).
+  const rigReportedFor = useRef<ReadyModel | null>(null)
+  useEffect(() => {
+    if (ready && upaas?.onRigMapped && rigReportedFor.current !== ready) {
+      rigReportedFor.current = ready
+      upaas.onRigMapped(ready.upaasAnimator.rig)
+    }
+  }, [ready, upaas])
 
   useFrame(({ clock }, dt) => {
     const t = clock.elapsedTime
@@ -242,18 +279,103 @@ export function OrganismModel(props: OrganismModelProps) {
     headingRef.current += dh * (1 - Math.exp(-step / 0.25))
     velocityRef.current += (liveVelocity - velocityRef.current) * (1 - Math.exp(-step / 0.3))
     if (root.current) root.current.rotation.y = headingRef.current
-    if (ready) {
+
+    // --- UPAAS expressive posture (habitat drive only) -------------
+    // Posture wrapper sits between heading root and the UCAS body
+    // group, so emotion-driven crouch/puff/lean/bounce compose with
+    // procedural/clip animation instead of fighting it.
+    const expr = drive?.expression
+    const fidelity = drive?.fidelity ?? 0
+    if (posture.current) {
+      if (expr) {
+        const moving = velocityRef.current > 0.15
+        const bobHz = 1.6 * expr.stride
+        const bounceY = moving
+          ? Math.abs(Math.sin(t * Math.PI * bobHz + phaseSeed * 6.28))
+            * 0.07 * expr.bounce
+          : Math.sin(t * 1.5 + phaseSeed * 6.28) * 0.015 * expr.bounce
+        const headBobPitch = moving
+          ? Math.sin(t * Math.PI * 2 * bobHz + phaseSeed * 6.28)
+            * 0.07 * expr.headBob
+          : Math.sin(t * 0.9 + phaseSeed * 6.28) * 0.03 * expr.headBob
+        const squashY = 1 - expr.crouch * 0.16 + expr.squash
+          + expr.puff * 0.05
+        const puffXZ = 1 + expr.puff * 0.13 - expr.squash * 0.55
+        posture.current.position.y = bounceY
+          + expr.headHeight * displayH * 0.045 - expr.crouch * displayH * 0.06
+        posture.current.rotation.set(
+          expr.headPitch + expr.crouch * 0.16 - expr.headHeight * 0.06
+            + headBobPitch,
+          expr.gazeYaw,
+          expr.leanRoll + expr.crouch * 0.03,
+        )
+        posture.current.scale.set(puffXZ, Math.max(0.62, squashY), puffXZ)
+      } else {
+        posture.current.position.y = 0
+        posture.current.rotation.set(0, 0, 0)
+        posture.current.scale.set(1, 1, 1)
+      }
+    }
+
+    // --- Fidelity-gated animation update ---------------------------
+    // L0/L1 every frame; L2 throttled to ~12 Hz with accumulated dt
+    // (motion stays continuous, just coarser); L3 suspended — the
+    // drive position above still resyncs the organism each frame.
+    let animStep = step
+    if (fidelity === 3) {
+      animStep = 0
+      lodAccum.current = 0
+    } else if (fidelity === 2) {
+      lodAccum.current += step
+      if (lodAccum.current < 0.083) animStep = 0
+      else { animStep = Math.min(lodAccum.current, 0.16); lodAccum.current = 0 }
+    }
+    if (ready && animStep > 0) {
       const clipCovers = ready.controller.setState(liveState)
-      ready.controller.update(step, velocityRef.current)
-      ready.procedural.update(t, step, {
+      ready.controller.update(animStep, velocityRef.current)
+      ready.procedural.update(t, animStep, {
         state: liveState,
         // Real clip playing: procedural becomes an aliveness layer.
         // No clip: procedural carries the state fully.
         intensity: clipCovers ? 0.3 : 1,
-        velocity: velocityRef.current,
+        velocity: velocityRef.current * (expr?.stride ?? 1),
         energy: liveEnergy,
         playfulness,
       })
+      // UPAAS core additive layer: facial, look-at, IK, secondary —
+      // after clips + procedural. Viewer opt-in via `upaas` drive;
+      // habitat via expressive drive params (OSIA-derived), adapted
+      // through the core's expressionFromHabitatParams. L0 full
+      // (reach + foot IK), L1 expression/secondary only.
+      if (upaas) {
+        ready.upaasAnimator.update(t, animStep, {
+          expression: upaas.expression,
+          lookTargetLocal: upaas.lookTargetLocal,
+          reachTargetLocal: upaas.reachTargetLocal,
+          secondary: upaas.secondary,
+          fidelity: upaas.fidelity,
+          terrainHeightAt: upaas.terrainHeightAt ?? null,
+          worldPosition: drive?.position ?? position,
+          heading: headingRef.current,
+          velocity: velocityRef.current,
+          seed: phaseSeed,
+        })
+      } else if (expr && fidelity <= 1) {
+        ready.upaasAnimator.update(t, animStep, {
+          expression: expressionFromHabitatParams(expr),
+          lookTargetLocal: drive?.gazeTargetLocal ?? null,
+          reachTargetLocal: fidelity === 0
+            ? drive?.reachTargetLocal ?? null : null,
+          secondary: fidelity === 0 ? 0.9 : 0.55,
+          fidelity,
+          terrainHeightAt: fidelity === 0
+            ? drive?.terrainHeightAt ?? null : null,
+          worldPosition: drive?.position ?? position,
+          heading: headingRef.current,
+          velocity: velocityRef.current,
+          seed: phaseSeed,
+        })
+      }
     }
     if (zzz.current && sleepState === 'asleep') {
       const cycle = (t * 0.35 + Math.abs(phaseSeed % 1)) % 1
@@ -279,6 +401,7 @@ export function OrganismModel(props: OrganismModelProps) {
       </mesh>
       <group ref={root} position={[0, hoverY, 0]}
         onClick={(e) => { e.stopPropagation(); onSelect?.() }}>
+        <group ref={posture}>
         <group ref={body}>
           {ready ? (
             <primitive object={ready.instance} />
@@ -300,6 +423,7 @@ export function OrganismModel(props: OrganismModelProps) {
               />
             </mesh>
           )}
+        </group>
         </group>
         {zzzMap && (
           <sprite ref={zzz} position={[displayH * 0.4, displayH * 0.95, 0]} scale={[2.2, 1.1, 1]}>
