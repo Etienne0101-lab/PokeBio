@@ -5,8 +5,8 @@ import {
   SpringDamper, clampRom, solveFabrik, solveTwoBone, v3, type Vec3,
 } from './math'
 import {
-  EXPRESSION_LIBRARY, blendExpressions, blinkAmount, emotionLabel,
-  expressionFromEmotion, mixExpressions,
+  EXPRESSION_LIBRARY, EXPRESSION_NAMES, blendExpressions, blinkAmount,
+  emotionLabel, expressionFromEmotion, microExpression, mixExpressions,
 } from './expression'
 import { COMPONENT_ROM, FAMILY_COMPONENTS, romFor } from './anatomy'
 import {
@@ -494,6 +494,96 @@ console.log('model audit registry (all 151)')
     faceCorrection('sandshrew')?.eyeLineShift === -0.16)
   check('audit face correction fills unlisted species',
     faceCorrection('eevee') !== null)
+}
+
+console.log('universal overhaul (manifest/state/secondary/personality/lod)')
+{
+  const { movementProfile, movementCount, availableStates,
+    AnimationStateMachine, intentToAnimState, secondaryDrive,
+    physicsModeFor, impactRecovery, surfaceForBiome, SURFACE_GAIT,
+    animationPersonality, lodTierFor, anatomyCategories,
+  } = await import('./universal')
+  const { allSpeciesManifests, assetDefinition, validateAllSpecies,
+    generateSpeciesManifest } = await import('../assets/species-manifest')
+
+  check('expression library 19', EXPRESSION_NAMES.length === 19,
+    `${EXPRESSION_NAMES.length}`)
+  for (const n of ['content','playful','frustrated','confident',
+    'defensive','alert','confused'] as const) {
+    check(`expression ${n} sane`, Math.abs(EXPRESSION_LIBRARY[n].mouth) <= 1
+      && EXPRESSION_LIBRARY[n].tension >= 0
+      && EXPRESSION_LIBRARY[n].tension <= 1)
+  }
+  const micro = microExpression(EXPRESSION_LIBRARY.fearful, 3.2, 0.4,
+    { avoidance: 0.9, engagement: 0.1 })
+  check('gaze avoidance turns away/down',
+    micro.eyeDirection[0] > 0.2 && micro.eyeDirection[1] < 0)
+  const microCalm = microExpression(EXPRESSION_LIBRARY.happy, 3.2, 0.4,
+    { avoidance: 0, engagement: 1 })
+  check('engaged gaze stays forward', microCalm.eyeDirection[2] > 0.9)
+
+  const manifests = allSpeciesManifests()
+  check('manifests cover 151', manifests.length === 151)
+  check('every manifest movement capabilities >=5',
+    manifests.every((m) => m.movement.capabilityCount >= 5))
+  check('every manifest states >=13',
+    manifests.every((m) => m.movement.states.length >= 13))
+  check('every manifest joint map + ROM bounded',
+    manifests.every((m) => m.joints.length >= 3
+      && m.joints.every((j) => j.rom.pitch[0] <= j.rom.pitch[1])))
+  check('multi-head facial overlay suppressed in manifest',
+    manifests.every((m) => !m.skeleton.multiHead || !m.facial.overlay))
+  const pika = generateSpeciesManifest('pikachu')!
+  check('pikachu manifest bipedal + url-only',
+    pika.anatomy.categories.includes('bipedal')
+    && pika.licenceClass === 'development_only_url_load')
+  check('asset definition upaas compatible',
+    assetDefinition('gyarados')?.upaasCompatible === true)
+  const val = validateAllSpecies()
+  check('validation suite all checks pass', val.summary.passRate === 1,
+    JSON.stringify(val.summary))
+  check('validation honest partials exist', val.summary.partial > 0)
+
+  const avian = movementProfile('avian', null, { wing: 4 })
+  check('avian aerial taxonomy', avian.aerial.includes('perching')
+    && avian.aerial.includes('wing-folding'))
+  const plant = movementProfile('plant', null, {})
+  check('plant no run/fly assigned', !plant.ground.includes('run')
+    && plant.aerial.length === 0)
+  check('squirtle amphibious categories',
+    anatomyCategories('bipedal', 'aquatic', {}).includes('amphibious'))
+  const sm = new AnimationStateMachine(avian)
+  const tr = sm.request('walking', 10)
+  check('state machine transition + blend', tr.to === 'walking'
+    && tr.blendS > 0 && sm.blendProgress(10) === 0
+    && sm.blendProgress(11) === 1)
+  const plantSm = new AnimationStateMachine(plant)
+  check('unavailable state substitutes idle',
+    plantSm.request('running', 0).substituted === true)
+  check('intent mapping', intentToAnimState('feed') === 'eating'
+    && intentToAnimState('call') === 'communicating')
+
+  const sec = secondaryDrive({ accel: 10, turnRate: 5, wind: 1,
+    inWater: true, speed: 3 })
+  check('secondary drive bounded', Math.abs(sec.accelLag) <= 0.35
+    && Math.abs(sec.turnSway) <= 0.4 && sec.ampScale <= 1.8
+    && sec.freqScale < 1)
+  check('physics modes', physicsModeFor({ falling: true }) === 'C-impact'
+    && physicsModeFor({ onSlope: true }) === 'B-ik-terrain'
+    && physicsModeFor({}) === 'A-animation')
+  check('impact recovery bounded', impactRecovery(20).squash <= 0.45)
+  check('surface gait', surfaceForBiome('snowy tundra') === 'snow'
+    && SURFACE_GAIT.snow.lift > SURFACE_GAIT.grass.lift)
+  const p1 = animationPersonality('org_1', { playfulness: 0.9 })
+  const p2 = animationPersonality('org_2', { playfulness: 0.1 })
+  check('personality deterministic + individual',
+    animationPersonality('org_1', { playfulness: 0.9 }).gaitScale
+      === p1.gaitScale && p1.playfulness > p2.playfulness
+    && p1.phaseSeed !== p2.phaseSeed)
+  check('lod tiers', lodTierFor({ distanceM: 5 }).tier === 'ultra'
+    && lodTierFor({ distanceM: 5, mobile: true }).tier === 'high'
+    && lodTierFor({ distanceM: 200 }).fullModel === false)
+  check('movement count taxonomy', movementCount(avian) >= 20)
 }
 
 if (failures) throw new Error(`${failures} UPAAS selftest failures`)

@@ -40,6 +40,9 @@ export type ExpressionName =
   | 'neutral' | 'happy' | 'curious' | 'excited' | 'sad' | 'fearful'
   | 'angry' | 'relaxed' | 'sleepy' | 'surprised' | 'suspicious'
   | 'affectionate'
+  // 2026-12-14 overhaul: directive Part V library completed to 19.
+  | 'content' | 'playful' | 'frustrated' | 'confident' | 'defensive'
+  | 'alert' | 'confused'
 
 type ExprPatch = Partial<Omit<OrganismExpression, 'eyeDirection'>>
 
@@ -60,6 +63,13 @@ export const EXPRESSION_LIBRARY: Record<ExpressionName, OrganismExpression> = {
   surprised: expr({ mouth: 0.1, jawOpen: 0.8, tension: 0.6, alertness: 1, droop: 0, posture: 0.6 }),
   suspicious: expr({ mouth: -0.3, tension: 0.7, alertness: 0.85, droop: 0.35, posture: -0.25, blinkLeft: 0.45, blinkRight: 0.15, headTilt: -0.18 }),
   affectionate: expr({ mouth: 0.65, tension: 0.08, alertness: 0.55, droop: 0.3, posture: 0.1, puff: 0.3, blinkLeft: 0.3, blinkRight: 0.3, headTilt: 0.15 }),
+  content: expr({ mouth: 0.45, tension: 0.08, alertness: 0.45, droop: 0.35, posture: 0.05, puff: 0.15, blinkLeft: 0.2, blinkRight: 0.2 }),
+  playful: expr({ mouth: 0.75, jawOpen: 0.3, tension: 0.15, alertness: 0.85, droop: 0.05, posture: 0.45, puff: 0.3, headTilt: 0.22 }),
+  frustrated: expr({ mouth: -0.55, jawOpen: 0.15, tension: 0.85, alertness: 0.7, droop: 0.45, posture: -0.2, puff: 0.2, blinkLeft: 0.3, blinkRight: 0.1 }),
+  confident: expr({ mouth: 0.35, tension: 0.3, alertness: 0.8, droop: 0.05, posture: 0.75, puff: 0.25 }),
+  defensive: expr({ mouth: -0.45, jawOpen: 0.2, tension: 0.9, alertness: 0.95, droop: 0.6, posture: -0.65, puff: 0.45 }),
+  alert: expr({ mouth: 0, tension: 0.55, alertness: 1, droop: 0, posture: 0.5 }),
+  confused: expr({ mouth: -0.15, jawOpen: 0.12, tension: 0.45, alertness: 0.75, droop: 0.3, posture: -0.05, blinkLeft: 0.4, blinkRight: 0.05, headTilt: -0.32 }),
 }
 
 export const EXPRESSION_NAMES = Object.keys(EXPRESSION_LIBRARY) as ExpressionName[]
@@ -137,6 +147,12 @@ export function expressionFromEmotion(state: {
   add('curious', state.curiosity)
   add('affectionate', state.affection)
   add('suspicious', state.anxiety)
+  add('frustrated', state.frustration)
+  add('defensive', state.fear !== undefined && (state.dominance ?? 0) > 0.2
+    ? state.fear * 0.7 : undefined)
+  add('confident', (state.dominance ?? 0) > 0.45 && v > 0
+    ? state.dominance : undefined)
+  add('content', v > 0.15 && arousal < 0.4 ? v : undefined)
   add('sleepy', state.fatigue)
   add('excited', v > 0.4 && arousal > 0.7 ? arousal : undefined)
   const e = mixExpressions(parts)
@@ -206,5 +222,52 @@ export function expressionFromHabitatParams(p: {
     posture: clamp(p.headHeight - p.crouch, -1, 1),
     puff: clamp01(Math.max(p.puff, p.cheekPuff)),
     headTilt: 0,
+  }
+}
+
+/**
+ * Organic facial behaviour layer (directive 5.3): microexpressions,
+ * asymmetry, gaze micro-shifts and gaze avoidance on top of a base
+ * expression. Deterministic given elapsed+seed; amplitudes small and
+ * bounded so the face stays alive without caricature. `avoidance`
+ * 0..1 (fear/submission/social discomfort) turns gaze away/down;
+ * `engagement` 0..1 steadies gaze toward the target (eye contact).
+ */
+export function microExpression(
+  base: OrganismExpression,
+  elapsed: number,
+  seed = 0,
+  opts: { avoidance?: number; engagement?: number } = {},
+): OrganismExpression {
+  const avoidance = clamp01(opts.avoidance ?? 0)
+  const engagement = clamp01(opts.engagement ?? 0.5)
+  const s = seed * 13.73
+  // Slow asymmetric drift: independent left/right lid + mouth corner
+  // tension read via blink asymmetry and head tilt wobble.
+  const asym = Math.sin(elapsed * 0.37 + s) * 0.06
+  // Microexpression pulses: brief tension/mouth flickers, ~every 7s.
+  const pulsePhase = ((elapsed + seed * 5.1) % 7.3) / 7.3
+  const pulse = pulsePhase < 0.06
+    ? Math.sin((pulsePhase / 0.06) * Math.PI) : 0
+  const gazeWander = (1 - engagement * 0.7) * 0.12
+  const yaw = Math.sin(elapsed * 0.53 + s * 2) * gazeWander
+    + avoidance * 0.55 // gaze aversion turns away
+  const pitch = Math.sin(elapsed * 0.41 + s) * gazeWander * 0.6
+    - avoidance * 0.3 // and down
+  const dir: Vec3 = [
+    base.eyeDirection[0] + Math.sin(yaw),
+    clamp(base.eyeDirection[1] + pitch, -0.8, 0.8),
+    Math.max(0.15, base.eyeDirection[2] * Math.cos(yaw)),
+  ]
+  const len = Math.hypot(dir[0], dir[1], dir[2]) || 1
+  return {
+    ...base,
+    eyeDirection: [dir[0] / len, dir[1] / len, dir[2] / len],
+    blinkLeft: clamp01(base.blinkLeft + Math.max(0, asym)),
+    blinkRight: clamp01(base.blinkRight + Math.max(0, -asym)),
+    mouth: clamp(base.mouth + pulse * 0.12 * (base.mouth >= 0 ? 1 : -1), -1, 1),
+    tension: clamp01(base.tension + pulse * 0.1),
+    headTilt: base.headTilt + Math.sin(elapsed * 0.29 + s) * 0.03,
+    droop: clamp01(base.droop + avoidance * 0.25),
   }
 }

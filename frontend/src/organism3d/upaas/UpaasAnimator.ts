@@ -18,8 +18,11 @@ import {
   v3, yawPitchOf, type Vec3,
 } from './math'
 import {
-  blinkAmount, type OrganismExpression,
+  blinkAmount, microExpression, type OrganismExpression,
 } from './expression'
+import {
+  secondaryDrive, type SecondaryEnv,
+} from './universal'
 import { romFor, type FidelityLevel, type RigFamily } from './anatomy'
 import { mapRig, type MappedBone, type RigMap } from './rigMap'
 import {
@@ -60,6 +63,8 @@ export interface UpaasParams {
   displayHeight?: number
   /** Camera world position for overlay billboard/turn-away fade. */
   cameraPosition?: Vec3 | null
+  /** Environment for secondary motion (wind/water); accel/turn derived. */
+  env?: SecondaryEnv
 }
 
 /** Mutable per-frame drive channel (mirrors OrganismDrive pattern). */
@@ -101,6 +106,8 @@ export class UpaasAnimator {
   private headMetricsTried = false
   /** 0..1 how much face the rig itself can show (see facialOverlay). */
   readonly facialStrength: number
+  private prevVelocity = 0
+  private prevHeading: number | null = null
   private lookYaw = new SpringDamper(0, 7, 0.85)
   private lookPitch = new SpringDamper(0, 7, 0.85)
 
@@ -375,6 +382,32 @@ export class UpaasAnimator {
       e[key] += (target[key] - e[key]) * k
     }
     e.eyeDirection = target.eyeDirection
+    // Organic facial behaviour: microexpressions/asymmetry/gaze
+    // avoidance (fear-tension turns gaze away/down), bounded.
+    const micro = microExpression(e, elapsed, p.seed ?? 0, {
+      avoidance: clamp01((e.tension - 0.62) * 1.8),
+      engagement: e.alertness,
+    })
+    e.blinkLeft = micro.blinkLeft; e.blinkRight = micro.blinkRight
+    e.mouth = micro.mouth; e.headTilt = micro.headTilt
+    e.eyeDirection = micro.eyeDirection
+    // Environment-responsive secondary drive (accel/turn derived from
+    // drive velocity/heading; wind/water supplied by caller).
+    const vel = p.velocity ?? 0
+    const accel = step > 0 ? (vel - this.prevVelocity) / step : 0
+    this.prevVelocity = vel
+    let turnRate = 0
+    if (p.heading !== undefined && this.prevHeading !== null && step > 0) {
+      let d = p.heading - this.prevHeading
+      while (d > Math.PI) d -= Math.PI * 2
+      while (d < -Math.PI) d += Math.PI * 2
+      turnRate = d / step
+    }
+    if (p.heading !== undefined) this.prevHeading = p.heading
+    const sec = secondaryDrive({
+      accel, turnRate, speed: vel,
+      wind: p.env?.wind, inWater: p.env?.inWater,
+    })
 
     const t = elapsed
     const blink = blinkAmount(t, p.seed ?? 0, e.alertness,
@@ -458,25 +491,25 @@ export class UpaasAnimator {
     }
 
     // -- secondary appendages: ears / antennae / whiskers / fins -------
-    const sway = Math.sin(t * 2.1) * 0.05 * secondary
+    const sway = Math.sin(t * 2.1 * sec.freqScale) * 0.05 * secondary * sec.ampScale * sec.flutter
     const velocityLag = clamp((p.velocity ?? 0) * 0.03, 0, 0.25)
     for (const ear of this.bonesOf('ears')) {
       const s = this.spring(`ear${ear.side}`, 9, 0.3)
       const droopAngle = s.step(e.droop * 0.85 - e.alertness * 0.25, step)
       this.applyEuler(ear,
-        droopAngle * 0.7 + sway + velocityLag,
+        droopAngle * 0.7 + sway + velocityLag + sec.accelLag,
         0,
         (ear.side || 1) * droopAngle * 0.55)
     }
     for (const ant of this.bonesOf('antenna')) {
       const s = this.spring(`ant${ant.side}${ant.depth}`, 7, 0.25)
-      const v = s.step(Math.sin(t * 2.7 + ant.depth) * 0.16 * secondary
+      const v = s.step(Math.sin(t * 2.7 * sec.freqScale + ant.depth) * 0.16 * secondary * sec.ampScale
         + e.alertness * 0.1, step)
       this.applyEuler(ant, v, v * 0.6 * (ant.side || 1), 0)
     }
     for (const fin of this.bonesOf('fin')) {
       const s = this.spring(`fin${fin.side}${fin.depth}`, 8, 0.4)
-      const v = s.step(Math.sin(t * 3.1 + fin.depth * 0.8) * 0.14 * secondary
+      const v = s.step(Math.sin(t * 3.1 * sec.freqScale + fin.depth * 0.8) * 0.14 * secondary * sec.ampScale
         + e.posture * 0.12, step)
       this.applyEuler(fin, v, 0, (fin.side || 1) * v * 0.7)
     }
@@ -484,7 +517,7 @@ export class UpaasAnimator {
       // Fold/display secondary only; flap stays with UCAS/clips.
       const s = this.spring(`wing${wing.side}${wing.depth}`, 6, 0.45)
       const v = s.step(e.posture * 0.22 + e.tension * 0.1, step)
-      this.applyEuler(wing, 0, 0, (wing.side || 1) * v * secondary)
+      this.applyEuler(wing, sec.accelLag * 0.5, sec.turnSway * 0.4, (wing.side || 1) * v * secondary * sec.flutter)
     }
 
     if (fidelity >= 2) return
@@ -494,8 +527,8 @@ export class UpaasAnimator {
     const tailChain = this.rig.chains.tail
     if (tailChain && tailChain.length >= 2) {
       const swayX = this.spring('tailSway', 5.5, 0.28)
-        .step(Math.sin(t * (1.6 + e.alertness)) * (0.16 + e.alertness * 0.2)
-          * secondary + yaw * 0.12, step)
+        .step(Math.sin(t * (1.6 + e.alertness) * sec.freqScale) * (0.16 + e.alertness * 0.2)
+          * secondary * sec.ampScale + yaw * 0.12 + sec.turnSway, step)
       this.applyChainSway(tailChain, swayX, e.posture * 0.18)
     }
     const spineChain = this.rig.chains.spine

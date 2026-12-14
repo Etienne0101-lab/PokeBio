@@ -414,6 +414,7 @@ export function OrganismModel(props: OrganismModelProps) {
           species,
           displayHeight: ready.actualH,
           cameraPosition: [camera.position.x, camera.position.y, camera.position.z],
+          env: { wind: 0.2, inWater: liveState === 'swim' },
         })
       } else if (expr && fidelity <= 1) {
         ready.upaasAnimator.update(t, animStep, {
@@ -433,6 +434,7 @@ export function OrganismModel(props: OrganismModelProps) {
           species,
           displayHeight: ready.actualH,
           cameraPosition: [camera.position.x, camera.position.y, camera.position.z],
+          env: { wind: 0.25, inWater: liveState === 'swim' },
         })
       } else if (ready) {
         // No expression drive (UPAAS toggled off / L2+): overlay off.

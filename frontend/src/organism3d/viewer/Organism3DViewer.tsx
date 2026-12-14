@@ -30,6 +30,10 @@ import {
   facialControlStrength,
   type ExpressionName, type FaceMode, type RigMap, type UpaasDrive,
 } from '../upaas'
+import {
+  intentToAnimState, STATE_BLEND_S,
+} from '../upaas/universal'
+import { generateSpeciesManifest } from '../assets/species-manifest'
 import { api } from '../../lib/api'
 import { GEN1_SPECIES, dexOf } from '../../lib/species'
 import {
@@ -576,6 +580,10 @@ export default function Organism3DViewer(props: Organism3DViewerProps) {
           <span className="text-xs font-semibold text-forest-300">
             Expression
           </span>
+          <span className="rounded-full bg-graphite-700 px-2 py-0.5 text-xs capitalize text-gray-200"
+            title={`Universal animation state (blend ${STATE_BLEND_S[intentToAnimState(semanticState)]}s, no snapping)`}>
+            {intentToAnimState(semanticState)}
+          </span>
           <span className="rounded-full bg-amber-900 px-2 py-0.5 text-xs capitalize text-amber-200">
             {emotionLabel(blendedExpression)}
             {exprMix > 0.05 && exprMix < 0.95
@@ -666,6 +674,21 @@ export default function Organism3DViewer(props: Organism3DViewerProps) {
                 {' '}· expects {anatomyProfile(manifest).expectedComponents.join(', ')}
               </p>
             )}
+            {(() => {
+              const sm = generateSpeciesManifest(species)
+              return sm ? (
+                <p className="mt-1 break-words text-gray-400">
+                  Universal manifest: {sm.anatomy.categories.join(' + ')} ·{' '}
+                  {sm.movement.capabilityCount} movement capabilities ·{' '}
+                  {sm.movement.states.length} animation states · face{' '}
+                  {sm.facial.mode} · physics {sm.physics.groundContact} ·{' '}
+                  validation {sm.validation.status}
+                  {sm.validation.uncertain.length
+                    ? ` (${sm.validation.uncertain.length} uncertainties flagged)`
+                    : ''}
+                </p>
+              ) : null
+            })()}
             {rig ? (
               <>
                 <p className="mt-1 break-words text-gray-400">{rig.summary}</p>

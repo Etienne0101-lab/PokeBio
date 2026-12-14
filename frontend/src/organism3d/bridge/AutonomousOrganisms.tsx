@@ -36,6 +36,9 @@ import { arrive, blend, flee, obstacleAvoidance, separation, wander, type Circle
 import { SensoryInterface, type SensedEntity } from '../interaction/SensoryInterface'
 import { api } from '../../lib/api'
 import {
+  SURFACE_GAIT, animationPersonality, surfaceForBiome,
+} from '../upaas/universal'
+import {
   normalizeCommEvents, normalizeNetwork, normalizeOrganismSocial,
   type NetworkEdge,
 } from '../../lib/social'
@@ -862,10 +865,14 @@ export function AutonomousOrganisms({ world, agents, manifests, maxAgents = 40, 
               }
             }
           }
-          desired = [
-            desired[0] * rt.expr.gaitSpeed,
-            desired[1] * rt.expr.gaitSpeed,
-          ]
+          // Individual animation personality (deterministic per
+          // organism, PPIL-tilted) + surface-aware gait: presentation
+          // multipliers only, sim authority unchanged.
+          const pers = animationPersonality(rt.org.id, rt.org.traits)
+          const surf = SURFACE_GAIT[surfaceForBiome(rt.org.compartmentId)]
+          const gaitMul = rt.expr.gaitSpeed * pers.gaitScale
+            * surf.speedScale
+          desired = [desired[0] * gaitMul, desired[1] * gaitMul]
         }
       }
 
