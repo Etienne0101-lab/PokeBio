@@ -19,6 +19,7 @@
 // overlay + bone articulation together: jaw/ears/head from the rig,
 // eyes/brows/mouth from the overlay.
 import { clamp, clamp01 } from './math'
+import { auditFaceCorrection, auditMultiHead } from '../assets/model-audit'
 import {
   NEUTRAL_EXPRESSION, type OrganismExpression,
 } from './expression'
@@ -168,7 +169,7 @@ export function faceOverlaySuppressed(
   species: string, headBoneNames: string[] = [],
 ): boolean {
   const s = species.toLowerCase()
-  if (MULTI_HEAD_SPECIES.has(s)) return true
+  if (MULTI_HEAD_SPECIES.has(s) || auditMultiHead(s)) return true
   if (FACE_CORRECTIONS[s]?.suppress) return true
   // Generic detection: 3+ head bones, or paired L/R heads, or
   // HeadA/HeadB/HeadC-style suffixed heads (dugtrio/dodrio rigs).
@@ -180,7 +181,10 @@ export function faceOverlaySuppressed(
 }
 
 export function faceCorrection(species: string): FaceCorrection | null {
-  return FACE_CORRECTIONS[species.toLowerCase()] ?? null
+  // Hand-verified (screenshot-derived) wins; audit-generated
+  // appendage-excess correction systematizes the rest of the dex.
+  return FACE_CORRECTIONS[species.toLowerCase()]
+    ?? auditFaceCorrection(species)
 }
 
 /** Drawable face parameters, all derived from OrganismExpression. */

@@ -15,6 +15,9 @@ import {
   resolveFaceMode, resolveFaceRegistration, scaleExpressionIntensity,
   speciesFaceStyle, type HeadMetrics,
 } from './facialOverlay'
+import {
+  auditFor, auditOrientation, auditSpeciesNames,
+} from '../assets/model-audit'
 
 let failures = 0
 function check(name: string, cond: boolean, detail = ''): void {
@@ -453,6 +456,44 @@ console.log('model orientation (Pikachu face-plant regression)')
     && near(Math.abs(backward.quaternion[1]), 1, 1e-6))
   check('snapAxis rejects ambiguous diagonal',
     snapAxis([1, 0.9, 0]) === null && snapAxis([0, 2, 0.5])?.[1] === 1)
+}
+
+console.log('model audit registry (all 151)')
+{
+  const names = auditSpeciesNames()
+  check('audit covers 151 species', names.length === 151, `${names.length}`)
+  let sane = true
+  let orientCorr = 0
+  let faceCorr = 0
+  for (const name of names) {
+    const a = auditFor(name)
+    if (!a || a.dex < 1 || a.dex > 151) { sane = false; continue }
+    if (a.faceCorrection) {
+      faceCorr += 1
+      if (a.faceCorrection.planeScale < 0.8 || a.faceCorrection.planeScale > 1
+        || a.faceCorrection.eyeLineShift < -0.2
+        || a.faceCorrection.eyeLineShift > 0) sane = false
+    }
+    if (a.orientation?.source === 'skeleton-heuristic') {
+      orientCorr += 1
+      const up = a.orientation.nativeUp
+      const fwd = a.orientation.nativeForward
+      const dot = up[0]*fwd[0] + up[1]*fwd[1] + up[2]*fwd[2]
+      if (dot !== 0) sane = false
+    }
+    if (a.movement && (a.movement.coverage < 0 || a.movement.coverage > 1)) sane = false
+    if (a.grounding?.bboxDims?.some((d) => !(d > 0))) sane = false
+  }
+  check('all audit entries sane ranges', sane)
+  check('audit orientation corrections bounded (<=4)', orientCorr <= 4, `${orientCorr}`)
+  check('audit face corrections generated (>30)', faceCorr > 30, `${faceCorr}`)
+  const pika = auditOrientation('pikachu')
+  check('pikachu audit orientation Z-up/-Y-forward',
+    pika?.nativeUp[2] === 1 && pika?.nativeForward[1] === -1)
+  check('hand face correction still wins for sandshrew',
+    faceCorrection('sandshrew')?.eyeLineShift === -0.16)
+  check('audit face correction fills unlisted species',
+    faceCorrection('eevee') !== null)
 }
 
 if (failures) throw new Error(`${failures} UPAAS selftest failures`)

@@ -12,6 +12,7 @@
 // or accumulating. If another writer overwrote a bone since last frame
 // (detected by quaternion mismatch), its value is treated as the base.
 import * as THREE from 'three'
+import { auditHeadAnchor } from '../assets/model-audit'
 import {
   SpringDamper, clamp, clamp01, solveFabrik, solveTwoBone,
   v3, yawPitchOf, type Vec3,
@@ -258,8 +259,10 @@ export class UpaasAnimator {
     } else {
       // No head bone mapped (e.g. oddish): anchor near the top-front
       // of the body so expression still reads.
+      const auditAnchor = auditHeadAnchor(p.species ?? '')
       anchor = this.body.getWorldPosition(new THREE.Vector3())
-        .addScaledVector(up, displayH * 0.72)
+        .addScaledVector(up, displayH * (auditAnchor?.heightFrac ?? 0.72))
+        .addScaledVector(facing, displayH * (auditAnchor?.forwardFrac ?? 0))
     }
     const style = speciesFaceStyle(p.species ?? '')
     const scaled = scaleExpressionIntensity(e, p.faceIntensity ?? 1)

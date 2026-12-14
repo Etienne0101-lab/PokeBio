@@ -14,6 +14,7 @@
 // the loaded instance.
 import * as THREE from 'three'
 import type { LocomotionFamily } from './model-registry'
+import { auditOrientation } from './model-audit'
 
 /**
  * Verified native-orientation corrections (re-exported by the model
@@ -300,10 +301,11 @@ export function resolveOrientation(
   species: string, family: LocomotionFamily, instance: THREE.Object3D,
 ): OrientationCorrection {
   const table = SPECIES_ORIENTATION_CORRECTIONS[species.toLowerCase()]
+    ?? auditOrientation(species)
   if (table) {
     return {
       quaternion: quaternionFromNativeBasis(table.nativeUp, table.nativeForward),
-      source: 'species-table',
+      source: SPECIES_ORIENTATION_CORRECTIONS[species.toLowerCase()] ? 'species-table' : 'skeleton-heuristic',
       label: table.label,
       nativeUp: table.nativeUp,
       nativeForward: table.nativeForward,
