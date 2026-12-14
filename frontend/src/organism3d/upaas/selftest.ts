@@ -18,6 +18,9 @@ import {
 import {
   auditFor, auditOrientation, auditSpeciesNames,
 } from '../assets/model-audit'
+import {
+  MotionAggregator, estimateMotionSample,
+} from '../telemetry/motionTelemetry'
 
 let failures = 0
 function check(name: string, cond: boolean, detail = ''): void {
@@ -584,6 +587,43 @@ console.log('universal overhaul (manifest/state/secondary/personality/lod)')
     && lodTierFor({ distanceM: 5, mobile: true }).tier === 'high'
     && lodTierFor({ distanceM: 200 }).fullModel === false)
   check('movement count taxonomy', movementCount(avian) >= 20)
+}
+
+console.log('motion telemetry (RSI Lane 1)')
+{
+  const walk = estimateMotionSample({
+    species: 'pikachu', state: 'walk', family: 'bipedal',
+    velocity: 1.8, flightHeight: 0, frameMs: 16 })
+  check('telemetry walk foot-slide small', (walk.foot_slide ?? 9) < 0.05)
+  const skate = estimateMotionSample({
+    species: 'pikachu', state: 'walk', family: 'bipedal',
+    velocity: 6, flightHeight: 0 })
+  check('telemetry skating detected',
+    (skate.foot_slide ?? 0) > (walk.foot_slide ?? 0) + 0.3)
+  const perch = estimateMotionSample({
+    species: 'pidgeotto', state: 'idle', family: 'avian',
+    velocity: 0, flightHeight: 1.6 })
+  check('telemetry avian perch wing ok', perch.wing_error === 0)
+  const stall = estimateMotionSample({
+    species: 'pidgeotto', state: 'fly', family: 'avian',
+    velocity: 0.1, flightHeight: 0.2 })
+  check('telemetry stall wing error', (stall.wing_error ?? 0) > 0.3)
+  const dug = estimateMotionSample({
+    species: 'dugtrio', state: 'idle', family: 'burrow',
+    velocity: 0, flightHeight: 0 })
+  check('telemetry multi-head overlay omitted',
+    dug.overlay_error === undefined)
+  const agg = new MotionAggregator()
+  for (let i = 0; i < 10; i++) {
+    agg.add('pikachu', 'walk', { foot_slide: 0.1, snap: 0.2 })
+  }
+  agg.add('pidgeotto', 'idle', { wing_error: 0 })
+  const drained = agg.drain(64)
+  check('telemetry aggregator means + drain',
+    drained.length === 2 && drained[0].species === 'pikachu'
+    && drained[0].samples === 10
+    && near(drained[0].means.foot_slide ?? 0, 0.1)
+    && agg.size === 0)
 }
 
 if (failures) throw new Error(`${failures} UPAAS selftest failures`)

@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../lib/api'
 import NetworkGraph from '../components/observatory/NetworkGraph'
+import MotionQualityPanel from '../components/observatory/MotionQualityPanel'
 import OrganismInspector from '../components/observatory/OrganismInspector'
 import {
   normalizeCommEvents, normalizeConventions, normalizeGroups,
@@ -559,6 +560,7 @@ export default function Observatory() {
           </Section>
         </div>
       )}
+      <div className="mt-4"><MotionQualityPanel /></div>
     </div>
   )
 }

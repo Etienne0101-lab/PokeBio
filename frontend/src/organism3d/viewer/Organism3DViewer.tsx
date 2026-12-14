@@ -34,6 +34,7 @@ import {
   intentToAnimState, STATE_BLEND_S,
 } from '../upaas/universal'
 import { generateSpeciesManifest } from '../assets/species-manifest'
+import { recordMotionSample } from '../telemetry/motionTelemetry'
 import { api } from '../../lib/api'
 import { GEN1_SPECIES, dexOf } from '../../lib/species'
 import {
@@ -102,14 +103,16 @@ function Controls({ autoRotate, targetY }: { autoRotate: boolean; targetY: numbe
 
 /** In-place locomotion demo: walk/run/swim/fly circle the disc,
  *  heading tangent; flyers hover, swimmers bob, climbers rise. */
-function Rig({ drive, action, family, speed, biome }: {
+function Rig({ drive, action, family, speed, biome, species }: {
   drive: OrganismDrive
   action: SemanticState
   family: string
   speed: number
   biome: string
+  species: string
 }) {
   const angle = useRef(0)
+  const telemetryTimer = useRef(0)
   useFrame((_, dt) => {
     const step = Math.min(dt, 0.05) * speed
     const moving = action === 'walk' || action === 'run'
@@ -135,6 +138,16 @@ function Rig({ drive, action, family, speed, biome }: {
           : action === 'climb'
             ? 0.8 + Math.abs(Math.sin(t * 0.7)) * 1.2
             : 0
+    // RSI Lane 1 motion telemetry: 4Hz proxy sample, aggregate-only.
+    telemetryTimer.current += dt
+    if (telemetryTimer.current >= 0.25) {
+      telemetryTimer.current = 0
+      recordMotionSample({
+        species, state: action, family,
+        velocity: drive.velocity, flightHeight: drive.flightHeight,
+        frameMs: Math.min(250, dt * 1000),
+      }, 'viewer')
+    }
   }, -1)
   return null
 }
@@ -463,7 +476,7 @@ export default function Organism3DViewer(props: Organism3DViewerProps) {
           <ContactShadow biome={biome}
             getPosition={() => drive.position} />
           <Rig drive={drive} action={semanticState} family={family}
-            speed={speed} biome={biome} />
+            speed={speed} biome={biome} species={species} />
           {reachDemo && <ReachOrb drive={upaasDrive} />}
           <OrganismModel
             key={species}

@@ -35,6 +35,7 @@ import { SpatialHash } from '../navigation/spatialHash'
 import { arrive, blend, flee, obstacleAvoidance, separation, wander, type CircleObstacle } from '../navigation/steering'
 import { SensoryInterface, type SensedEntity } from '../interaction/SensoryInterface'
 import { api } from '../../lib/api'
+import { recordMotionSample } from '../telemetry/motionTelemetry'
 import {
   SURFACE_GAIT, animationPersonality, surfaceForBiome,
 } from '../upaas/universal'
@@ -285,6 +286,7 @@ export function AutonomousOrganisms({ world, agents, manifests, maxAgents = 40, 
   const selectedPathRef = useRef<Vec3[]>([])
   const runtimes = useRef(new Map<string, Runtime>())
   const elapsed = useRef(0)
+  const telemetryTimer = useRef(0)
 
   // --- UPAAS expressive layer state ---------------------------------
   // Live OSIA network (valence + dominant emotion + directional
@@ -1045,6 +1047,25 @@ export function AutonomousOrganisms({ world, agents, manifests, maxAgents = 40, 
           rt.group.scale.set(1, 1, 1)
           rt.group.rotation.z = 0
         }
+      }
+    }
+    // RSI Lane 1 motion telemetry: 2Hz, full models only (<=12),
+    // aggregate-only proxy samples; never touches organism state.
+    telemetryTimer.current += dt
+    if (telemetryTimer.current >= 0.5) {
+      telemetryTimer.current = 0
+      let sampled = 0
+      for (const rt of rts) {
+        if (sampled >= 12 || !fullIds.has(rt.org.id)) continue
+        sampled += 1
+        recordMotionSample({
+          species: rt.org.species, state: rt.drive.semanticState,
+          family: rt.movement.family, velocity: rt.drive.velocity,
+          flightHeight: rt.drive.flightHeight,
+          groundBias: rt.drive.position[1]
+            - groundAt(rt.drive.position[0], rt.drive.position[2]),
+          frameMs: Math.min(250, rawDt * 1000),
+        }, 'habitat')
       }
     }
   })
