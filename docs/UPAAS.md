@@ -140,3 +140,28 @@ expressive animation layer, not photoreal facial rigging. If future
 models ship blendshapes/eye bones, hybrid automatically leans on
 them (opacity scales down with measured facial control strength,
 shown in the viewer).
+
+### Registration v2 (2026-12-14, cross-model screenshots)
+
+Stephen's Sandshrew/Nidoqueen/Dugtrio/Alakazam screenshots showed a
+consistent pattern, not per-species accidents: overlay eyes above the
+painted eyes (double eyes), white-sclera googly style clashing with
+painted dark ovals, oversized dark mouth, and a rotated single face
+on multi-head Dugtrio. Causes: ears/crests/horns skinned to the head
+bone inflated measured head bounds and pushed the eye line up; eye
+style/spacing did not match the painted style; one plane cannot
+register on several heads.
+
+V2: head-CORE percentile bounds (appendage outliers trimmed), eye
+line at core middle, front offset measured in the eye band; dark
+oval eyes (lid/brow/pupil-shift only where painted eyes are large,
+e.g. Sandshrew), subtle brows, small mouth line (suppressed over
+Alakazam's moustache); per-species correction table
+(`FACE_CORRECTIONS`: plane scale + eye-line shift for verified
+problem species); multi-head species (Dugtrio/Doduo/Dodrio/
+Exeggcute/Magneton/Weezing + generic HeadA/B/C or paired-head rig
+detection) suppress the overlay, labelled in the viewer, with
+bone/posture expression continuing. Alignment remains heuristic —
+painted-eye positions are not detected from textures — so exact
+registration still varies by model; Stephen's screenshot loop is
+the proof.

@@ -42,12 +42,26 @@ export interface FaceStyle {
   eyeSize: number
   /** Fang hints in open mouth (gyarados). */
   fangs: boolean
+  /** 'dark' = dark oval eye matching painted style; 'lid' = lids/brows/
+   *  pupil-shift only, for species whose painted eyes are large/dark
+   *  enough that a second drawn eye reads as a duplicate. */
+  eyeMode: 'dark' | 'lid'
+  /** Mouth size multiplier (small line, not a blob). */
+  mouthScale: number
+  /** Brow thickness/opacity multiplier (subtle by default). */
+  browScale: number
 }
 
+// v2 (2026-12-14 cross-model screenshots): painted Gen-1 eyes are
+// dark ovals set wide and LOW on the face. The v1 white-sclera googly
+// eye at +/-0.175 read as a second pair of eyes above the painted
+// pair (sandshrew/nidoqueen/alakazam). Default is now a smaller dark
+// oval, wider spacing, subtle brow, small mouth line.
 const DEFAULT_STYLE: FaceStyle = {
   iris: '#3a2a1a', cheekMark: null, beak: false, beakColor: '#e8a33d',
   browBase: 0, eyeScale: 1, fangs: false,
-  eyeSpacing: 0.175, eyeSize: 0.145,
+  eyeSpacing: 0.20, eyeSize: 0.115,
+  eyeMode: 'dark', mouthScale: 0.72, browScale: 0.65,
 }
 
 const BEAK_SPECIES = new Set([
@@ -83,6 +97,18 @@ const STYLE_OVERRIDES: Record<string, Partial<FaceStyle>> = {
   dragonite: { iris: '#2b1c10', eyeScale: 1.05 },
   mewtwo: { iris: '#6d3bbf', browBase: 0.5 },
   mew: { iris: '#1f7a8c', eyeScale: 1.2 },
+  // Verified problem species (Stephen screenshots 2026-12-14):
+  // sandshrew painted eyes are large dark-blue ovals low on the
+  // cheeks — lid/brow/pupil-shift only, wider and lower.
+  sandshrew: { iris: '#1d3f8f', eyeMode: 'lid', eyeSpacing: 0.24, eyeSize: 0.13, browScale: 0.5, mouthScale: 0.6 },
+  sandslash: { iris: '#1d3f8f', eyeMode: 'lid', eyeSpacing: 0.23, eyeSize: 0.12, mouthScale: 0.6 },
+  nidoqueen: { iris: '#5a3220', eyeSpacing: 0.22, eyeSize: 0.105, mouthScale: 0.65 },
+  nidoking: { iris: '#5a3220', eyeSpacing: 0.22, eyeSize: 0.105, mouthScale: 0.65 },
+  // Alakazam: small dark eyes under brow ridge + modelled moustache;
+  // a drawn mouth over the moustache read as a black blob.
+  alakazam: { iris: '#2b1c10', eyeSpacing: 0.20, eyeSize: 0.09, browBase: 0.25, browScale: 0.5, mouthScale: 0 },
+  kadabra: { iris: '#2b1c10', eyeSpacing: 0.20, eyeSize: 0.095, mouthScale: 0.35 },
+  abra: { eyeMode: 'lid', eyeSpacing: 0.21, eyeSize: 0.11, mouthScale: 0.5 },
 }
 
 export function speciesFaceStyle(species: string): FaceStyle {
@@ -93,9 +119,68 @@ export function speciesFaceStyle(species: string): FaceStyle {
     beak,
     // Avian heads are narrow with eyes high beside the beak base:
     // tighter, smaller eyes so they stay inside the head silhouette.
-    ...(beak ? { eyeSpacing: 0.185, eyeSize: 0.12 } : {}),
+    ...(beak ? { eyeSpacing: 0.20, eyeSize: 0.10 } : {}),
     ...(STYLE_OVERRIDES[s] ?? {}),
   }
+}
+
+/**
+ * Per-species registration corrections, derived from Stephen's
+ * screenshots + GLB skeleton inspection (2026-12-14). eyeLineShift is
+ * in plane-heights (negative = lower, toward the painted eyes);
+ * planeScale shrinks the overlay inside the head core. Species not
+ * listed use the systematic v2 registration alone.
+ */
+export interface FaceCorrection {
+  planeScale: number
+  eyeLineShift: number
+  suppress?: boolean
+  reason: string
+}
+
+export const FACE_CORRECTIONS: Record<string, FaceCorrection> = {
+  sandshrew: { planeScale: 0.92, eyeLineShift: -0.16, reason: 'painted eyes low/wide on cheeks; ears inflate head top' },
+  sandslash: { planeScale: 0.92, eyeLineShift: -0.14, reason: 'spines/ears inflate head bounds' },
+  nidoqueen: { planeScale: 0.90, eyeLineShift: -0.14, reason: 'large ears inflate top; painted eyes lateral/low' },
+  nidoking: { planeScale: 0.90, eyeLineShift: -0.14, reason: 'horn/ears inflate head bounds' },
+  alakazam: { planeScale: 0.88, eyeLineShift: -0.12, reason: 'pointed ears/crest inflate top; eyes under brow ridge' },
+  kadabra: { planeScale: 0.90, eyeLineShift: -0.10, reason: 'ears inflate head bounds' },
+  pidgeotto: { planeScale: 0.94, eyeLineShift: -0.06, reason: 'crest inflates top; eyes beside beak base' },
+  pikachu: { planeScale: 0.94, eyeLineShift: -0.08, reason: 'long ears inflate head bounds' },
+  bulbasaur: { planeScale: 0.94, eyeLineShift: -0.08, reason: 'ears/bulb inflate bounds; eyes lateral' },
+  squirtle: { planeScale: 0.96, eyeLineShift: -0.06, reason: 'painted eyes below head centre' },
+  gyarados: { planeScale: 0.94, eyeLineShift: -0.05, reason: 'crest/fins inflate bounds; jaw carries mouth' },
+  eevee: { planeScale: 0.92, eyeLineShift: -0.10, reason: 'long ears inflate head bounds' },
+  charmander: { planeScale: 0.96, eyeLineShift: -0.06, reason: 'painted eyes below head centre' },
+  oddish: { planeScale: 0.94, eyeLineShift: -0.08, reason: 'leaves inflate bounds; no head bone' },
+}
+
+/** Multi-head / multi-body species: one overlay plane cannot register
+ *  on several heads (dugtrio screenshot: rotated face on one head).
+ *  Overlay suppressed; bone/posture expression continues, labelled. */
+export const MULTI_HEAD_SPECIES = new Set([
+  'dugtrio', 'doduo', 'dodrio', 'exeggcute', 'magneton', 'weezing',
+  'combee', 'vespiquen', 'klink', 'klang', 'klinklang', 'doublade',
+  'binacle', 'barbaracle', 'falinks', 'eiscue',
+])
+
+export function faceOverlaySuppressed(
+  species: string, headBoneNames: string[] = [],
+): boolean {
+  const s = species.toLowerCase()
+  if (MULTI_HEAD_SPECIES.has(s)) return true
+  if (FACE_CORRECTIONS[s]?.suppress) return true
+  // Generic detection: 3+ head bones, or paired L/R heads, or
+  // HeadA/HeadB/HeadC-style suffixed heads (dugtrio/dodrio rigs).
+  const heads = headBoneNames.filter((n) => /head/i.test(n))
+  if (heads.length >= 3) return true
+  if (heads.some((n) => /head[abc](\b|_|$)/i.test(n))) return true
+  const sided = heads.filter((n) => /(^|[\s_\d])[LR](?=[A-Z])|left|right/i.test(n))
+  return sided.length >= 2
+}
+
+export function faceCorrection(species: string): FaceCorrection | null {
+  return FACE_CORRECTIONS[species.toLowerCase()] ?? null
 }
 
 /** Drawable face parameters, all derived from OrganismExpression. */
@@ -233,7 +318,7 @@ export function resolveFaceMode(
 // ---------------------------------------------------------------------
 
 /** Eye line as a fraction of plane height from the top. */
-export const FACE_EYE_Y = 0.42
+export const FACE_EYE_Y = 0.46
 
 export interface FaceLayout {
   eyeCenter: number   // fraction of plane width from centre
@@ -285,14 +370,18 @@ export function resolveFaceRegistration(
   metrics: HeadMetrics | null,
   displayHeight: number,
   family: string,
+  species = '',
 ): FaceRegistration {
   const dh = Math.max(0.1, displayHeight)
+  const corr = faceCorrection(species)
+  const planeScale = corr?.planeScale ?? 1
+  const eyeShift = corr?.eyeLineShift ?? 0
   if (metrics
     && metrics.width > dh * 0.05 && metrics.width < dh * 0.72
     && metrics.height > dh * 0.04 && metrics.height < dh * 0.85) {
     // Plane never wider than the measured head: eyes (outer extent
     // <=0.30 plane widths) stay well inside the silhouette.
-    const planeWidth = metrics.width * 0.98
+    const planeWidth = metrics.width * 0.98 * planeScale
     const planeHeight = clamp(metrics.height,
       planeWidth * 0.7, planeWidth * 1.3)
     const front = metrics.frontOffset > planeWidth * 0.08
@@ -305,17 +394,18 @@ export function resolveFaceRegistration(
         -planeWidth * 0.25, planeWidth * 0.25),
       // Plane centre such that canvas eye line lands on measured
       // eye line.
-      anchorUp: metrics.eyeLineY - (0.5 - FACE_EYE_Y) * planeHeight,
+      anchorUp: metrics.eyeLineY - (0.5 - FACE_EYE_Y) * planeHeight
+        + eyeShift * planeHeight,
       anchorForward: front + planeWidth * 0.015,
       source: 'measured',
     }
   }
-  const planeWidth = dh * (FALLBACK_HEAD_FACTOR[family] ?? 0.30)
+  const planeWidth = dh * (FALLBACK_HEAD_FACTOR[family] ?? 0.30) * planeScale
   return {
     planeWidth,
     planeHeight: planeWidth,
     anchorRight: 0,
-    anchorUp: planeWidth * 0.02,
+    anchorUp: planeWidth * (0.02 + eyeShift),
     anchorForward: planeWidth * 0.34,
     source: 'family-fallback',
   }
@@ -333,59 +423,74 @@ function drawEye(
   ctx: Ctx, cx: number, cy: number, w: number, open: number,
   pupilX: number, pupilY: number, style: FaceStyle, side: -1 | 1,
 ): void {
-  const h = w * 1.25
+  // v2: dark oval eye matching the texture-painted style. The v1
+  // white-sclera googly eye clashed with painted dark eyes and read
+  // as a duplicate pair (sandshrew/alakazam screenshots). In 'lid'
+  // mode (large painted eyes) only lids/brow/pupil-shift draw, so
+  // expression rides the painted eye instead of duplicating it.
+  const h = w * 1.35
   const openH = Math.max(0.02, open) * h
-  ctx.save()
-  // Eye white (covers the texture-painted eye underneath).
-  ctx.beginPath()
-  ctx.ellipse(cx, cy, w / 2, Math.max(openH / 2, w * 0.045), 0, 0, Math.PI * 2)
-  ctx.fillStyle = 'rgba(252,252,250,0.92)'
-  ctx.fill()
-  ctx.clip()
-  if (open > 0.12) {
-    const irisR = w * 0.34
-    const ix = cx + pupilX * w * 0.20
-    const iy = cy + pupilY * h * 0.16
+  if (style.eyeMode === 'dark') {
+    ctx.save()
     ctx.beginPath()
-    ctx.arc(ix, iy, irisR, 0, Math.PI * 2)
-    ctx.fillStyle = style.iris
-    ctx.fill()
+    ctx.ellipse(cx, cy, w / 2, Math.max(openH / 2, w * 0.04), 0, 0, Math.PI * 2)
+    ctx.clip()
+    ctx.fillStyle = '#171216'
+    ctx.fillRect(cx - w / 2, cy - h / 2, w, h)
+    if (open > 0.12) {
+      // Iris tint low in the oval (painted-eye style), pupil shift
+      // carries gaze; highlight moves with it.
+      const ix = cx + pupilX * w * 0.16
+      const iy = cy + openH * 0.16 + pupilY * h * 0.10
+      ctx.beginPath()
+      ctx.ellipse(ix, iy, w * 0.30, openH * 0.34, 0, 0, Math.PI * 2)
+      ctx.fillStyle = style.iris
+      ctx.fill()
+      ctx.beginPath()
+      ctx.arc(ix - w * 0.13, cy - openH * 0.20, w * 0.11, 0, Math.PI * 2)
+      ctx.fillStyle = 'rgba(255,255,255,0.95)'
+      ctx.fill()
+      ctx.beginPath()
+      ctx.arc(ix + w * 0.15, cy + openH * 0.16, w * 0.055, 0, Math.PI * 2)
+      ctx.fillStyle = 'rgba(255,255,255,0.65)'
+      ctx.fill()
+    }
+    ctx.restore()
+  } else if (open > 0.12) {
+    // Lid mode: shifting highlight only — gaze without a second eye.
+    ctx.save()
     ctx.beginPath()
-    ctx.arc(ix, iy, irisR * 0.52, 0, Math.PI * 2)
-    ctx.fillStyle = '#101014'
+    ctx.arc(cx + pupilX * w * 0.18 - w * 0.10,
+      cy - openH * 0.18 + pupilY * h * 0.08, w * 0.09, 0, Math.PI * 2)
+    ctx.fillStyle = 'rgba(255,255,255,0.9)'
     ctx.fill()
-    ctx.beginPath()
-    ctx.arc(ix - irisR * 0.35, iy - irisR * 0.4, irisR * 0.30, 0, Math.PI * 2)
-    ctx.fillStyle = 'rgba(255,255,255,0.95)'
-    ctx.fill()
-    ctx.beginPath()
-    ctx.arc(ix + irisR * 0.4, iy + irisR * 0.45, irisR * 0.16, 0, Math.PI * 2)
-    ctx.fillStyle = 'rgba(255,255,255,0.7)'
-    ctx.fill()
+    ctx.restore()
   }
-  ctx.restore()
-  // Upper lid line: thickness/angle carries expression.
+  // Upper lid line: thickness/angle carries expression + blink.
   ctx.save()
   ctx.beginPath()
   const lidY = cy - openH / 2
-  ctx.moveTo(cx - w / 2, cy - openH * 0.18)
-  ctx.quadraticCurveTo(cx, lidY - w * 0.10, cx + w / 2, cy - openH * 0.18)
-  ctx.strokeStyle = 'rgba(24,20,18,0.92)'
-  ctx.lineWidth = w * (open < 0.25 ? 0.10 : 0.075)
+  ctx.moveTo(cx - w / 2, cy - openH * 0.10)
+  ctx.quadraticCurveTo(cx, lidY - w * 0.08, cx + w / 2, cy - openH * 0.10)
+  ctx.strokeStyle = 'rgba(24,20,18,0.88)'
+  ctx.lineWidth = w * (open < 0.25 ? 0.09 : 0.06)
   ctx.lineCap = 'round'
   ctx.stroke()
-  // Outer lash flick on the outside corner.
-  ctx.beginPath()
-  ctx.moveTo(cx + side * w / 2, cy - openH * 0.18)
-  ctx.lineTo(cx + side * w * 0.62, cy - openH * 0.34)
-  ctx.lineWidth = w * 0.06
-  ctx.stroke()
+  if (open < 0.25) {
+    // Closed-eye arc (blink/contented/sleepy).
+    ctx.beginPath()
+    ctx.moveTo(cx - w * 0.42, cy)
+    ctx.quadraticCurveTo(cx, cy + w * 0.16, cx + w * 0.42, cy)
+    ctx.lineWidth = w * 0.07
+    ctx.stroke()
+  }
   ctx.restore()
+  void side
 }
 
 function drawBrow(
   ctx: Ctx, cx: number, cy: number, w: number,
-  angle: number, raise: number, side: -1 | 1,
+  angle: number, raise: number, side: -1 | 1, scale = 1,
 ): void {
   // angle + : inner end drops (fierce); - : inner end rises (sad/soft)
   const innerDrop = angle * w * 0.34
@@ -396,8 +501,8 @@ function drawBrow(
   ctx.quadraticCurveTo(
     cx, y - w * 0.10 + innerDrop * 0.35,
     cx + side * w * 0.52, y - innerDrop * 0.45)
-  ctx.strokeStyle = 'rgba(30,24,20,0.88)'
-  ctx.lineWidth = w * 0.11
+  ctx.strokeStyle = `rgba(30,24,20,${0.55 * scale + 0.2})`
+  ctx.lineWidth = w * 0.075 * scale
   ctx.lineCap = 'round'
   ctx.stroke()
   ctx.restore()
@@ -434,16 +539,16 @@ function drawMouth(
     ctx.restore()
     return
   }
-  const mw = w * (1.05 + Math.abs(p.mouthCurve) * 0.35 + p.puff * 0.15)
+  const mw = w * (0.92 + Math.abs(p.mouthCurve) * 0.3 + p.puff * 0.12)
   const curve = p.mouthCurve * w * 0.42
   if (p.mouthOpen > 0.14) {
-    const oh = w * (0.22 + p.mouthOpen * 0.85)
+    const oh = w * (0.16 + p.mouthOpen * 0.62)
     ctx.beginPath()
     ctx.moveTo(cx - mw / 2, cy - curve * 0.35)
     ctx.quadraticCurveTo(cx, cy + oh, cx + mw / 2, cy - curve * 0.35)
     ctx.quadraticCurveTo(cx, cy + oh * 0.28 - curve * 0.5,
       cx - mw / 2, cy - curve * 0.35)
-    ctx.fillStyle = '#5e2430'
+    ctx.fillStyle = 'rgba(74,32,40,0.92)'
     ctx.fill()
     // Tongue hint when open wide and happy.
     if (p.mouthOpen > 0.45 && p.mouthCurve > -0.2) {
@@ -471,7 +576,7 @@ function drawMouth(
     ctx.moveTo(cx - mw / 2, cy - curve * 0.4)
     ctx.quadraticCurveTo(cx, cy + curve, cx + mw / 2, cy - curve * 0.4)
     ctx.strokeStyle = 'rgba(40,26,24,0.92)'
-    ctx.lineWidth = w * (0.065 + p.tension * 0.035)
+    ctx.lineWidth = w * (0.05 + p.tension * 0.028)
     ctx.lineCap = 'round'
     ctx.stroke()
     // Tight/angry mouth corner ticks.
@@ -513,15 +618,15 @@ export function drawFace(
     const by = size * 0.60
     if (style.cheekMark) {
       ctx.save()
-      ctx.globalAlpha = 0.88
+      ctx.globalAlpha = 0.55
       ctx.beginPath()
-      ctx.arc(bx, by, size * 0.07 * (1 + p.puff * 0.18), 0, Math.PI * 2)
+      ctx.arc(bx, by, size * 0.058 * (1 + p.puff * 0.15), 0, Math.PI * 2)
       ctx.fillStyle = style.cheekMark
       ctx.fill()
       ctx.restore()
     } else if (p.blush > 0.06) {
       ctx.save()
-      ctx.globalAlpha = p.blush * 0.5
+      ctx.globalAlpha = p.blush * 0.32
       const grad = ctx.createRadialGradient(bx, by, 2 * u, bx, by, size * 0.105)
       grad.addColorStop(0, 'rgba(244,130,150,0.9)')
       grad.addColorStop(1, 'rgba(244,130,150,0)')
@@ -537,16 +642,16 @@ export function drawFace(
     p.pupilX, p.pupilY, style, -1)
   drawEye(ctx, cx + eyeDX, eyeY, eyeW, p.eyeOpenRight,
     p.pupilX, p.pupilY, style, 1)
-  drawBrow(ctx, cx - eyeDX, eyeY - eyeW * 0.95, eyeW,
-    p.browAngle, p.browRaise, -1)
-  drawBrow(ctx, cx + eyeDX, eyeY - eyeW * 0.95, eyeW,
-    p.browAngle, p.browRaise, 1)
+  drawBrow(ctx, cx - eyeDX, eyeY - eyeW * 0.82, eyeW,
+    p.browAngle, p.browRaise, -1, style.browScale)
+  drawBrow(ctx, cx + eyeDX, eyeY - eyeW * 0.82, eyeW,
+    p.browAngle, p.browRaise, 1, style.browScale)
 
   // Forehead tension lines when straining/angry.
   if (p.tension > 0.72) {
     ctx.save()
-    ctx.strokeStyle = `rgba(40,30,26,${(p.tension - 0.72) * 2.2})`
-    ctx.lineWidth = 3.2 * u
+    ctx.strokeStyle = `rgba(40,30,26,${(p.tension - 0.72) * 1.4})`
+    ctx.lineWidth = 2.2 * u
     ctx.lineCap = 'round'
     for (const s of [-1, 1] as const) {
       ctx.beginPath()
@@ -557,5 +662,7 @@ export function drawFace(
     ctx.restore()
   }
 
-  drawMouth(ctx, cx, size * 0.665, size * 0.16, p, style)
+  if (style.mouthScale > 0) {
+    drawMouth(ctx, cx, size * 0.69, size * 0.15 * style.mouthScale, p, style)
+  }
 }

@@ -22,8 +22,9 @@ import {
 import { romFor, type FidelityLevel, type RigFamily } from './anatomy'
 import { mapRig, type MappedBone, type RigMap } from './rigMap'
 import {
-  faceParamsFromExpression, facialControlStrength, resolveFaceMode,
-  resolveFaceRegistration, scaleExpressionIntensity, speciesFaceStyle,
+  faceOverlaySuppressed, faceParamsFromExpression, facialControlStrength,
+  resolveFaceMode, resolveFaceRegistration, scaleExpressionIntensity,
+  speciesFaceStyle,
   type FaceMode, type HeadMetrics,
 } from './facialOverlay'
 import { FacialOverlayMesh } from './facialOverlayMesh'
@@ -146,7 +147,7 @@ export class UpaasAnimator {
       const b = obj as THREE.Bone
       if (!b.isBone) return
       if (b !== headBone
-        && /hair|crest|ear(?!th)|antenna|feeler|whisker|horn/i.test(b.name || '')) {
+        && /hair|crest|ear(?!th)|antenna|feeler|whisker|horn|spike|frill|mane|fin/i.test(b.name || '')) {
         return
       }
       headSet.add(b)
@@ -186,17 +187,34 @@ export class UpaasAnimator {
       return sorted[Math.min(sorted.length - 1,
         Math.max(0, Math.floor(q * sorted.length)))]
     }
-    const width = pct(xs, 0.97) - pct(xs, 0.03)
-    const bottom = pct(ys, 0.04)
-    const top = pct(ys, 0.96)
+    // v2 head CORE bounds (2026-12-14 cross-model screenshots):
+    // ears/crests/horns are often skinned to the head bone itself, so
+    // full bounds inflated the top and pushed the eye line above the
+    // painted eyes (sandshrew/nidoqueen/alakazam double eyes). Core
+    // percentiles trim appendage outliers; eye line sits at the
+    // middle of the core, where painted eyes actually are; front
+    // offset is measured in the eye band, not at snout/beak tip.
+    const width = pct(xs, 0.90) - pct(xs, 0.10)
+    const bottom = pct(ys, 0.08)
+    const top = pct(ys, 0.84)
     const height = top - bottom
     if (width < 0.03 || height < 0.03) return null
+    const eyeLineY = bottom + 0.50 * height
+    const centerAll = pct(xs, 0.5)
+    const bandX: number[] = []
+    const bandZ: number[] = []
+    for (let i = 0; i < xs.length; i++) {
+      if (Math.abs(ys[i] - eyeLineY) <= height * 0.24
+        && Math.abs(xs[i] - centerAll) <= width * 0.34) {
+        bandX.push(xs[i]); bandZ.push(zs[i])
+      }
+    }
     return {
       width,
       height,
-      centerX: pct(xs, 0.5),
-      eyeLineY: bottom + 0.62 * height,
-      frontOffset: pct(zs, 0.97),
+      centerX: bandX.length >= 12 ? pct(bandX, 0.5) : centerAll,
+      eyeLineY,
+      frontOffset: bandZ.length >= 12 ? pct(bandZ, 0.88) : pct(zs, 0.90),
       samples: xs.length,
     }
   }
@@ -206,7 +224,13 @@ export class UpaasAnimator {
     blinkL: number, blinkR: number, p: UpaasParams,
   ): void {
     const resolved = resolveFaceMode(p.faceMode ?? 'hybrid', this.facialStrength)
-    if (!resolved.overlay) { this.hideFaceOverlay(); return }
+    // Multi-head species: one plane cannot register on several heads
+    // (dugtrio rotated-face screenshot). Bones/posture still express.
+    const headNames = this.bonesOf('head').map((b) => b.name)
+    if (!resolved.overlay
+      || faceOverlaySuppressed(p.species ?? '', headNames)) {
+      this.hideFaceOverlay(); return
+    }
     if (!this.faceOverlay) {
       try {
         this.faceOverlay = new FacialOverlayMesh()
@@ -221,7 +245,7 @@ export class UpaasAnimator {
     }
     const displayH = p.displayHeight ?? 1
     const reg = resolveFaceRegistration(
-      this.headMetrics, displayH, this.family)
+      this.headMetrics, displayH, this.family, p.species ?? '')
     this.body.updateWorldMatrix(true, false)
     const bodyQ = this.body.getWorldQuaternion(new THREE.Quaternion())
     const facing = new THREE.Vector3(0, 0, 1).applyQuaternion(bodyQ)

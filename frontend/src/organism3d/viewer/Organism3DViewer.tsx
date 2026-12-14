@@ -26,7 +26,8 @@ import {
 } from '../animation/AnimationController'
 import {
   BENCHMARK_FIVE, BENCHMARK_FOCUS, EXPRESSION_LIBRARY, EXPRESSION_NAMES,
-  anatomyProfile, blendExpressions, emotionLabel, facialControlStrength,
+  anatomyProfile, blendExpressions, emotionLabel, faceOverlaySuppressed,
+  facialControlStrength,
   type ExpressionName, type FaceMode, type RigMap, type UpaasDrive,
 } from '../upaas'
 import { api } from '../../lib/api'
@@ -649,6 +650,10 @@ export default function Organism3DViewer(props: Organism3DViewerProps) {
             <span className="text-gray-500">
               rig facial control {Math.round(facialControlStrength(rig) * 100)}%
               {rig.blendshapes.length === 0 ? ' · no blendshapes' : ''}
+              {faceOverlaySuppressed(species,
+                (rig.byComponent.head ?? []).map((b) => b.name))
+                ? ' · overlay suppressed (multi-head species; bone/posture expression only)'
+                : ''}
             </span>
           )}
         </div>

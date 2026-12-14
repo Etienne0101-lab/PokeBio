@@ -10,7 +10,8 @@ import {
 } from './expression'
 import { COMPONENT_ROM, FAMILY_COMPONENTS, romFor } from './anatomy'
 import {
-  faceLayout, faceParamsFromExpression, facialControlStrength,
+  faceCorrection, faceLayout, faceOverlaySuppressed,
+  faceParamsFromExpression, facialControlStrength,
   resolveFaceMode, resolveFaceRegistration, scaleExpressionIntensity,
   speciesFaceStyle, type HeadMetrics,
 } from './facialOverlay'
@@ -296,6 +297,46 @@ console.log('face registration (eyes inside head)')
   check('beak layout tighter than default',
     faceLayout(speciesFaceStyle('pidgeotto')).eyeOuter
     < faceLayout(speciesFaceStyle('pikachu')).eyeOuter)
+}
+
+
+console.log('face registration v2 (cross-model double-eye regression)')
+{
+  // Problem species from Stephen's 2026-12-14 screenshots: overlay
+  // eyes sat ABOVE painted eyes. Corrections must lower the eye
+  // line and shrink the plane vs the uncorrected registration.
+  const m: HeadMetrics = { width: 0.5, height: 0.45, centerX: 0, eyeLineY: 0.08, frontOffset: 0.18, samples: 400 }
+  for (const name of ['sandshrew', 'nidoqueen', 'alakazam', 'pidgeotto', 'pikachu']) {
+    const base = resolveFaceRegistration(m, 1.6, 'bipedal')
+    const fixed = resolveFaceRegistration(m, 1.6, 'bipedal', name)
+    check(`${name}: correction lowers eye line + shrinks plane`,
+      fixed.anchorUp < base.anchorUp && fixed.planeWidth < base.planeWidth
+      && faceCorrection(name) !== null)
+    const layout = faceLayout(speciesFaceStyle(name))
+    check(`${name}: eye outer inside head core`,
+      layout.eyeOuter * fixed.planeWidth < m.width / 2)
+  }
+  check('default eye is dark oval, smaller than v1 googly',
+    speciesFaceStyle('rattata').eyeMode === 'dark'
+    && speciesFaceStyle('rattata').eyeSize < 0.13
+    && speciesFaceStyle('rattata').mouthScale < 1
+    && speciesFaceStyle('rattata').browScale < 1)
+  check('sandshrew lid-mode (large painted eyes, no duplicate)',
+    speciesFaceStyle('sandshrew').eyeMode === 'lid'
+    && speciesFaceStyle('sandshrew').eyeSpacing > 0.22)
+  check('alakazam mouth suppressed (moustache, no black blob)',
+    speciesFaceStyle('alakazam').mouthScale === 0)
+  check('multi-head species suppressed',
+    faceOverlaySuppressed('dugtrio', ['008 HeadA', '016 HeadB', '024 HeadC'])
+    && faceOverlaySuppressed('doduo', ['LHead', 'RHead'])
+    && faceOverlaySuppressed('exeggcute', [])
+    && faceOverlaySuppressed('magneton', []))
+  check('single-head species not suppressed',
+    !faceOverlaySuppressed('gyarados', ['Head', 'UpperBeak', 'LowerBeak'])
+    && !faceOverlaySuppressed('pikachu', ['Head_9'])
+    && !faceOverlaySuppressed('sandshrew', ['Head']))
+  check('generic HeadA/B/C rig suppressed even if species unknown',
+    faceOverlaySuppressed('unknownmon', ['HeadA', 'HeadB']))
 }
 
 console.log('model orientation (Pikachu face-plant regression)')
