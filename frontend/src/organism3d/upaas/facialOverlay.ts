@@ -36,6 +36,10 @@ export interface FaceStyle {
   browBase: number
   /** Eye size relative to face plane. */
   eyeScale: number
+  /** Eye-centre offset from face centre, fraction of plane width. */
+  eyeSpacing: number
+  /** Eye width, fraction of plane width (before eyeScale). */
+  eyeSize: number
   /** Fang hints in open mouth (gyarados). */
   fangs: boolean
 }
@@ -43,6 +47,7 @@ export interface FaceStyle {
 const DEFAULT_STYLE: FaceStyle = {
   iris: '#3a2a1a', cheekMark: null, beak: false, beakColor: '#e8a33d',
   browBase: 0, eyeScale: 1, fangs: false,
+  eyeSpacing: 0.175, eyeSize: 0.145,
 }
 
 const BEAK_SPECIES = new Set([
@@ -82,9 +87,13 @@ const STYLE_OVERRIDES: Record<string, Partial<FaceStyle>> = {
 
 export function speciesFaceStyle(species: string): FaceStyle {
   const s = species.toLowerCase()
+  const beak = BEAK_SPECIES.has(s)
   return {
     ...DEFAULT_STYLE,
-    beak: BEAK_SPECIES.has(s),
+    beak,
+    // Avian heads are narrow with eyes high beside the beak base:
+    // tighter, smaller eyes so they stay inside the head silhouette.
+    ...(beak ? { eyeSpacing: 0.185, eyeSize: 0.12 } : {}),
     ...(STYLE_OVERRIDES[s] ?? {}),
   }
 }
@@ -209,6 +218,110 @@ export function resolveFaceMode(
 }
 
 // ---------------------------------------------------------------------
+// Face registration: where the overlay plane sits on the head.
+//
+// 2026-12-14 screenshot bug: plane width came from a family heuristic
+// (0.30 x display height for avians) while Pidgeotto's real head is
+// ~0.19 x display height, eyes were drawn at +/-0.20 plane widths
+// with 0.20-width eyes, and the plane floated 0.40 widths in front
+// of the head bone — googly eyes outside the head silhouette.
+// Registration now prefers MEASURED head geometry (skinned vertices
+// weighted to the head subtree, see UpaasAnimator.measureHeadMetrics)
+// and clamps the plane to the measured head width; the family
+// heuristic is only a fallback for headless/static rigs, with
+// narrower factors. Pure functions here are selftested.
+// ---------------------------------------------------------------------
+
+/** Eye line as a fraction of plane height from the top. */
+export const FACE_EYE_Y = 0.42
+
+export interface FaceLayout {
+  eyeCenter: number   // fraction of plane width from centre
+  eyeWidth: number    // fraction of plane width
+  eyeOuter: number    // outermost eye/lash extent, fraction of width
+}
+
+export function faceLayout(style: FaceStyle): FaceLayout {
+  const eyeWidth = style.eyeSize * style.eyeScale
+  return {
+    eyeCenter: style.eyeSpacing,
+    eyeWidth,
+    // Lash flick extends to 0.62 eye-widths from eye centre.
+    eyeOuter: style.eyeSpacing + eyeWidth * 0.62,
+  }
+}
+
+/** Measured head geometry in body-local rest units, relative to the
+ *  head bone origin. Null when unmeasurable (no head bone / static). */
+export interface HeadMetrics {
+  width: number
+  height: number
+  /** Median head centre x relative to head bone. */
+  centerX: number
+  /** Eye-line y relative to head bone. */
+  eyeLineY: number
+  /** Face surface z (forward) relative to head bone. */
+  frontOffset: number
+  samples: number
+}
+
+export interface FaceRegistration {
+  planeWidth: number
+  planeHeight: number
+  /** Anchor offsets from head bone: right / up / forward. */
+  anchorRight: number
+  anchorUp: number
+  anchorForward: number
+  source: 'measured' | 'family-fallback'
+}
+
+const FALLBACK_HEAD_FACTOR: Record<string, number> = {
+  avian: 0.23, bipedal: 0.30, quadrupedal: 0.28, aquatic: 0.30,
+  serpentine: 0.24, insectoid: 0.28, plant: 0.34, floating: 0.44,
+  'multi-limbed': 0.30, amorphous: 0.40,
+}
+
+export function resolveFaceRegistration(
+  metrics: HeadMetrics | null,
+  displayHeight: number,
+  family: string,
+): FaceRegistration {
+  const dh = Math.max(0.1, displayHeight)
+  if (metrics
+    && metrics.width > dh * 0.05 && metrics.width < dh * 0.72
+    && metrics.height > dh * 0.04 && metrics.height < dh * 0.85) {
+    // Plane never wider than the measured head: eyes (outer extent
+    // <=0.30 plane widths) stay well inside the silhouette.
+    const planeWidth = metrics.width * 0.98
+    const planeHeight = clamp(metrics.height,
+      planeWidth * 0.7, planeWidth * 1.3)
+    const front = metrics.frontOffset > planeWidth * 0.08
+      ? Math.min(metrics.frontOffset, planeWidth * 0.85)
+      : planeWidth * 0.34
+    return {
+      planeWidth,
+      planeHeight,
+      anchorRight: clamp(metrics.centerX,
+        -planeWidth * 0.25, planeWidth * 0.25),
+      // Plane centre such that canvas eye line lands on measured
+      // eye line.
+      anchorUp: metrics.eyeLineY - (0.5 - FACE_EYE_Y) * planeHeight,
+      anchorForward: front + planeWidth * 0.015,
+      source: 'measured',
+    }
+  }
+  const planeWidth = dh * (FALLBACK_HEAD_FACTOR[family] ?? 0.30)
+  return {
+    planeWidth,
+    planeHeight: planeWidth,
+    anchorRight: 0,
+    anchorUp: planeWidth * 0.02,
+    anchorForward: planeWidth * 0.34,
+    source: 'family-fallback',
+  }
+}
+
+// ---------------------------------------------------------------------
 // Canvas drawing. Coordinate space: unit square, face centred.
 // Drawn features only (transparent elsewhere) so the model's own
 // texture/cheeks show through around them.
@@ -226,11 +339,11 @@ function drawEye(
   // Eye white (covers the texture-painted eye underneath).
   ctx.beginPath()
   ctx.ellipse(cx, cy, w / 2, Math.max(openH / 2, w * 0.045), 0, 0, Math.PI * 2)
-  ctx.fillStyle = 'rgba(252,252,250,0.97)'
+  ctx.fillStyle = 'rgba(252,252,250,0.92)'
   ctx.fill()
   ctx.clip()
   if (open > 0.12) {
-    const irisR = w * 0.30
+    const irisR = w * 0.34
     const ix = cx + pupilX * w * 0.20
     const iy = cy + pupilY * h * 0.16
     ctx.beginPath()
@@ -296,30 +409,28 @@ function drawMouth(
 ): void {
   ctx.save()
   if (style.beak) {
-    // Beak: upper mandible fixed, lower drops with mouthOpen; curve
-    // tilts the whole beak line.
-    const bw = w * 1.5
-    const bh = w * 0.62
-    const tilt = -p.mouthCurve * 0.10
-    ctx.translate(cx, cy)
-    ctx.rotate(tilt)
-    ctx.beginPath()
-    ctx.moveTo(-bw / 2, -bh * 0.28)
-    ctx.quadraticCurveTo(0, -bh * 0.85, bw / 2, -bh * 0.28)
-    ctx.quadraticCurveTo(0, bh * 0.18, -bw / 2, -bh * 0.28)
-    ctx.fillStyle = style.beakColor
-    ctx.fill()
-    ctx.strokeStyle = 'rgba(90,55,15,0.55)'
-    ctx.lineWidth = w * 0.045
-    ctx.stroke()
-    const drop = p.mouthOpen * bh * 0.85
-    ctx.beginPath()
-    ctx.moveTo(-bw * 0.38, bh * 0.05 + drop * 0.25)
-    ctx.quadraticCurveTo(0, bh * 0.62 + drop, bw * 0.38, bh * 0.05 + drop * 0.25)
-    ctx.quadraticCurveTo(0, bh * 0.22 + drop * 0.55, -bw * 0.38, bh * 0.05 + drop * 0.25)
-    ctx.fillStyle = shade(style.beakColor, -28)
-    ctx.fill()
-    ctx.stroke()
+    // Beak species already HAVE a modelled beak (and usually a jaw
+    // bone that animates it). Drawing a second filled beak over it
+    // was the misplaced-duplicate bug in Stephen's 2026-12-14
+    // screenshot. Overlay only hints the lower mandible dropping
+    // when the mouth opens, plus a subtle expression line.
+    const bw = w * 1.15
+    const drop = p.mouthOpen * w * 0.55
+    ctx.strokeStyle = 'rgba(70,42,14,0.75)'
+    ctx.lineWidth = w * 0.055
+    ctx.lineCap = 'round'
+    if (p.mouthOpen > 0.08) {
+      ctx.beginPath()
+      ctx.moveTo(-bw / 2, drop * 0.2)
+      ctx.quadraticCurveTo(0, w * 0.34 + drop, bw / 2, drop * 0.2)
+      ctx.stroke()
+    } else if (Math.abs(p.mouthCurve) > 0.25) {
+      ctx.beginPath()
+      ctx.moveTo(-bw * 0.32, -p.mouthCurve * w * 0.05)
+      ctx.quadraticCurveTo(0, p.mouthCurve * w * 0.16,
+        bw * 0.32, -p.mouthCurve * w * 0.05)
+      ctx.stroke()
+    }
     ctx.restore()
     return
   }
@@ -391,32 +502,32 @@ export function drawFace(
 ): void {
   ctx.clearRect(0, 0, size, size)
   const u = size / 256
-  const eyeW = 52 * u * style.eyeScale
-  const eyeY = 104 * u
-  const eyeDX = 52 * u
+  const eyeW = size * style.eyeSize * style.eyeScale
+  const eyeY = size * FACE_EYE_Y
+  const eyeDX = size * style.eyeSpacing
   const cx = size / 2
 
   // Blush / cheek marks under the eyes.
   for (const s of [-1, 1] as const) {
-    const bx = cx + s * 82 * u
-    const by = 152 * u
+    const bx = cx + s * size * 0.27
+    const by = size * 0.60
     if (style.cheekMark) {
       ctx.save()
       ctx.globalAlpha = 0.88
       ctx.beginPath()
-      ctx.arc(bx, by, 21 * u * (1 + p.puff * 0.18), 0, Math.PI * 2)
+      ctx.arc(bx, by, size * 0.07 * (1 + p.puff * 0.18), 0, Math.PI * 2)
       ctx.fillStyle = style.cheekMark
       ctx.fill()
       ctx.restore()
     } else if (p.blush > 0.06) {
       ctx.save()
       ctx.globalAlpha = p.blush * 0.5
-      const grad = ctx.createRadialGradient(bx, by, 2 * u, bx, by, 30 * u)
+      const grad = ctx.createRadialGradient(bx, by, 2 * u, bx, by, size * 0.105)
       grad.addColorStop(0, 'rgba(244,130,150,0.9)')
       grad.addColorStop(1, 'rgba(244,130,150,0)')
       ctx.fillStyle = grad
       ctx.beginPath()
-      ctx.arc(bx, by, 30 * u, 0, Math.PI * 2)
+      ctx.arc(bx, by, size * 0.105, 0, Math.PI * 2)
       ctx.fill()
       ctx.restore()
     }
@@ -439,12 +550,12 @@ export function drawFace(
     ctx.lineCap = 'round'
     for (const s of [-1, 1] as const) {
       ctx.beginPath()
-      ctx.moveTo(cx + s * 10 * u, 52 * u)
-      ctx.lineTo(cx + s * 16 * u, 72 * u)
+      ctx.moveTo(cx + s * size * 0.04, size * 0.20)
+      ctx.lineTo(cx + s * size * 0.062, size * 0.28)
       ctx.stroke()
     }
     ctx.restore()
   }
 
-  drawMouth(ctx, cx, 168 * u, 44 * u, p, style)
+  drawMouth(ctx, cx, size * 0.665, size * 0.16, p, style)
 }

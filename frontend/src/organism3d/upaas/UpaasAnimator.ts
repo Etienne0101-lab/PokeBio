@@ -23,7 +23,8 @@ import { romFor, type FidelityLevel, type RigFamily } from './anatomy'
 import { mapRig, type MappedBone, type RigMap } from './rigMap'
 import {
   faceParamsFromExpression, facialControlStrength, resolveFaceMode,
-  scaleExpressionIntensity, speciesFaceStyle, type FaceMode,
+  resolveFaceRegistration, scaleExpressionIntensity, speciesFaceStyle,
+  type FaceMode, type HeadMetrics,
 } from './facialOverlay'
 import { FacialOverlayMesh } from './facialOverlayMesh'
 
@@ -93,6 +94,9 @@ export class UpaasAnimator {
   private springs = new Map<string, SpringDamper>()
   private smoothedExpr: OrganismExpression | null = null
   private faceOverlay: FacialOverlayMesh | null = null
+  /** Measured head geometry (body-local rest units) or null. */
+  private headMetrics: HeadMetrics | null = null
+  private headMetricsTried = false
   /** 0..1 how much face the rig itself can show (see facialOverlay). */
   readonly facialStrength: number
   private lookYaw = new SpringDamper(0, 7, 0.85)
@@ -106,6 +110,13 @@ export class UpaasAnimator {
     this.family = family
     this.rig = mapRig(instance)
     this.facialStrength = facialControlStrength(this.rig)
+    // Measure head geometry NOW, while the instance is still
+    // parentless at rest scale/offset: later it sits under heading/
+    // posture transforms that would rotate the measured axes.
+    this.headMetricsTried = true
+    try { this.headMetrics = this.measureHeadMetrics() } catch {
+      this.headMetrics = null
+    }
   }
 
   /** Hide the facial overlay (drive absent / UPAAS toggled off). */
@@ -117,6 +128,77 @@ export class UpaasAnimator {
   disposeFaceOverlay(): void {
     this.faceOverlay?.dispose()
     this.faceOverlay = null
+  }
+
+
+  /**
+   * Measure the head from skinned geometry: vertices weighted to the
+   * head subtree (jaw included; hair/ears/antennae excluded so crests
+   * don't inflate the face), in body-local rest coordinates relative
+   * to the head bone. Bind-pose positions + weights only, so the
+   * result is pose-independent. One-time, sampled.
+   */
+  private measureHeadMetrics(): HeadMetrics | null {
+    const headBone = this.bonesOf('head')[0]?.bone
+    if (!headBone) return null
+    const headSet = new Set<THREE.Bone>()
+    headBone.traverse((obj) => {
+      const b = obj as THREE.Bone
+      if (!b.isBone) return
+      if (b !== headBone
+        && /hair|crest|ear(?!th)|antenna|feeler|whisker|horn/i.test(b.name || '')) {
+        return
+      }
+      headSet.add(b)
+    })
+    this.instance.updateMatrixWorld(true)
+    const headPos = headBone.getWorldPosition(new THREE.Vector3())
+    const xs: number[] = []
+    const ys: number[] = []
+    const zs: number[] = []
+    const v = new THREE.Vector3()
+    this.instance.traverse((obj) => {
+      const mesh = obj as THREE.SkinnedMesh
+      if (!mesh.isSkinnedMesh || !mesh.skeleton) return
+      const geo = mesh.geometry
+      const posAttr = geo.attributes.position
+      const idxAttr = geo.attributes.skinIndex
+      const wAttr = geo.attributes.skinWeight
+      if (!posAttr || !idxAttr || !wAttr) return
+      const bones = mesh.skeleton.bones
+      const stride = Math.max(1, Math.floor(posAttr.count / 6000))
+      for (let i = 0; i < posAttr.count; i += stride) {
+        let wHead = 0
+        for (let k = 0; k < 4; k++) {
+          const bone = bones[idxAttr.getComponent(i, k)]
+          if (bone && headSet.has(bone)) wHead += wAttr.getComponent(i, k)
+        }
+        if (wHead < 0.45) continue
+        v.fromBufferAttribute(posAttr, i).applyMatrix4(mesh.matrixWorld)
+        xs.push(v.x - headPos.x)
+        ys.push(v.y - headPos.y)
+        zs.push(v.z - headPos.z)
+      }
+    })
+    if (xs.length < 24) return null
+    const pct = (arr: number[], q: number) => {
+      const sorted = [...arr].sort((a, b) => a - b)
+      return sorted[Math.min(sorted.length - 1,
+        Math.max(0, Math.floor(q * sorted.length)))]
+    }
+    const width = pct(xs, 0.97) - pct(xs, 0.03)
+    const bottom = pct(ys, 0.04)
+    const top = pct(ys, 0.96)
+    const height = top - bottom
+    if (width < 0.03 || height < 0.03) return null
+    return {
+      width,
+      height,
+      centerX: pct(xs, 0.5),
+      eyeLineY: bottom + 0.62 * height,
+      frontOffset: pct(zs, 0.97),
+      samples: xs.length,
+    }
   }
 
   private updateFaceOverlay(
@@ -138,12 +220,8 @@ export class UpaasAnimator {
       root.add(this.faceOverlay.mesh)
     }
     const displayH = p.displayHeight ?? 1
-    const headFactor: Record<string, number> = {
-      avian: 0.30, bipedal: 0.36, quadrupedal: 0.34, aquatic: 0.38,
-      serpentine: 0.30, insectoid: 0.34, plant: 0.42, floating: 0.55,
-      'multi-limbed': 0.36, amorphous: 0.5,
-    }
-    const headWidth = displayH * (headFactor[this.family] ?? 0.36)
+    const reg = resolveFaceRegistration(
+      this.headMetrics, displayH, this.family)
     this.body.updateWorldMatrix(true, false)
     const bodyQ = this.body.getWorldQuaternion(new THREE.Quaternion())
     const facing = new THREE.Vector3(0, 0, 1).applyQuaternion(bodyQ)
@@ -162,10 +240,16 @@ export class UpaasAnimator {
     const style = speciesFaceStyle(p.species ?? '')
     const scaled = scaleExpressionIntensity(e, p.faceIntensity ?? 1)
     const params = faceParamsFromExpression(scaled, blinkL, blinkR, style)
+    // Metrics are body-local rest units; body world scale (~1, plus
+    // posture puff) converts them to world units each frame.
+    const bodyScale = this.body.getWorldScale(new THREE.Vector3()).x || 1
     this.faceOverlay.update(
       elapsed, anchor, facing, up,
       p.cameraPosition ? new THREE.Vector3(...p.cameraPosition) : null,
-      headWidth, params, style, resolved.overlayOpacity)
+      reg.planeWidth * bodyScale, params, style, resolved.overlayOpacity,
+      reg.planeHeight * bodyScale,
+      [reg.anchorRight * bodyScale, reg.anchorUp * bodyScale,
+        reg.anchorForward * bodyScale])
   }
 
   private spring(key: string, omega: number, zeta: number): SpringDamper {

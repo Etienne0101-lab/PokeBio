@@ -98,6 +98,8 @@ interface ReadyModel {
   procedural: ProceduralAnimator
   upaasAnimator: UpaasAnimator
   displayH: number
+  /** Actual rendered height (length cap can shrink below displayH). */
+  actualH: number
   materials: THREE.Material[]
 }
 
@@ -136,7 +138,7 @@ function buildInstance(manifest: ModelManifest, model: LoadedModel,
       body, instance, manifest.locomotion_family, manifest.secondary_family, phaseSeed)
     const upaasAnimator = new UpaasAnimator(
       body, instance, manifest.locomotion_family)
-    return { manifest, handle: null as unknown as ModelHandle, instance, controller, procedural, upaasAnimator, displayH, materials }
+    return { manifest, handle: null as unknown as ModelHandle, instance, controller, procedural, upaasAnimator, displayH, actualH: size.y * scale, materials }
   } catch {
     return null
   }
@@ -374,7 +376,7 @@ export function OrganismModel(props: OrganismModelProps) {
           faceMode: upaas.faceMode ?? 'hybrid',
           faceIntensity: upaas.faceIntensity ?? 1,
           species,
-          displayHeight: displayH,
+          displayHeight: ready.actualH,
           cameraPosition: [camera.position.x, camera.position.y, camera.position.z],
         })
       } else if (expr && fidelity <= 1) {
@@ -393,7 +395,7 @@ export function OrganismModel(props: OrganismModelProps) {
           seed: phaseSeed,
           faceMode: fidelity === 0 ? 'hybrid' : 'bones',
           species,
-          displayHeight: displayH,
+          displayHeight: ready.actualH,
           cameraPosition: [camera.position.x, camera.position.y, camera.position.z],
         })
       } else if (ready) {
@@ -414,7 +416,7 @@ export function OrganismModel(props: OrganismModelProps) {
     [sleepState, alive],
   )
   const hoverY = 0 // altitude applied per-frame via altitudeRef gate
-  const blobOpacity = alive ? 0.34 : 0.12
+  const blobOpacity = alive ? 0.22 : 0.1
 
   return (
     <group ref={outer} position={position}>

@@ -10,8 +10,9 @@ import {
 } from './expression'
 import { COMPONENT_ROM, FAMILY_COMPONENTS, romFor } from './anatomy'
 import {
-  faceParamsFromExpression, facialControlStrength, resolveFaceMode,
-  scaleExpressionIntensity, speciesFaceStyle,
+  faceLayout, faceParamsFromExpression, facialControlStrength,
+  resolveFaceMode, resolveFaceRegistration, scaleExpressionIntensity,
+  speciesFaceStyle, type HeadMetrics,
 } from './facialOverlay'
 
 let failures = 0
@@ -130,7 +131,8 @@ if (failures > 0) {
 console.log('UPAAS selftest: all passed')
 
 import {
-  FAMILY_MOVEMENT, effectiveAltitude, wingCycleFor,
+  FAMILY_MOVEMENT, effectiveAltitude, wingBoneSide, wingCycleFor,
+  wingRotation,
 } from '../animation/procedural'
 
 console.log('wing cycle (Pidgeotto regression)')
@@ -234,6 +236,63 @@ console.log('facial overlay mapping')
     && !resolveFaceMode('bones', 0.15).overlay
     && resolveFaceMode('overlay', 0.95).overlayOpacity === 1
     && !resolveFaceMode('overlay', 0.95).bones)
+}
+
+console.log('wing fold signs + side detection (Pidgeotto regression)')
+{
+  check('LArm/RArm sides detected',
+    wingBoneSide('038 LArm') === -1 && wingBoneSide('056 RArm') === 1
+    && wingBoneSide('LFeeler1') === -1 && wingBoneSide('Head') === 0)
+  const foldL = wingRotation(-1, 0.88, 0, 1, 1)
+  const foldR = wingRotation(1, 0.88, 0, 1, 1)
+  check('fold rotates tips down both sides (mirrored z)',
+    foldL.z < -0.8 && foldR.z > 0.8)
+  check('sweep back same sign both sides', foldL.y > 0.4 && foldR.y > 0.4)
+  const flapL = wingRotation(-1, 0, 0.8, 1, 1)
+  const flapR = wingRotation(1, 0, 0.8, 1, 1)
+  check('flap lifts opposite sign to fold',
+    flapL.z > 0.7 && flapR.z < -0.7)
+  check('no fold/flap at amp 0 (clip handoff)',
+    wingRotation(-1, 0.88, 0, 0, 1).z === 0)
+}
+
+console.log('face registration (eyes inside head)')
+{
+  // Benchmark head proportions (body-local units, approx measured):
+  // pidgeotto narrow avian head, pikachu round, bulbasaur wide,
+  // squirtle round, gyarados long-snout.
+  const cases: [string, HeadMetrics, number, string][] = [
+    ['pidgeotto', { width: 0.51, height: 0.42, centerX: 0, eyeLineY: 0.10, frontOffset: 0.16, samples: 400 }, 2.27, 'avian'],
+    ['pikachu', { width: 0.34, height: 0.32, centerX: 0, eyeLineY: 0.06, frontOffset: 0.13, samples: 400 }, 1.15, 'bipedal'],
+    ['bulbasaur', { width: 0.52, height: 0.40, centerX: 0, eyeLineY: 0.05, frontOffset: 0.22, samples: 400 }, 1.35, 'quadrupedal'],
+    ['squirtle', { width: 0.36, height: 0.34, centerX: 0, eyeLineY: 0.07, frontOffset: 0.14, samples: 400 }, 1.2, 'bipedal'],
+    ['gyarados', { width: 0.55, height: 0.62, centerX: 0, eyeLineY: 0.16, frontOffset: 0.42, samples: 400 }, 3.4, 'aquatic'],
+  ]
+  for (const [name, m, dh, fam] of cases) {
+    const reg = resolveFaceRegistration(m, dh, fam)
+    const layout = faceLayout(speciesFaceStyle(name))
+    check(`${name}: measured registration, plane <= head width`,
+      reg.source === 'measured' && reg.planeWidth <= m.width)
+    check(`${name}: eye outer extent inside head silhouette`,
+      layout.eyeOuter * reg.planeWidth < m.width / 2,
+      `outer=${layout.eyeOuter * reg.planeWidth} half=${m.width / 2}`)
+    check(`${name}: anchor forward at face surface, not floating`,
+      reg.anchorForward <= m.frontOffset + reg.planeWidth * 0.02
+      && reg.anchorForward < reg.planeWidth * 0.9)
+  }
+  const fallback = resolveFaceRegistration(null, 2.27, 'avian')
+  check('avian fallback narrower than old 0.30 factor',
+    fallback.source === 'family-fallback'
+    && fallback.planeWidth < 2.27 * 0.26
+    && fallback.anchorForward < fallback.planeWidth * 0.4)
+  const absurd = resolveFaceRegistration(
+    { width: 5, height: 5, centerX: 0, eyeLineY: 0, frontOffset: 1, samples: 10 },
+    2.27, 'avian')
+  check('absurd metrics rejected to fallback',
+    absurd.source === 'family-fallback')
+  check('beak layout tighter than default',
+    faceLayout(speciesFaceStyle('pidgeotto')).eyeOuter
+    < faceLayout(speciesFaceStyle('pikachu')).eyeOuter)
 }
 
 if (failures) throw new Error(`${failures} UPAAS selftest failures`)

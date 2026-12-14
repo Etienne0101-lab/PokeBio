@@ -76,7 +76,7 @@ function Controls({ autoRotate, targetY }: { autoRotate: boolean; targetY: numbe
     const c = new OrbitControls(camera, gl.domElement)
     c.enableDamping = true
     c.dampingFactor = 0.08
-    c.minDistance = 2.5
+    c.minDistance = 1.1
     c.maxDistance = 30
     c.maxPolarAngle = Math.PI * 0.55
     return c
@@ -168,7 +168,7 @@ export default function Organism3DViewer(props: Organism3DViewerProps) {
   const [reachDemo, setReachDemo] = useState(false)
   const [showJoints, setShowJoints] = useState(false)
   const [faceMode, setFaceMode] = useState<FaceMode>('hybrid')
-  const [faceIntensity, setFaceIntensity] = useState(1)
+  const [faceIntensity, setFaceIntensity] = useState(0.9)
   const [rig, setRig] = useState<RigMap | null>(null)
   const upaasDrive = useRef<UpaasDrive>({
     expression: EXPRESSION_LIBRARY.curious,
@@ -282,6 +282,7 @@ export default function Organism3DViewer(props: Organism3DViewerProps) {
   useEffect(() => { setGenArm(false); setGenMsg(null) }, [biome])
   const family = manifest?.locomotion_family ?? 'bipedal'
   const displayH = manifest ? displayHeightM(manifest) : 2.2
+  const camFactor = family === 'avian' || family === 'aquatic' ? 1.35 : 1
   const baseState: SemanticState = clipState
     ?? ACTIONS.find((a) => a.id === action)!.state
   // Locomotion-family flavour: walk becomes swim/fly/climb in place.
@@ -413,7 +414,13 @@ export default function Organism3DViewer(props: Organism3DViewerProps) {
         <Canvas
           dpr={[1, 1.75]}
           frameloop={visible ? 'always' : 'never'}
-          camera={{ position: [displayH * 2.4, displayH * 1.3, displayH * 2.8], fov: 42 }}
+          camera={{
+            // Wide-span families (avian wingspan ~2x height) frame
+            // further out so wings aren't clipped at spawn.
+            position: [displayH * 2.4 * camFactor, displayH * 1.3,
+              displayH * 2.8 * camFactor],
+            fov: 42, near: 0.05, far: 140,
+          }}
           gl={{ antialias: true, powerPreference: 'low-power' }}
         >
           {envMode === 'panorama' && !panoFailed && (

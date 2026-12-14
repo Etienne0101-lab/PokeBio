@@ -61,10 +61,39 @@ const HEAD_RE = /head|skull|cranium|beak/i
 const LEFT_RE = /(^|[^a-z])(l|left)([^a-z]|$)|_l$|\.l$|[a-z]L$|left/i
 const RIGHT_RE = /(^|[^a-z])(r|right)([^a-z]|$)|_r$|\.r$|[a-z]R$|right/i
 
-function sideOf(name: string): number {
+const SIDE_PREFIX_RE = /(?:^|[\s_\d])([LR])(?=[A-Z])/
+
+export function wingBoneSide(name: string): number {
+  // Game skeletons prefix sides with no separator: "038 LArm",
+  // "056 RArm". Without this every paired bone reported side 0 and
+  // both wings rotated the same way (one folding, one raising).
+  const prefix = SIDE_PREFIX_RE.exec(name)
+  if (prefix) return prefix[1] === 'L' ? -1 : 1
   if (LEFT_RE.test(name)) return -1
   if (RIGHT_RE.test(name)) return 1
   return 0
+}
+
+function sideOf(name: string): number {
+  return wingBoneSide(name)
+}
+
+/**
+ * Wing root rotation offsets (local euler z = lift/fold, y = sweep).
+ * Mirrored rigs: left wing child dir +X with local Y up-ish, right
+ * wing child dir -X with local Y down-ish, so fold-down is +side on
+ * z and flap-up is -side; sweep-back is +y on BOTH sides. The old
+ * signs (z = side*(flap-fold), y = -side*fold) raised the wings
+ * into a spread instead of folding them (2026-12-14 screenshot).
+ */
+export function wingRotation(
+  side: number, fold: number, flap: number, amp: number, depthFade: number,
+): { z: number; y: number } {
+  const sd = side === 0 ? 1 : side
+  return {
+    z: sd * (fold * 1.05 * amp - flap * depthFade),
+    y: fold * 0.55 * amp,
+  }
 }
 
 function boneDepth(bone: THREE.Object3D): number {
@@ -214,7 +243,14 @@ export class ProceduralAnimator {
         depth: boneDepth(bone),
       }
       all.push(ref)
-      if (WING_RE.test(name)) this.wings.push(ref)
+      // Avian wings ARE the arm chain on these rigs (Pidgeotto:
+      // LArm/LForeArm/LHand, no wing-named bones at all). Classify
+      // arm/hand bones as wings for avian family/secondary, or the
+      // fold/flap layer never touches the actual wing.
+      const winged = family === 'avian' || secondary === 'avian'
+      if (WING_RE.test(name) || (winged && ARM_RE.test(name))) {
+        this.wings.push(ref)
+      }
       else if (HEAD_RE.test(name) && !this.head) this.head = ref
       else if (FIN_RE.test(name)) this.fins.push(ref)
       else if (EAR_RE.test(name)) this.ears.push(ref)
@@ -236,10 +272,15 @@ export class ProceduralAnimator {
         return { ref, x: wp.x, y: wp.y }
       })
       const maxY = Math.max(...placed.map((p) => p.y), 0.001)
+      // Pick the SHALLOWEST lateral bone per side (the wing root),
+      // not the most lateral (the tip): rotating only the tip left
+      // the wing spread. Descendants join below.
+      const maxAbsX = Math.max(...placed.map((p) => Math.abs(p.x)), 0.001)
       const lateral = placed
-        .filter((p) => Math.abs(p.x) > 0.08 && p.y > maxY * 0.35
-          && p.ref !== this.head)
-        .sort((a, b) => Math.abs(b.x) - Math.abs(a.x))
+        .filter((p) => Math.abs(p.x) > Math.max(0.08, maxAbsX * 0.18)
+          && p.y > maxY * 0.3 && p.ref !== this.head)
+        .sort((a, b) => a.ref.depth - b.ref.depth
+          || Math.abs(b.x) - Math.abs(a.x))
       const left = lateral.find((p) => p.x < 0)
       const right = lateral.find((p) => p.x > 0)
       if (left && right) {
@@ -265,7 +306,10 @@ export class ProceduralAnimator {
       }
     }
     this.wingSource = this.wings.length
-      ? (all.some((r) => WING_RE.test(r.bone.name || '')) ? 'named' : 'structural')
+      ? (all.some((r) => WING_RE.test(r.bone.name || '')
+          || ((family === 'avian' || secondary === 'avian')
+            && ARM_RE.test(r.bone.name || '')))
+        ? 'named' : 'structural')
       : 'none'
   }
 
@@ -463,17 +507,18 @@ export class ProceduralAnimator {
       this.fold += (cycle.fold - this.fold) * fk
       const flap = Math.sin(t * Math.PI * 2 * cycle.hz)
         * cycle.amplitude * amp
-      // Fold rotates tips down + sweeps them back; flap lifts both tips.
-      const foldAngle = this.fold * 1.05
+      const wingMinDepth = Math.min(...this.wings.map((w) => w.depth))
       for (const w of this.wings) {
-        const side = w.side === 0 ? 1 : w.side
-        const depthFade = Math.max(0.45, 1 - (w.depth - 3) * 0.12)
+        // Relative depth: wing root folds fully, tip segments less.
+        const depthFade = Math.max(0.5,
+          1 - (w.depth - wingMinDepth) * 0.18)
+        const rot = wingRotation(w.side, this.fold, flap, amp, depthFade)
         this.setBone(
           w,
           Math.sin(t * Math.PI * 2 * cycle.hz - 0.7) * cycle.amplitude
             * 0.22 * amp * depthFade, // feather pitch lag
-          side * (flap * depthFade - foldAngle * amp),
-          -side * this.fold * 0.55 * amp, // sweep back when folded
+          rot.z,
+          rot.y,
         )
       }
     }

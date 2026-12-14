@@ -109,15 +109,33 @@ Hybrid / Overlay / Bones only + expression intensity slider
 (0–160%). Overlay (`upaas/facialOverlay.ts` pure mapping/drawing,
 `upaas/facialOverlayMesh.ts` THREE plane): canvas face — eyes with
 pupils/lids/lashes, brows, mouth or beak, blush/cheek marks,
-species styling (iris colour, Pikachu cheeks, Gyarados fangs/brow) —
-anchored to the head bone (height heuristic when none), offset to the
-face surface, billboarded toward camera within ~35°, depth-tested,
-faded out when the head turns away. Habitat: L0 only, respects the
-UPAAS toggle (no expression drive = overlay hidden).
+species styling (iris colour, Pikachu cheeks, Gyarados fangs) —
+anchored to the head bone, billboarded toward camera within ~22°,
+depth-tested, faded out when the head turns away. Habitat: L0 only,
+respects the UPAAS toggle (no expression drive = overlay hidden).
+Beak species get no drawn beak (the modelled beak + jaw bone carry
+it; overlay only hints the lower mandible dropping).
 
-Honest limits: overlay alignment is heuristic (head-bone anchor +
-family head-width factor); painted texture eyes sit underneath the
-drawn eyes, so exact registration varies by model. It reads as an
+Registration fix (2026-12-14, Stephen's Pidgeotto screenshot: googly
+eyes outside the head, duplicate beak, wings spread at idle). Root
+causes: plane width from a family heuristic (0.30 x display height)
+vs Pidgeotto's real head (~0.19x), oversized eyes at wide spacing,
+plane floated 0.40 widths in front of the head bone; wing fold
+rotation signs raised instead of folding, side detection missed
+`LArm`/`RArm`, and avian arm-chain wings weren't classified as
+wings. Now: head geometry is MEASURED per instance from skinned
+vertices weighted to the head subtree (jaw in, crest/ears out),
+plane clamped to measured head width on a gently cylindrical wrap,
+anchor at the measured face surface/eye line, tighter eye layout
+(selftested: eye outer extent inside head silhouette for benchmark
+proportions); family heuristic only for headless/static rigs, with
+narrower factors. Wing fold/flap/sweep signs corrected for mirrored
+rigs, avian arm chains drive fold/flap/glide.
+
+Honest limits: measured registration is percentile geometry, not
+painted-eye detection — texture eyes sit underneath the drawn eyes,
+so exact registration still varies by model, especially long-snout
+and flat-face species. It reads as an
 expressive animation layer, not photoreal facial rigging. If future
 models ship blendshapes/eye bones, hybrid automatically leans on
 them (opacity scales down with measured facial control strength,

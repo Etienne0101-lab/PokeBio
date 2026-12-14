@@ -17,9 +17,9 @@ import {
 } from './facialOverlay'
 
 const CANVAS_SIZE = 256
-const MAX_BILLBOARD_RAD = 0.62 // ~35 degrees toward camera
-const FADE_DOT_LOW = 0.08      // facing·toCamera below -> invisible
-const FADE_DOT_HIGH = 0.42     // above -> full opacity
+const MAX_BILLBOARD_RAD = 0.38 // ~22 degrees: registration over billboarding
+const FADE_DOT_LOW = 0.18      // facing·toCamera below -> invisible
+const FADE_DOT_HIGH = 0.55     // above -> full opacity
 
 const _v1 = new THREE.Vector3()
 const _v2 = new THREE.Vector3()
@@ -59,8 +59,15 @@ export class FacialOverlayMesh {
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -2,
     })
-    this.mesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(1, 1), this.material)
+    // Gently cylindrical plane: edges wrap back toward the head
+    // surface instead of floating flat in front of the silhouette.
+    const geo = new THREE.PlaneGeometry(1, 1, 16, 1)
+    const pos = geo.attributes.position
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i)
+      pos.setZ(i, -0.14 * Math.pow(Math.abs(x) * 2, 2))
+    }
+    this.mesh = new THREE.Mesh(geo, this.material)
     this.mesh.renderOrder = 20
     this.mesh.frustumCulled = false
     this.mesh.visible = false
@@ -92,6 +99,9 @@ export class FacialOverlayMesh {
    * @param cameraPos  camera world position (null = no billboard/fade)
    * @param headWidth  face plane width in world units
    * @param baseOpacity mode-resolved opacity 0..1
+   * @param planeHeight face plane height (default = width)
+   * @param anchorOffset [right, up, forward] from head anchor,
+   *        from measured head registration (facialOverlay.ts)
    */
   update(
     elapsed: number,
@@ -103,6 +113,8 @@ export class FacialOverlayMesh {
     params: FaceParams,
     style: FaceStyle,
     baseOpacity: number,
+    planeHeight?: number,
+    anchorOffset?: [number, number, number],
   ): void {
     if (baseOpacity <= 0.01 || headWidth <= 0) {
       this.opacity = 0
@@ -153,13 +165,18 @@ export class FacialOverlayMesh {
     this.mesh.visible = true
     this.material.opacity = this.opacity
 
-    // Anchor: head centre pushed to the face surface along the
-    // organism's true facing (not the billboarded normal), slightly
-    // above the bone origin where eyes sit on most models.
+    // Anchor from measured registration: right/up/forward offsets
+    // from the head bone to the actual face surface. The old fixed
+    // 0.40-width forward push floated the plane off the head.
+    const [aRight, aUp, aForward] = anchorOffset
+      ?? [0, headWidth * 0.02, headWidth * 0.34]
+    const right = _v3.crossVectors(up, facing).normalize()
     this.mesh.position.copy(headWorld)
-      .addScaledVector(facing, headWidth * 0.40)
-      .addScaledVector(up, headWidth * 0.06)
-    this.mesh.scale.set(headWidth, headWidth, 1)
+      .addScaledVector(right, aRight)
+      .addScaledVector(up, aUp)
+      .addScaledVector(facing, aForward)
+    // z scale = width so the cylindrical wrap depth scales with it.
+    this.mesh.scale.set(headWidth, planeHeight ?? headWidth, headWidth)
     // Orient plane +Z along the (capped-billboard) normal, up as
     // given. Matrix4.lookAt(eye, target, up) builds basis z = eye -
     // target, so eye=normal/target=origin puts plane front (+Z)
