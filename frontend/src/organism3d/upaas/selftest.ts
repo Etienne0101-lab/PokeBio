@@ -9,6 +9,10 @@ import {
   expressionFromEmotion, mixExpressions,
 } from './expression'
 import { COMPONENT_ROM, FAMILY_COMPONENTS, romFor } from './anatomy'
+import {
+  faceParamsFromExpression, facialControlStrength, resolveFaceMode,
+  scaleExpressionIntensity, speciesFaceStyle,
+} from './facialOverlay'
 
 let failures = 0
 function check(name: string, cond: boolean, detail = ''): void {
@@ -124,3 +128,113 @@ if (failures > 0) {
   throw new Error('upaas selftest failed')
 }
 console.log('UPAAS selftest: all passed')
+
+import {
+  FAMILY_MOVEMENT, effectiveAltitude, wingCycleFor,
+} from '../animation/procedural'
+
+console.log('wing cycle (Pidgeotto regression)')
+{
+  const idle = wingCycleFor('idle', 0)
+  check('idle wings folded', idle.mode === 'folded' && idle.fold > 0.8)
+  check('idle flap subtle', idle.amplitude < 0.12)
+  const sleep = wingCycleFor('sleep', 0)
+  check('sleep fully folded', sleep.fold === 1)
+  const walk = wingCycleFor('walk', 1.8)
+  check('walk hop-flap partial fold', walk.mode === 'hop-flap' && walk.fold > 0.2 && walk.fold < 0.7)
+  const fly = wingCycleFor('fly', 3)
+  check('fly full flap spread', fly.mode === 'flap' && fly.fold === 0 && fly.amplitude > 0.8)
+  const glide = wingCycleFor('fly', 0.4)
+  check('slow fly glides', glide.mode === 'glide' && glide.amplitude < 0.25)
+  const run = wingCycleFor('run', 4.5)
+  check('run flap faster than fly cruise', run.hz > fly.hz)
+  check('flap amplitude scales with velocity',
+    wingCycleFor('fly', 5).amplitude > wingCycleFor('fly', 1.5).amplitude)
+}
+
+console.log('altitude grounding gate')
+{
+  check('avian idle perches despite requested altitude',
+    effectiveAltitude('avian', 'idle', 1.6) === 0)
+  check('avian sleep/feed/play grounded',
+    effectiveAltitude('avian', 'sleep', 1.6) === 0
+    && effectiveAltitude('avian', 'feed', 1.6) === 0
+    && effectiveAltitude('avian', 'play', 1.6) === 0)
+  check('avian fly/run airborne',
+    effectiveAltitude('avian', 'fly', 1.6) === 1.6
+    && effectiveAltitude('avian', 'run', 1.6) === 1.6)
+  check('floating keeps labelled hover',
+    effectiveAltitude('floating', 'idle', 0) >= 0.3)
+  check('aquatic surface only while swimming',
+    effectiveAltitude('aquatic', 'swim', 0.35) > 0
+    && effectiveAltitude('aquatic', 'idle', 0.35) === 0)
+  check('bipedal grounded except jump',
+    effectiveAltitude('bipedal', 'walk', 2) === 0
+    && effectiveAltitude('bipedal', 'jump', 2) > 0)
+}
+
+console.log('family movement coverage')
+{
+  const families = Object.keys(FAMILY_MOVEMENT)
+  check('all 10 families scripted', families.length === 10)
+  check('every family has breathing/aliveness',
+    Object.values(FAMILY_MOVEMENT).every((c) => c.some((x) => x.includes('breathing'))))
+  check('avian wing scripted', FAMILY_MOVEMENT.avian[0].includes('wing'))
+  check('quadruped 4-leg gait', FAMILY_MOVEMENT.quadrupedal.includes('leg-gait-4'))
+}
+
+console.log('facial overlay mapping')
+{
+  const style = speciesFaceStyle('pikachu')
+  const face = (name: keyof typeof EXPRESSION_LIBRARY, blink = 0) => {
+    const e = EXPRESSION_LIBRARY[name]
+    // Caller contract: blink args are max(expression blink, envelope).
+    const b = Math.max(e.blinkLeft, blink)
+    return faceParamsFromExpression(e, b, b, style)
+  }
+  check('happy mouth smiles, sad frowns',
+    face('happy').mouthCurve > 0.4 && face('sad').mouthCurve < -0.4
+    && face('neutral').mouthCurve > face('sad').mouthCurve)
+  check('angry brow fiercer than happy',
+    face('angry').browAngle > face('happy').browAngle + 0.5)
+  check('surprised mouth opens, brows raise',
+    face('surprised').mouthOpen > 0.7
+    && face('surprised').browRaise > face('neutral').browRaise)
+  check('sleepy eyes nearly closed, blink closes fully',
+    face('sleepy').eyeOpenLeft < 0.35
+    && face('neutral', 1).eyeOpenLeft < 0.05
+    && face('neutral', 0).eyeOpenLeft > 0.8)
+  check('affectionate blushes more than neutral',
+    face('affectionate').blush > face('neutral').blush + 0.2)
+  check('pikachu cheek marks, pidgeotto beak, gyarados fangs',
+    style.cheekMark !== null && speciesFaceStyle('pidgeotto').beak
+    && speciesFaceStyle('gyarados').fangs
+    && speciesFaceStyle('bulbasaur').iris === '#c0272d')
+  const strong = scaleExpressionIntensity(EXPRESSION_LIBRARY.happy, 1.6)
+  const weak = scaleExpressionIntensity(EXPRESSION_LIBRARY.happy, 0.2)
+  check('intensity scales deviation from neutral',
+    strong.mouth > EXPRESSION_LIBRARY.happy.mouth
+    && weak.mouth < EXPRESSION_LIBRARY.happy.mouth && weak.mouth > 0)
+  // Diagnosis scoring: sampled Gen-1 rig shapes.
+  const pikachuRig = { blendshapes: [], byComponent: { head: [1], ears: [1, 1] } }
+  const bulbasaurRig = { blendshapes: [], byComponent: { head: [1], ears: [1, 1], jaw: [1] } }
+  const fullRig = {
+    blendshapes: [{ semantic: 'blink' }, { semantic: 'mouth' },
+      { semantic: 'jaw' }, { semantic: 'brow' }, { semantic: 'cheek' }],
+    byComponent: { head: [1], jaw: [1], eyes: [1, 1] },
+  }
+  check('facial strength: pikachu weak, jaw helps, blendshapes full',
+    facialControlStrength(pikachuRig) < 0.25
+    && facialControlStrength(bulbasaurRig) > facialControlStrength(pikachuRig)
+    && facialControlStrength(fullRig) > 0.9)
+  check('mode resolution hybrid/overlay/bones',
+    resolveFaceMode('hybrid', 0.15).overlay
+    && resolveFaceMode('hybrid', 0.15).overlayOpacity > 0.85
+    && resolveFaceMode('hybrid', 0.95).overlayOpacity < 0.45
+    && !resolveFaceMode('bones', 0.15).overlay
+    && resolveFaceMode('overlay', 0.95).overlayOpacity === 1
+    && !resolveFaceMode('overlay', 0.95).bones)
+}
+
+if (failures) throw new Error(`${failures} UPAAS selftest failures`)
+console.log('all UPAAS selftests pass')

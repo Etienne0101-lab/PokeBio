@@ -21,6 +21,11 @@ import {
 } from './expression'
 import { romFor, type FidelityLevel, type RigFamily } from './anatomy'
 import { mapRig, type MappedBone, type RigMap } from './rigMap'
+import {
+  faceParamsFromExpression, facialControlStrength, resolveFaceMode,
+  scaleExpressionIntensity, speciesFaceStyle, type FaceMode,
+} from './facialOverlay'
+import { FacialOverlayMesh } from './facialOverlayMesh'
 
 export interface UpaasParams {
   expression: OrganismExpression
@@ -39,6 +44,19 @@ export interface UpaasParams {
   velocity?: number
   /** Blink phase seed (per individual). */
   seed?: number
+  /** Facial rendering mode. Default hybrid: real-time overlay face
+   *  carries eyes/brows/mouth (sampled Gen-1 rigs have no blendshapes
+   *  or eye bones), bones carry jaw/ears/head. 'bones' = rig only,
+   *  'overlay' = overlay only. Habitat passes hybrid at L0 only. */
+  faceMode?: FaceMode
+  /** Expression intensity multiplier (viewer slider). Default 1. */
+  faceIntensity?: number
+  /** Species slug for overlay face styling (iris/cheeks/beak). */
+  species?: string
+  /** Display height (world units) for overlay head-size heuristic. */
+  displayHeight?: number
+  /** Camera world position for overlay billboard/turn-away fade. */
+  cameraPosition?: Vec3 | null
 }
 
 /** Mutable per-frame drive channel (mirrors OrganismDrive pattern). */
@@ -50,6 +68,8 @@ export interface UpaasDrive {
   fidelity: FidelityLevel
   terrainHeightAt?: ((x: number, z: number) => number | null) | null
   onRigMapped?: (rig: RigMap) => void
+  faceMode?: FaceMode
+  faceIntensity?: number
 }
 
 const _q1 = new THREE.Quaternion()
@@ -72,6 +92,9 @@ export class UpaasAnimator {
   private offsets = new Map<THREE.Bone, OffsetRecord>()
   private springs = new Map<string, SpringDamper>()
   private smoothedExpr: OrganismExpression | null = null
+  private faceOverlay: FacialOverlayMesh | null = null
+  /** 0..1 how much face the rig itself can show (see facialOverlay). */
+  readonly facialStrength: number
   private lookYaw = new SpringDamper(0, 7, 0.85)
   private lookPitch = new SpringDamper(0, 7, 0.85)
 
@@ -82,6 +105,67 @@ export class UpaasAnimator {
     this.instance = instance
     this.family = family
     this.rig = mapRig(instance)
+    this.facialStrength = facialControlStrength(this.rig)
+  }
+
+  /** Hide the facial overlay (drive absent / UPAAS toggled off). */
+  hideFaceOverlay(): void {
+    this.faceOverlay?.hide()
+  }
+
+  /** Dispose overlay GPU resources (model unmount/species change). */
+  disposeFaceOverlay(): void {
+    this.faceOverlay?.dispose()
+    this.faceOverlay = null
+  }
+
+  private updateFaceOverlay(
+    elapsed: number, e: OrganismExpression,
+    blinkL: number, blinkR: number, p: UpaasParams,
+  ): void {
+    const resolved = resolveFaceMode(p.faceMode ?? 'hybrid', this.facialStrength)
+    if (!resolved.overlay) { this.hideFaceOverlay(); return }
+    if (!this.faceOverlay) {
+      try {
+        this.faceOverlay = new FacialOverlayMesh()
+      } catch {
+        return // no canvas: bone expression continues, labelled in UI
+      }
+      // Parent to the scene root of the instance so world transforms
+      // we compute each frame apply directly.
+      let root: THREE.Object3D = this.instance
+      while (root.parent) root = root.parent
+      root.add(this.faceOverlay.mesh)
+    }
+    const displayH = p.displayHeight ?? 1
+    const headFactor: Record<string, number> = {
+      avian: 0.30, bipedal: 0.36, quadrupedal: 0.34, aquatic: 0.38,
+      serpentine: 0.30, insectoid: 0.34, plant: 0.42, floating: 0.55,
+      'multi-limbed': 0.36, amorphous: 0.5,
+    }
+    const headWidth = displayH * (headFactor[this.family] ?? 0.36)
+    this.body.updateWorldMatrix(true, false)
+    const bodyQ = this.body.getWorldQuaternion(new THREE.Quaternion())
+    const facing = new THREE.Vector3(0, 0, 1).applyQuaternion(bodyQ)
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(bodyQ)
+    const headBone = this.bonesOf('head')[0]?.bone
+    let anchor: THREE.Vector3
+    if (headBone) {
+      headBone.updateWorldMatrix(true, false)
+      anchor = headBone.getWorldPosition(new THREE.Vector3())
+    } else {
+      // No head bone mapped (e.g. oddish): anchor near the top-front
+      // of the body so expression still reads.
+      anchor = this.body.getWorldPosition(new THREE.Vector3())
+        .addScaledVector(up, displayH * 0.72)
+    }
+    const style = speciesFaceStyle(p.species ?? '')
+    const scaled = scaleExpressionIntensity(e, p.faceIntensity ?? 1)
+    const params = faceParamsFromExpression(scaled, blinkL, blinkR, style)
+    this.faceOverlay.update(
+      elapsed, anchor, facing, up,
+      p.cameraPosition ? new THREE.Vector3(...p.cameraPosition) : null,
+      headWidth, params, style, resolved.overlayOpacity)
   }
 
   private spring(key: string, omega: number, zeta: number): SpringDamper {
@@ -203,6 +287,10 @@ export class UpaasAnimator {
       * 0.008 * (1.2 - e.tension * 0.6) * secondary
     this.body.scale.y *= 1 + breath
 
+    // Real-time facial overlay: runs even for whole-body-fallback
+    // rigs — those are exactly the models whose faces cannot move.
+    this.updateFaceOverlay(t, e, blinkL, blinkR, p)
+
     if (this.rig.wholeBodyFallback) return
 
     // -- look-at: gaze -> neck/head/eyes, ROM-clamped ------------------
@@ -235,11 +323,12 @@ export class UpaasAnimator {
       eye.bone.scale.y = Math.max(0.08, 1 - blinkSide * 0.92)
     }
 
-    // -- facial: jaw, blendshapes ---------------------------------------
-    for (const jaw of this.bonesOf('jaw')) {
+    // -- facial: jaw, blendshapes (skipped in overlay-only mode) -------
+    const boneFace = (p.faceMode ?? 'hybrid') !== 'overlay'
+    for (const jaw of boneFace ? this.bonesOf('jaw') : []) {
       this.applyEuler(jaw, e.jawOpen * 0.75 + Math.max(0, e.mouth) * 0.05, 0, 0)
     }
-    for (const bs of this.rig.blendshapes) {
+    for (const bs of boneFace ? this.rig.blendshapes : []) {
       const influences = bs.mesh.morphTargetInfluences
       if (!influences) continue
       let value = 0
@@ -419,6 +508,7 @@ export class UpaasAnimator {
 
   /** Remove all additive offsets (fidelity L3 / disposal). */
   reset(): void {
+    this.hideFaceOverlay()
     for (const [bone, rec] of this.offsets) {
       if (bone.quaternion.angleTo(rec.applied) <= 0.02) {
         bone.quaternion.multiply(_q3.copy(rec.offset).invert())

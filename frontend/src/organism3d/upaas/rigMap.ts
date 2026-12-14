@@ -50,24 +50,32 @@ const PATTERNS: { component: AnatomicalComponent; re: RegExp; confidence: number
   { component: 'ears', re: /ear(?!th)|pinna/i, confidence: 0.9 },
   { component: 'antenna', re: /antenna|feeler|horn(?!s$)/i, confidence: 0.85 },
   { component: 'whisker', re: /whisker|barbel|moustache|mustache/i, confidence: 0.9 },
-  { component: 'wing', re: /wing|pinion|feather|primary|secondary_?feather/i, confidence: 0.9 },
+  { component: 'wing', re: /wing|pinion|feather|alula|patagium|primary_?feather/i, confidence: 0.9 },
   { component: 'fin', re: /fin|flipper|dorsal|pectoral|caudal/i, confidence: 0.85 },
   { component: 'tail', re: /tail|caudal_?spine/i, confidence: 0.9 },
   { component: 'head', re: /head|skull|cranium|beak(?!_?lower)/i, confidence: 0.9 },
   { component: 'neck', re: /neck|cervical/i, confidence: 0.9 },
   { component: 'hand', re: /hand|wrist|finger|claw_?hand|paw_?front/i, confidence: 0.85 },
   { component: 'foot', re: /foot|ankle|toe|talon|hoof/i, confidence: 0.85 },
-  { component: 'arm', re: /arm|shoulder|elbow|forearm|upper_?limb/i, confidence: 0.85 },
-  { component: 'leg', re: /leg|thigh|knee|shin|calf|hip_?leg|hind/i, confidence: 0.85 },
+  { component: 'arm', re: /arm|shoulder|elbow|forearm|upper_?arm|humerus|upper_?limb/i, confidence: 0.85 },
+  { component: 'leg', re: /leg|thigh|knee|shin|calf|femur|tibia|fibula|hip_?leg|hind|foreleg|rear_?leg/i, confidence: 0.85 },
   { component: 'spine', re: /spine|vertebra|back|chest|ribcage|thorax/i, confidence: 0.85 },
   { component: 'torso', re: /torso|pelvis|hips?|waist|root|body|abdomen|belly|shell|bulb/i, confidence: 0.7 },
   { component: 'appendage', re: /tentacle|vine|tendril|stalk|stem|leaf|petal|arm_?extra/i, confidence: 0.75 },
 ]
 
-const LEFT_RE = /(^|[^a-z])(l|left)([^a-z]|$)|_l$|\.l$|left/i
-const RIGHT_RE = /(^|[^a-z])(r|right)([^a-z]|$)|_r$|\.r$|right/i
+const LEFT_RE = /(^|[^a-z])(l|left)([^a-z]|$)|_l$|\.l$|[a-z]L$|left/i
+const RIGHT_RE = /(^|[^a-z])(r|right)([^a-z]|$)|_r$|\.r$|[a-z]R$|right/i
+// Game skeletons prefix sides directly onto the component with no
+// separator and a capitalised component: LEar1_5, RArm, LFeelerC01_26,
+// "038 LArm". The separator regexes above never matched those, so every
+// paired bone reported side 0 (blink L/R, ear side, limb side all
+// degraded). Match an L/R prefix followed by a capitalised component.
+const SIDE_PREFIX_RE = /(?:^|[\s_\d])([LR])(?=[A-Z])/
 
 function sideOf(name: string): -1 | 0 | 1 {
+  const prefix = SIDE_PREFIX_RE.exec(name)
+  if (prefix) return prefix[1] === 'L' ? -1 : 1
   if (LEFT_RE.test(name)) return -1
   if (RIGHT_RE.test(name)) return 1
   return 0

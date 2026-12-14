@@ -22,8 +22,8 @@ import {
 } from '../animation/AnimationController'
 import {
   BENCHMARK_FIVE, BENCHMARK_FOCUS, EXPRESSION_LIBRARY, EXPRESSION_NAMES,
-  anatomyProfile, blendExpressions, emotionLabel,
-  type ExpressionName, type RigMap, type UpaasDrive,
+  anatomyProfile, blendExpressions, emotionLabel, facialControlStrength,
+  type ExpressionName, type FaceMode, type RigMap, type UpaasDrive,
 } from '../upaas'
 import { api } from '../../lib/api'
 import { GEN1_SPECIES, dexOf } from '../../lib/species'
@@ -167,6 +167,8 @@ export default function Organism3DViewer(props: Organism3DViewerProps) {
   const [lookAtPointer, setLookAtPointer] = useState(true)
   const [reachDemo, setReachDemo] = useState(false)
   const [showJoints, setShowJoints] = useState(false)
+  const [faceMode, setFaceMode] = useState<FaceMode>('hybrid')
+  const [faceIntensity, setFaceIntensity] = useState(1)
   const [rig, setRig] = useState<RigMap | null>(null)
   const upaasDrive = useRef<UpaasDrive>({
     expression: EXPRESSION_LIBRARY.curious,
@@ -206,6 +208,10 @@ export default function Organism3DViewer(props: Organism3DViewerProps) {
   useEffect(() => {
     upaasDrive.expression = blendedExpression
   }, [blendedExpression, upaasDrive])
+  useEffect(() => {
+    upaasDrive.faceMode = faceMode
+    upaasDrive.faceIntensity = faceIntensity
+  }, [faceMode, faceIntensity, upaasDrive])
   useEffect(() => {
     if (!lookAtPointer) upaasDrive.lookTargetLocal = null
   }, [lookAtPointer, upaasDrive])
@@ -601,6 +607,34 @@ export default function Organism3DViewer(props: Organism3DViewerProps) {
               {s}
             </button>
           ))}
+        </div>
+        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-gray-400">
+          <span>Face:</span>
+          {(['hybrid', 'overlay', 'bones'] as FaceMode[]).map((m) => (
+            <button key={m} type="button" className={`${btn(faceMode === m)} capitalize`}
+              title={m === 'hybrid'
+                ? 'Real-time overlay face + rig jaw/ears/head (recommended: sampled models have no blendshapes or eye bones)'
+                : m === 'overlay'
+                  ? 'Real-time overlay face only'
+                  : 'Rig bones/blendshapes only (often near-invisible on Gen-1 models)'}
+              onClick={() => setFaceMode(m)}>
+              {m === 'bones' ? 'Bones only' : m}
+            </button>
+          ))}
+          <label className="ml-1 flex items-center gap-1">
+            Intensity
+            <input type="range" min={0} max={1.6} step={0.05}
+              value={faceIntensity}
+              onChange={(e) => setFaceIntensity(Number(e.target.value))}
+              aria-label="Facial expression intensity" className="w-20" />
+            <span>{Math.round(faceIntensity * 100)}%</span>
+          </label>
+          {rig && (
+            <span className="text-gray-500">
+              rig facial control {Math.round(facialControlStrength(rig) * 100)}%
+              {rig.blendshapes.length === 0 ? ' · no blendshapes' : ''}
+            </span>
+          )}
         </div>
         {showJoints && (
           <div className="mt-2 text-xs text-gray-300">

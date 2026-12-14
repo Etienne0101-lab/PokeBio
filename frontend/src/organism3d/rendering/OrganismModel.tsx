@@ -22,7 +22,7 @@ import { acquireModel, type LoadedModel, type ModelHandle } from '../assets/asse
 import {
   AnimationController, behaviorToSemantic, type SemanticState,
 } from '../animation/AnimationController'
-import { ProceduralAnimator } from '../animation/procedural'
+import { ProceduralAnimator, effectiveAltitude } from '../animation/procedural'
 import { UpaasAnimator, type UpaasDrive } from '../upaas/UpaasAnimator'
 import { expressionFromHabitatParams } from '../upaas/expression'
 import { speciesDisplayHeight, useArtworkTexture } from '../../visualization/pokemonArtwork'
@@ -166,6 +166,7 @@ export function OrganismModel(props: OrganismModelProps) {
   const zzz = useRef<THREE.Sprite>(null)
   const headingRef = useRef(heading)
   const velocityRef = useRef(0)
+  const altitudeRef = useRef(0)
   const tiltRef = useRef(new THREE.Quaternion())
   const texture = useArtworkTexture(species)
   const billboardH = speciesDisplayHeight(species)
@@ -204,6 +205,7 @@ export function OrganismModel(props: OrganismModelProps) {
         built.controller.dispose()
         built.procedural.reset()
         built.upaasAnimator.reset()
+        built.upaasAnimator.disposeFaceOverlay()
         built.materials.forEach((m) => m.dispose())
       }
       handle?.release()
@@ -244,7 +246,7 @@ export function OrganismModel(props: OrganismModelProps) {
     }
   }, [ready, upaas])
 
-  useFrame(({ clock }, dt) => {
+  useFrame(({ clock, camera }, dt) => {
     const t = clock.elapsedTime
     const step = Math.min(dt, 0.05)
     // Drive channel (autonomous movement) wins over static props.
@@ -272,7 +274,17 @@ export function OrganismModel(props: OrganismModelProps) {
       tiltRef.current.slerp(_targetTilt, 1 - Math.exp(-step / 0.18))
       outer.current.quaternion.copy(tiltRef.current)
     }
-    if (root.current) root.current.position.y = liveFlight
+    // Grounding gate: requested altitude honoured only in airborne
+    // states (avian perch at idle/feed/sleep; see effectiveAltitude).
+    // Smoothed so takeoff/landing melt instead of popping.
+    const family = ready?.manifest.locomotion_family ?? 'bipedal'
+    const targetAltitude = effectiveAltitude(family, liveState, liveFlight)
+    altitudeRef.current += (targetAltitude - altitudeRef.current)
+      * (1 - Math.exp(-step / 0.45))
+    if (Math.abs(targetAltitude - altitudeRef.current) < 0.005) {
+      altitudeRef.current = targetAltitude
+    }
+    if (root.current) root.current.position.y = altitudeRef.current
     // Smooth heading (shortest arc) and velocity.
     let dh = liveHeading - headingRef.current
     dh = Math.atan2(Math.sin(dh), Math.cos(dh))
@@ -359,6 +371,11 @@ export function OrganismModel(props: OrganismModelProps) {
           heading: headingRef.current,
           velocity: velocityRef.current,
           seed: phaseSeed,
+          faceMode: upaas.faceMode ?? 'hybrid',
+          faceIntensity: upaas.faceIntensity ?? 1,
+          species,
+          displayHeight: displayH,
+          cameraPosition: [camera.position.x, camera.position.y, camera.position.z],
         })
       } else if (expr && fidelity <= 1) {
         ready.upaasAnimator.update(t, animStep, {
@@ -374,7 +391,14 @@ export function OrganismModel(props: OrganismModelProps) {
           heading: headingRef.current,
           velocity: velocityRef.current,
           seed: phaseSeed,
+          faceMode: fidelity === 0 ? 'hybrid' : 'bones',
+          species,
+          displayHeight: displayH,
+          cameraPosition: [camera.position.x, camera.position.y, camera.position.z],
         })
+      } else if (ready) {
+        // No expression drive (UPAAS toggled off / L2+): overlay off.
+        ready.upaasAnimator.hideFaceOverlay()
       }
     }
     if (zzz.current && sleepState === 'asleep') {
@@ -389,8 +413,8 @@ export function OrganismModel(props: OrganismModelProps) {
     () => (sleepState === 'asleep' && alive ? getZzzTexture() : null),
     [sleepState, alive],
   )
-  const hoverY = flightHeight
-  const blobOpacity = alive ? Math.max(0.08, 0.34 - flightHeight * 0.03) : 0.12
+  const hoverY = 0 // altitude applied per-frame via altitudeRef gate
+  const blobOpacity = alive ? 0.34 : 0.12
 
   return (
     <group ref={outer} position={position}>

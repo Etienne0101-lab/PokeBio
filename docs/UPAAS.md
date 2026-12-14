@@ -69,3 +69,56 @@ Frontend build passes.
   organic sway rather than precise placement (ROM-clamped, bounded).
 - Physics-driven articulation (balance/ragdoll recovery) and offline
   rig generation (Blender pipeline) are future phases, not this core.
+
+## Facial expressions: diagnosis + real-time overlay (2026-12-14)
+
+Stephen reported expressions not appearing (Pidgeotto neutral in the
+viewer). Diagnosis by inspecting the actual GLB skeletons (JSON chunk;
+models still URL-only, nothing bundled) for the benchmark five plus
+charmander/oddish/eevee:
+
+| Species | Blendshapes | Eye/brow bones | Jaw | Ears | Head |
+|---|---|---|---|---|---|
+| Pikachu (45 joints) | 0 | none | **none** | yes | yes |
+| Bulbasaur (56) | 0 | none | yes | yes | yes |
+| Pidgeotto (41) | 0 | none | yes | no | yes |
+| Squirtle (26) | 0 | none | yes | no | yes |
+| Gyarados (40) | 0 | none | LowerBeak | yes | yes |
+| Charmander (45) | 0 | none | yes | no | yes |
+| Oddish (23) | 0 | none | none | no | **none** |
+| Eevee (69) | 0 | none | none | yes | yes |
+
+Eyes are painted into the body texture (e.g. Bulbasaur's `IrisSkin`
+mesh). So `mouth`/`blink`/`brow`/`cheek` parameters had **no
+actuator at all**; only jaw-open (where present), ear droop, head
+tilt and posture could show. Expressions were computed correctly and
+rendered invisibly. A second bug compounded it: side detection never
+matched `LEar1_5`/`RArm`-style prefixed bone names, so paired bones
+all reported side 0 (fixed in `rigMap.ts`).
+
+### Approaches compared
+
+| Approach | Visibility | Realism | Perf | Coverage |
+|---|---|---|---|---|
+| Bones/blendshapes only | Near-invisible on sampled rigs (facial control 0–35%) | Highest where rigs support it | Free | Only species with jaw/ears show anything |
+| Real-time 2D overlay only | Always visible, full 12-expression range + blends | Stylized, honestly not sculpted | One 256² canvas, redraw ≤30 Hz on change, L0 only in habitat | All 151 incl. static/headless rigs |
+| **Hybrid (default)** | Overlay carries eyes/brows/mouth; rig carries jaw/ears/head/posture | Best available per model | Same as overlay | All 151; overlay opacity fades as rig facial control strengthens |
+
+Recommendation implemented: **hybrid by default**, viewer toggle
+Hybrid / Overlay / Bones only + expression intensity slider
+(0–160%). Overlay (`upaas/facialOverlay.ts` pure mapping/drawing,
+`upaas/facialOverlayMesh.ts` THREE plane): canvas face — eyes with
+pupils/lids/lashes, brows, mouth or beak, blush/cheek marks,
+species styling (iris colour, Pikachu cheeks, Gyarados fangs/brow) —
+anchored to the head bone (height heuristic when none), offset to the
+face surface, billboarded toward camera within ~35°, depth-tested,
+faded out when the head turns away. Habitat: L0 only, respects the
+UPAAS toggle (no expression drive = overlay hidden).
+
+Honest limits: overlay alignment is heuristic (head-bone anchor +
+family head-width factor); painted texture eyes sit underneath the
+drawn eyes, so exact registration varies by model. It reads as an
+expressive animation layer, not photoreal facial rigging. If future
+models ship blendshapes/eye bones, hybrid automatically leans on
+them (opacity scales down with measured facial control strength,
+shown in the viewer).
