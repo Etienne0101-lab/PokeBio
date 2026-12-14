@@ -9,11 +9,15 @@
 // pixel-ratio capped, render paused offscreen/hidden, disposed on
 // unmount/species change via OrganismModel's own lifecycle.
 import {
-  useEffect, useMemo, useRef, useState,
+  useEffect, useMemo, useRef, useState, useSyncExternalStore,
 } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { OrganismModel, type OrganismDrive } from '../rendering/OrganismModel'
+import {
+  hdMaxDimension, hdTexturesEnabled, setHdTexturesEnabled,
+  subscribeHdTextures,
+} from '../rendering/hdTextures'
 import {
   displayHeightM, fetchManifest, type ModelManifest,
 } from '../assets/model-registry'
@@ -179,6 +183,8 @@ export default function Organism3DViewer(props: Organism3DViewerProps) {
   const [envMode, setEnvMode] = useState<'panorama' | 'studio'>('panorama')
   const [softPano, setSoftPano] = useState(false)
   const [particles, setParticles] = useState(true)
+  const hdTextures = useSyncExternalStore(
+    subscribeHdTextures, hdTexturesEnabled, hdTexturesEnabled)
   const [biomePick, setBiomePick] = useState<string | null>(null)
   const [entries, setEntries] = useState<CompartmentEntry[]>([])
   const [panoFailed, setPanoFailed] = useState(false)
@@ -499,6 +505,9 @@ export default function Organism3DViewer(props: Organism3DViewerProps) {
           onClick={() => setSoftPano((v) => !v)}>Soft focus</button>
         <button type="button" className={btn(particles)}
           onClick={() => setParticles((v) => !v)}>Particles</button>
+        <button type="button" className={btn(hdTextures)}
+          title={`Runtime texture enhancement: shipped low-res model textures upscaled (max ${hdMaxDimension()}px on this device), sharpened, with derived bump/roughness detail — client-side only, not native HD assets`}
+          onClick={() => setHdTexturesEnabled(!hdTextures)}>HD textures</button>
         <span className="break-words">
           {envMode === 'studio'
             ? 'Studio backdrop · meshed textured ground'
@@ -753,6 +762,9 @@ export default function Organism3DViewer(props: Organism3DViewerProps) {
               ? ` · ${manifest.animation_clips.length} shipped clips`
               : ' · no shipped clips — UCAS procedural animation')
             + ` · model loaded by URL (${manifest.manifest_origin}), never bundled`
+            + (hdTextures
+              ? ' · HD-enhanced runtime textures (upscaled/sharpened client-side, not native HD assets)'
+              : ' · shipped model textures (HD enhancement off)')
           : 'Loading 3D model by URL — official-artwork billboard shows until it arrives (and if the CDN is unreachable).'}
       </p>
     </section>

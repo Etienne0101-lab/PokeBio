@@ -12,7 +12,9 @@
 // forced via the toggle. Spec-only compartments are generated
 // on demand from here (explicit tap, cost/time shown first; never
 // auto-requested) and swap in automatically when they go live.
-import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  useEffect, useMemo, useRef, useState, useSyncExternalStore,
+} from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { HabitatObjects } from './HabitatObjects'
@@ -27,6 +29,9 @@ import {
 import {
   fetchBackendNavMesh, NAV_SOURCE_LABEL, type NavMeshData,
 } from '../organism3d/navigation/navMesh'
+import {
+  hdTexturesEnabled, setHdTexturesEnabled, subscribeHdTextures,
+} from '../organism3d/rendering/hdTextures'
 import { CompartmentOverlay, type FlashState } from './CompartmentOverlay'
 import { api } from '../lib/api'
 import {
@@ -137,6 +142,8 @@ export function WorldRenderer({ world, agents, showNav = false, selectedId, onSe
   const [expressive, setExpressive] = useState(true)
   const [expressiveStats, setExpressiveStats] =
     useState<ExpressiveStats | null>(null)
+  const hdTextures = useSyncExternalStore(
+    subscribeHdTextures, hdTexturesEnabled, hdTexturesEnabled)
   const setBackendDayNight = useDayNight((s) => s.setBackendDayNight)
   // Backend day/night state, when supplied, drives the shared engine;
   // otherwise the labelled local preview cycle runs.
@@ -506,6 +513,17 @@ export function WorldRenderer({ world, agents, showNav = false, selectedId, onSe
             Expressive animation (UPAAS)
           </label>
         )}
+        <label
+          className="flex items-center gap-1 text-gray-300"
+          title="HD-enhanced runtime textures: shipped low-res model textures upscaled/sharpened client-side with derived bump/roughness detail (full models L0/L1; billboards unchanged). Not native HD assets."
+        >
+          <input
+            type="checkbox"
+            checked={hdTextures}
+            onChange={(e) => setHdTexturesEnabled(e.target.checked)}
+          />
+          HD textures
+        </label>
         {entry && (entry.status === 'spec_only' || entry.status === 'failed'
           || entry.status === 'budget_blocked') && (
           <button

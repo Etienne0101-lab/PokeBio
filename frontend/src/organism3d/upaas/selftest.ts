@@ -134,6 +134,9 @@ import {
   FAMILY_MOVEMENT, effectiveAltitude, wingBoneSide, wingCycleFor,
   wingRotation,
 } from '../animation/procedural'
+import {
+  orientationFromLandmarks, snapAxis,
+} from '../assets/model-orientation'
 
 console.log('wing cycle (Pidgeotto regression)')
 {
@@ -293,6 +296,122 @@ console.log('face registration (eyes inside head)')
   check('beak layout tighter than default',
     faceLayout(speciesFaceStyle('pidgeotto')).eyeOuter
     < faceLayout(speciesFaceStyle('pikachu')).eyeOuter)
+}
+
+console.log('model orientation (Pikachu face-plant regression)')
+{
+  // Landmarks measured from the actual GLB skeletons (template space,
+  // 2026-12-14 audit): benchmark five + cross-family sample.
+  const pika = orientationFromLandmarks('bipedal', {
+    head: [-0.009, -1.501, 1.415], ears: [0, -1.314, 2.109],
+    hips: [-0.009, -1.385, 0.657], feet: [0, -1.498, 0.16],
+    tail: [-0.009, -0.977, 0.6],
+  })
+  check('pikachu native Z-up/-Y-forward detected',
+    pika.source === 'skeleton-heuristic'
+    && pika.nativeUp[2] === 1 && pika.nativeForward[1] === -1,
+    JSON.stringify(pika))
+  // Correction is Rx(-90°): quaternion (-√½, 0, 0, √½).
+  check('pikachu correction quaternion is Rx(-90)',
+    near(pika.quaternion[0], -Math.SQRT1_2, 1e-6)
+    && near(pika.quaternion[1], 0, 1e-6)
+    && near(pika.quaternion[2], 0, 1e-6)
+    && near(pika.quaternion[3], Math.SQRT1_2, 1e-6),
+    JSON.stringify(pika.quaternion))
+  const identityCases: [string, Parameters<typeof orientationFromLandmarks>[0],
+    Parameters<typeof orientationFromLandmarks>[1]][] = [
+    ['bulbasaur quadrupedal', 'quadrupedal', {
+      head: [0, 0.312, 0.211], hips: [0, 0.217, -0.124],
+      feet: [0, 0.081, -0.201],
+    }],
+    ['pidgeotto avian', 'avian', {
+      head: [0, 1.987, 0.97], hips: [0, 1.022, 0.223],
+      feet: [0, 0.442, -0.013], tail: [0, 0.96, -0.621],
+    }],
+    ['squirtle bipedal', 'bipedal', {
+      head: [0, 0.722, 0.168], hips: [0, 0.445, 0.019],
+      feet: [0, 0.152, 0.094], tail: [0, 0.136, -0.093],
+    }],
+    ['gyarados aquatic rearing', 'aquatic', {
+      head: [0, 5.342, 2.423], hips: [0, 1.074, -0.6],
+      tail: [0, 1.094, -1.661],
+    }],
+    ['eevee quadrupedal', 'quadrupedal', {
+      head: [0.024, 0.541, 0.32], hips: [0, 0.53, -0.159],
+      feet: [0, 0.29, -0.194], tail: [-0.004, 0.536, -0.308],
+    }],
+    ['charmander bipedal offset', 'bipedal', {
+      head: [0.55, 0.939, -0.024], hips: [0.546, 0.5, -0.039],
+      feet: [0.544, 0.194, 0.019], tail: [0.543, 0.25, -0.244],
+    }],
+    ['psyduck bipedal', 'bipedal', {
+      head: [0, 1.344, -0.006], hips: [0, 0.816, -0.006],
+      tail: [0, 0.546, -0.654],
+    }],
+    ['abra bipedal', 'bipedal', {
+      head: [0, 1.725, -0.004], hips: [0, 1.203, 0.035],
+      feet: [0, 0.638, 0.013], tail: [0, 0.907, -0.152],
+    }],
+    ['machop bipedal', 'bipedal', {
+      head: [0, 1.213, 0.049], hips: [0, 0.758, 0.133],
+      feet: [0, 0.369, 0.104], tail: [0, 0.607, -0.094],
+    }],
+    ['cubone bipedal', 'bipedal', {
+      head: [0, 0.624, 0.006], hips: [0, 0.34, 0],
+      feet: [0, 0.111, 0.017], tail: [0, 0.154, -0.145],
+    }],
+    ['magikarp aquatic', 'aquatic', {
+      head: [0, 0.863, 0.074], hips: [0, 0.863, 0.074],
+      tail: [0, 0.863, -0.324],
+    }],
+    ['oddish plant no landmarks', 'plant', { hips: [0, 0.302, 0] }],
+    // 151-audit false positives: toes prove +Z forward even when
+    // head/hips z-offsets suggest backward; collinear/weak evidence
+    // must stay identity rather than tip a correct model.
+    ['jigglypuff toes forward', 'bipedal', {
+      ears: [0, 1.068, -0.039], hips: [0, 0.635, 0],
+      feet: [0, 0.093, -0.132], toes: [0, 0.093, 0.167],
+    }],
+    ['machoke toes forward', 'bipedal', {
+      head: [0, 3.022, -0.027], hips: [0, 2.17, -0.069],
+      feet: [0, 0.288, -0.13], toes: [0, 0.107, 0.349],
+    }],
+    ['mewtwo weak tail offset', 'bipedal', {
+      head: [0, 1.468, -0.042], hips: [0, 1.025, 0],
+      feet: [0, 0.198, -0.191], toes: [0, 0.029, -0.007],
+      tail: [0, 0.732, -0.022],
+    }],
+    ['weedle collinear chain', 'insectoid', {
+      head: [0, 0.185, -0.044], hips: [0, -0.062, -0.044],
+      feet: [0, -0.01, -0.044], tail: [0, -0.117, -0.044],
+    }],
+    ['geodude head at waist', 'floating', {
+      head: [0, 0.618, -0.043], hips: [0, 0.618, -0.043],
+    }],
+    ['dratini rearing serpentine', 'serpentine', {
+      head: [0, 3.962, -0.029], hips: [0, 2.409, 0.008],
+      tail: [0, 2.041, 0.007],
+    }],
+    ['starmie weak forward', 'multi-limbed', {
+      head: [0, 0.865, 0.011], hips: [0, 0.487, 0.011],
+      feet: [0, 0.179, 0.012], tail: [0.105, 0.69, -0.127],
+    }],
+  ]
+  for (const [name, family, lm] of identityCases) {
+    const o = orientationFromLandmarks(family, lm)
+    check(`${name}: identity (already Y-up/+Z-forward)`,
+      o.source === 'identity', JSON.stringify(o))
+  }
+  // Backward-facing model: forward -Z gets a yaw-π correction.
+  const backward = orientationFromLandmarks('bipedal', {
+    head: [0, 1.4, -0.1], hips: [0, 0.8, 0], feet: [0, 0.1, 0],
+    tail: [0, 0.7, 0.5],
+  })
+  check('backward-facing corrected to +Z forward',
+    backward.nativeForward[2] === -1
+    && near(Math.abs(backward.quaternion[1]), 1, 1e-6))
+  check('snapAxis rejects ambiguous diagonal',
+    snapAxis([1, 0.9, 0]) === null && snapAxis([0, 2, 0.5])?.[1] === 1)
 }
 
 if (failures) throw new Error(`${failures} UPAAS selftest failures`)

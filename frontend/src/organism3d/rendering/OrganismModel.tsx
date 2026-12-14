@@ -12,7 +12,7 @@
 // The simulation remains authoritative: position/behaviour/sleep state
 // arrive as props; this component only expresses them spatially.
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useFrame } from '@react-three/fiber'
+import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import {
@@ -20,9 +20,15 @@ import {
 } from '../assets/model-registry'
 import { acquireModel, type LoadedModel, type ModelHandle } from '../assets/asset-loader'
 import {
+  resolveOrientation, rotatedBounds, type OrientationCorrection,
+} from '../assets/model-orientation'
+import {
   AnimationController, behaviorToSemantic, type SemanticState,
 } from '../animation/AnimationController'
 import { ProceduralAnimator, effectiveAltitude } from '../animation/procedural'
+import {
+  enhanceOrganismMaterials, setMaxAnisotropy, type HdMaterialHandle,
+} from './hdTextures'
 import { UpaasAnimator, type UpaasDrive } from '../upaas/UpaasAnimator'
 import { expressionFromHabitatParams } from '../upaas/expression'
 import { speciesDisplayHeight, useArtworkTexture } from '../../visualization/pokemonArtwork'
@@ -101,6 +107,10 @@ interface ReadyModel {
   /** Actual rendered height (length cap can shrink below displayH). */
   actualH: number
   materials: THREE.Material[]
+  /** Runtime HD texture enhancement (upscaled/sharpened client-side). */
+  hd: HdMaterialHandle
+  /** Native-axis correction applied to the instance (labelled). */
+  orientation: OrientationCorrection
 }
 
 function buildInstance(manifest: ModelManifest, model: LoadedModel,
@@ -108,15 +118,26 @@ function buildInstance(manifest: ModelManifest, model: LoadedModel,
   try {
     const instance = cloneSkinned(model.scene) as THREE.Group
     const displayH = displayHeightM(manifest)
-    const { size, bounds } = model
+    const { bounds } = model
+    // Native-axis normalization BEFORE scaling/grounding and before
+    // the procedural/UPAAS constructors inspect bone world positions:
+    // Pikachu is authored Z-up/-Y-forward and rendered face-planted
+    // uncorrected. Scale/centering use the corrected bounds so the
+    // standing height (not the prone length) drives display size and
+    // the feet rest exactly on the ground plane.
+    const orientation = resolveOrientation(
+      manifest.name, manifest.locomotion_family, instance)
+    const corrected = rotatedBounds(bounds, orientation.quaternion)
+    const size = corrected.getSize(new THREE.Vector3())
     const heightScale = displayH / Math.max(0.001, size.y)
     const lengthScale = (displayH * 1.8) / Math.max(0.001, size.x, size.z)
     const scale = Math.min(heightScale, lengthScale)
+    instance.quaternion.set(...orientation.quaternion)
     instance.scale.setScalar(scale)
     instance.position.set(
-      -((bounds.min.x + bounds.max.x) / 2) * scale,
-      -bounds.min.y * scale,
-      -((bounds.min.z + bounds.max.z) / 2) * scale,
+      -((corrected.min.x + corrected.max.x) / 2) * scale,
+      -corrected.min.y * scale,
+      -((corrected.min.z + corrected.max.z) / 2) * scale,
     )
     // Per-instance materials so sleep dimming / death fade never leak
     // across organisms sharing a template. Geometry stays shared.
@@ -133,12 +154,16 @@ function buildInstance(manifest: ModelManifest, model: LoadedModel,
         ? mesh.material.map(cloneMat)
         : cloneMat(mesh.material)
     })
+    const hd = enhanceOrganismMaterials(materials, {
+      family: manifest.locomotion_family,
+      secondaryFamily: manifest.secondary_family,
+    })
     const controller = new AnimationController(instance, model.animations)
     const procedural = new ProceduralAnimator(
       body, instance, manifest.locomotion_family, manifest.secondary_family, phaseSeed)
     const upaasAnimator = new UpaasAnimator(
       body, instance, manifest.locomotion_family)
-    return { manifest, handle: null as unknown as ModelHandle, instance, controller, procedural, upaasAnimator, displayH, actualH: size.y * scale, materials }
+    return { manifest, handle: null as unknown as ModelHandle, instance, controller, procedural, upaasAnimator, displayH, actualH: size.y * scale, materials, hd, orientation }
   } catch {
     return null
   }
@@ -170,6 +195,10 @@ export function OrganismModel(props: OrganismModelProps) {
   const velocityRef = useRef(0)
   const altitudeRef = useRef(0)
   const tiltRef = useRef(new THREE.Quaternion())
+  const gl = useThree((s) => s.gl)
+  useEffect(() => {
+    setMaxAnisotropy(gl.capabilities.getMaxAnisotropy())
+  }, [gl])
   const texture = useArtworkTexture(species)
   const billboardH = speciesDisplayHeight(species)
   const displayH = ready?.displayH ?? billboardH
@@ -208,6 +237,7 @@ export function OrganismModel(props: OrganismModelProps) {
         built.procedural.reset()
         built.upaasAnimator.reset()
         built.upaasAnimator.disposeFaceOverlay()
+        built.hd.dispose()
         built.materials.forEach((m) => m.dispose())
       }
       handle?.release()
@@ -229,7 +259,13 @@ export function OrganismModel(props: OrganismModelProps) {
     const opacity = !alive ? 0.3 : sleepState === 'asleep' ? 0.75 : sleepState === 'drowsy' ? 0.9 : 1
     for (const mat of ready.materials) {
       const std = mat as THREE.MeshStandardMaterial
-      if (std.color) std.color.copy(sleepState === 'asleep' ? SLEEP_TINT : WHITE)
+      if (std.color) {
+        // Tint relative to the authored base colour (HD layer records
+        // it), never flattening materials to plain white.
+        const base = (std.userData.hdBaseColor as THREE.Color | undefined) ?? WHITE
+        std.color.copy(base)
+        if (sleepState === 'asleep') std.color.multiply(SLEEP_TINT)
+      }
       const transparent = opacity < 1
       if (mat.transparent !== transparent) {
         mat.transparent = transparent

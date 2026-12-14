@@ -78,6 +78,11 @@ const DEMO_SPECIES: Record<string, Partial<ModelManifest>> = {
   },
 }
 
+// Verified native-orientation corrections live in model-orientation.ts
+// (kept import.meta-free for node selftests) and are re-exported here
+// as part of the registry surface.
+export { SPECIES_ORIENTATION_CORRECTIONS } from './model-orientation'
+
 const FAMILY_DEFAULTS: Record<LocomotionFamily, {
   scale_m: number
   sensory: ModelManifest['sensory']

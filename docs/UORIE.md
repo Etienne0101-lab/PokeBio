@@ -335,3 +335,33 @@ the callback is the integration point; events are not persisted.
 - All assets remain `development_only_url_load`; a publicly
   distributable release needs original or properly licensed creature
   assets (see Asset policy).
+
+## HD texture enhancement (2026-12-14)
+
+Registry GLBs ship small embedded WebP textures — benchmark five
+sampled 2026-12-14: Pikachu 128×256…256×256, Bulbasaur
+512×512…1024×512, Pidgeotto 64×64…256×256, Squirtle 256×256…512×256,
+Gyarados 64×64…512×256. Native HD assets do not exist for these
+models, so `frontend/src/organism3d/rendering/hdTextures.ts` enhances
+what ships, client-side at runtime only (models/textures remain
+URL-only, never bundled or redistributed):
+
+- Immediate: sRGB colour space on colour/emissive maps, linear space
+  on data maps, renderer-max anisotropy, trilinear mipmaps, and
+  family-aware PBR tuning (roughness/metalness/env intensity;
+  clearcoat only on physical materials of wet/sleek families; vertex
+  colours, transparency, alphaTest and side preserved).
+- Async (idle-scheduled, swapped in when ready, first render never
+  blocks): canvas upscale 2×/4× capped at 2048px (1024px on
+  phone/low-memory devices), unsharp mask + mild contrast/saturation,
+  luminance-derived bump and roughness-variation maps. Row-chunked,
+  max 2 concurrent enhancements, no per-frame cost.
+- Cache: per-source-texture bundles, refcounted, byte-budgeted LRU
+  (48 MB constrained / 128 MB desktop; only unreferenced bundles
+  evict). One species in a habitat enhances once.
+- Applies to every full model (viewer + habitat L0/L1); artwork
+  billboards unchanged. Global toggle in viewer + habitat, persisted;
+  toggle-off restores exact original material state.
+- Honest label: "HD-enhanced runtime textures (upscaled/sharpened
+  client-side)" — enhancement of low-res sources, not native HD
+  assets; it cannot invent detail the source never had.

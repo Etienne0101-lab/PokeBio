@@ -591,8 +591,12 @@ export class ProceduralAnimator {
     if (this.tails.length) {
       const wagHz = p.state === 'play' || p.state === 'greet' ? 3.4
         : moving ? 1.8 : 0.9
+      // Per-bone amplitude divided by sqrt(chain length): applying
+      // the full wag to every tail segment cumulatively over-rotates
+      // the tip (Pikachu's 3-bone tail read detached/oversized).
       const wagAmp = (p.state === 'play' || p.state === 'greet' ? 0.5
         : family === 'avian' ? 0.22 : 0.34) * amp
+        / Math.sqrt(this.tails.length)
       this.tails.forEach((tail, i) => {
         const wave = Math.sin(t * Math.PI * 2 * wagHz * 0.5 - i * 0.8) * wagAmp
         const fan = family === 'avian'
@@ -607,6 +611,7 @@ export class ProceduralAnimator {
         || this.secondary === 'serpentine'
       const waveHz = moving ? 2.4 : 0.9
       const waveAmp = (undulate ? 0.32 : 0.07) * amp * vigor
+        / Math.sqrt(Math.max(1, this.chain.length - 1))
       this.chain.forEach((ref, i) => {
         const wave = Math.sin(t * Math.PI * 2 * waveHz * 0.5 - i * 0.85) * waveAmp
         this.setBone(ref, undulate ? wave * 0.35 : wave * 0.4, wave)

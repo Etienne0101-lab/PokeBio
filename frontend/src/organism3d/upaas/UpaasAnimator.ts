@@ -467,9 +467,9 @@ export class UpaasAnimator {
     const tailChain = this.rig.chains.tail
     if (tailChain && tailChain.length >= 2) {
       const swayX = this.spring('tailSway', 5.5, 0.28)
-        .step(Math.sin(t * (1.6 + e.alertness)) * (0.25 + e.alertness * 0.35)
-          * secondary + yaw * 0.2, step)
-      this.applyChainSway(tailChain, swayX, e.posture * 0.3)
+        .step(Math.sin(t * (1.6 + e.alertness)) * (0.16 + e.alertness * 0.2)
+          * secondary + yaw * 0.12, step)
+      this.applyChainSway(tailChain, swayX, e.posture * 0.18)
     }
     const spineChain = this.rig.chains.spine
     if (spineChain && spineChain.length >= 3
@@ -530,9 +530,14 @@ export class UpaasAnimator {
       const next = solved[i + 1]
       if (!next) return
       const rom = romFor(this.family, mapped.component)
-      const maxAngle = Math.max(
+      // Chain segments get a per-segment cap well inside single-joint
+      // ROM: FABRIK orienting every tail/spine bone by up to the full
+      // 70° ROM cumulatively curls the chain out of proportion.
+      const chainCap = mapped.component === 'tail' ? 0.38
+        : mapped.component === 'spine' ? 0.45 : Infinity
+      const maxAngle = Math.min(chainCap, Math.max(
         Math.abs(rom.pitch[0]), Math.abs(rom.pitch[1]),
-        Math.abs(rom.yaw[0]), Math.abs(rom.yaw[1]))
+        Math.abs(rom.yaw[0]), Math.abs(rom.yaw[1])))
       this.orientToward(mapped, new THREE.Vector3(...next), maxAngle, strength)
     })
   }
@@ -546,8 +551,10 @@ export class UpaasAnimator {
     const length = tip.distanceTo(root) || 1
     // Displace tip sideways in organism-local X, scaled by chain length.
     const localTip = this.body.worldToLocal(tip.clone())
-    localTip.x += swayX * length * 0.45
-    localTip.y += lift * length * 0.2
+    // Bounded tip displacement: sway/lift are presentation modifiers,
+    // never enough to stretch or detach the chain silhouette.
+    localTip.x += clamp(swayX, -0.3, 0.3) * length * 0.28
+    localTip.y += clamp(lift, -0.15, 0.15) * length * 0.14
     const targetWorld = this.body.localToWorld(localTip)
     this.applyFabrikChain(chain, targetWorld, 0.65)
   }
