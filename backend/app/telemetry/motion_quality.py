@@ -340,6 +340,16 @@ class MotionQualityStore:
                 },
             }
 
+    def all_species_rows(self) -> list[dict[str, Any]]:
+        """Full per-species rows for Lane 3 family aggregation
+        (summary() truncates its ranked lists for the panel)."""
+        with self._lock:
+            data = self._load()
+            return [{"species": name,
+                     "states": {s: self._state_view(st)
+                                for s, st in sp["states"].items()}}
+                    for name, sp in data["species"].items()]
+
     def species_view(self, species: str) -> dict[str, Any] | None:
         with self._lock:
             data = self._load()

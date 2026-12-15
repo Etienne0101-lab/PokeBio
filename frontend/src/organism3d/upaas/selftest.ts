@@ -22,6 +22,9 @@ import {
   MotionAggregator, estimateMotionSample,
 } from '../telemetry/motionTelemetry'
 import { framingFor, renderedDims } from '../viewer/framing'
+import {
+  DEFAULT_GENOME, GENOME_BOUNDS, backendFamily, clampGenome,
+} from '../telemetry/paramGenome'
 
 let failures = 0
 function check(name: string, cond: boolean, detail = ''): void {
@@ -643,6 +646,21 @@ console.log('motion telemetry (RSI Lane 1)')
     phone.distance > gy.distance)
   check('framing dims mirror model scale cap',
     renderedDims('onix', 7.5)[2] <= 7.5 * 1.8 + 0.01)
+}
+
+// --- parameter genome (RSI Lane 3) --------------------------------
+{
+  check('genome defaults legal', Object.entries(GENOME_BOUNDS).every(
+    ([g, [d, lo, hi]]) => lo <= d && d <= hi
+      && DEFAULT_GENOME[g as keyof typeof DEFAULT_GENOME] === d))
+  const wild = clampGenome({ gait_amplitude_scale: 99, spring_zeta: -1 })
+  check('genome clamp bounds', wild.gait_amplitude_scale === 1.4
+    && wild.spring_zeta === 0.15)
+  const bad = clampGenome({ gait_frequency_scale: Number.NaN })
+  check('genome invalid falls back to default',
+    bad.gait_frequency_scale === 1 && clampGenome(null).wing_fold_gain === 1)
+  check('genome family spelling', backendFamily('multi-limbed') === 'multilimbed'
+    && backendFamily('avian') === 'avian')
 }
 
 if (failures) throw new Error(`${failures} UPAAS selftest failures`)

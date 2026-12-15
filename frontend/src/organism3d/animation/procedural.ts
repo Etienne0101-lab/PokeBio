@@ -27,6 +27,7 @@
 import * as THREE from 'three'
 import type { LocomotionFamily } from '../assets/model-registry'
 import type { SemanticState } from './AnimationController'
+import { clampGenome, type ParamGenome } from '../telemetry/paramGenome'
 
 export interface ProceduralParams {
   state: SemanticState
@@ -38,6 +39,8 @@ export interface ProceduralParams {
   energy: number
   /** 0..1 personality: playfulness adds bounce/hops to social states. */
   playfulness: number
+  /** RSI Lane 3 approved parameter genome; defaults when absent. */
+  genome?: Partial<ParamGenome>
 }
 
 interface BoneRef {
@@ -336,8 +339,9 @@ export class ProceduralAnimator {
   }
 
   update(elapsed: number, dt: number, p: ProceduralParams): void {
-    // Smooth intensity handoff (~0.3s time constant).
-    const k = 1 - Math.exp(-dt / 0.3)
+    const genome = clampGenome(p.genome)
+    // Smooth intensity handoff (~0.3s, genome blend-time scaled).
+    const k = 1 - Math.exp(-dt / (0.3 * genome.blend_time_scale))
     this.blend += (THREE.MathUtils.clamp(p.intensity, 0, 1) - this.blend) * k
     const amp = this.blend
     const t = elapsed + this.phase
@@ -347,6 +351,7 @@ export class ProceduralAnimator {
       || p.state === 'approach' || p.state === 'swim' || p.state === 'fly'
     const gaitHz = (p.state === 'run' || p.state === 'escape' ? 2.6 : 1.7)
       * vigor * (0.7 + Math.min(1.6, p.velocity / 2.2) * 0.5)
+      * genome.gait_frequency_scale
     const gait = t * Math.PI * 2 * gaitHz
 
     // -- whole-body defaults: breathing + idle sway -------------------
@@ -504,7 +509,8 @@ export class ProceduralAnimator {
     if (this.wings.length) {
       const cycle = wingCycleFor(p.state, p.velocity, energy)
       const fk = 1 - Math.exp(-dt / 0.35)
-      this.fold += (cycle.fold - this.fold) * fk
+      const foldTarget = Math.min(1, cycle.fold * genome.wing_fold_gain)
+      this.fold += (foldTarget - this.fold) * fk
       const flap = Math.sin(t * Math.PI * 2 * cycle.hz)
         * cycle.amplitude * amp
       const wingMinDepth = Math.min(...this.wings.map((w) => w.depth))
@@ -525,7 +531,8 @@ export class ProceduralAnimator {
 
     // -- leg gait: alternating swing, quadruped diagonal pairs ----------
     if (this.legs.length) {
-      const stride = moving ? (p.state === 'run' || p.state === 'escape' ? 0.85 : 0.6) : 0
+      const stride = (moving ? (p.state === 'run' || p.state === 'escape' ? 0.85 : 0.6) : 0)
+        * genome.gait_amplitude_scale
       for (const leg of this.legs) {
         const pairPhase = family === 'quadrupedal' || family === 'insectoid'
           || family === 'multi-limbed'
@@ -569,7 +576,7 @@ export class ProceduralAnimator {
         const paddle = Math.sin(
           t * Math.PI * 2 * (moving ? 1.9 : 0.8) * vigor
           + (fin.side >= 0 ? 0 : Math.PI) + fin.depth * 0.5,
-        ) * (moving ? 0.5 : 0.18) * amp
+        ) * (moving ? 0.5 : 0.18) * amp * genome.secondary_gain
         this.setBone(fin, paddle * 0.5, (fin.side || 1) * paddle)
       }
     }
@@ -579,11 +586,13 @@ export class ProceduralAnimator {
       const twitch = Math.sin(t * 2.3 + ear.side) * 0.1
         + (Math.sin(t * 0.37 + ear.side * 2) > 0.92 ? Math.sin(t * 26) * 0.16 : 0)
       const droop = p.state === 'sleep' ? 0.55 : p.state === 'defend' ? -0.3 : 0
-      this.setBone(ear, (twitch + droop) * amp, (ear.side || 1) * droop * 0.5 * amp)
+      const earGain = amp * genome.secondary_gain * genome.ear_spring_scale
+      this.setBone(ear, (twitch + droop) * earGain, (ear.side || 1) * droop * 0.5 * earGain)
     }
     for (const ant of this.antennae) {
       const wave = Math.sin(t * 2.9 * vigor + ant.depth * 0.9 + ant.side)
-        * (moving ? 0.3 : 0.18) * amp
+        * (moving ? 0.3 : 0.18) * amp * genome.secondary_gain
+        * genome.antenna_spring_scale
       this.setBone(ant, wave, wave * 0.6 * (ant.side || 1))
     }
 
@@ -596,7 +605,8 @@ export class ProceduralAnimator {
       // the tip (Pikachu's 3-bone tail read detached/oversized).
       const wagAmp = (p.state === 'play' || p.state === 'greet' ? 0.5
         : family === 'avian' ? 0.22 : 0.34) * amp
-        / Math.sqrt(this.tails.length)
+        / Math.sqrt(this.tails.length) * genome.secondary_gain
+        * genome.tail_spring_scale
       this.tails.forEach((tail, i) => {
         const wave = Math.sin(t * Math.PI * 2 * wagHz * 0.5 - i * 0.8) * wagAmp
         const fan = family === 'avian'

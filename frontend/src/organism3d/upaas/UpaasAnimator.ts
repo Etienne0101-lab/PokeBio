@@ -32,6 +32,9 @@ import {
   type FaceMode, type HeadMetrics,
 } from './facialOverlay'
 import { FacialOverlayMesh } from './facialOverlayMesh'
+import {
+  clampGenome, DEFAULT_GENOME, type ParamGenome,
+} from '../telemetry/paramGenome'
 
 export interface UpaasParams {
   expression: OrganismExpression
@@ -65,6 +68,8 @@ export interface UpaasParams {
   cameraPosition?: Vec3 | null
   /** Environment for secondary motion (wind/water); accel/turn derived. */
   env?: SecondaryEnv
+  /** RSI Lane 3 approved parameter genome; defaults when absent. */
+  genome?: Partial<ParamGenome>
 }
 
 /** Mutable per-frame drive channel (mirrors OrganismDrive pattern). */
@@ -108,6 +113,7 @@ export class UpaasAnimator {
   readonly facialStrength: number
   private prevVelocity = 0
   private prevHeading: number | null = null
+  private genome: ParamGenome = { ...DEFAULT_GENOME }
   private lookYaw = new SpringDamper(0, 7, 0.85)
   private lookPitch = new SpringDamper(0, 7, 0.85)
 
@@ -272,7 +278,8 @@ export class UpaasAnimator {
         .addScaledVector(facing, displayH * (auditAnchor?.forwardFrac ?? 0))
     }
     const style = speciesFaceStyle(p.species ?? '')
-    const scaled = scaleExpressionIntensity(e, p.faceIntensity ?? 1)
+    const scaled = scaleExpressionIntensity(e,
+      (p.faceIntensity ?? 1) * this.genome.expression_intensity)
     const params = faceParamsFromExpression(scaled, blinkL, blinkR, style)
     // Metrics are body-local rest units; body world scale (~1, plus
     // posture puff) converts them to world units each frame.
@@ -289,6 +296,11 @@ export class UpaasAnimator {
   private spring(key: string, omega: number, zeta: number): SpringDamper {
     let s = this.springs.get(key)
     if (!s) { s = new SpringDamper(0, omega, zeta); this.springs.set(key, s) }
+    // RSI Lane 3 genome: stiffness scale + damping (gene is absolute
+    // zeta around the shipped 0.35, applied as a ratio per spring).
+    s.omega = omega * this.genome.spring_omega_scale
+    s.zeta = Math.max(0.05, Math.min(1.2,
+      zeta * (this.genome.spring_zeta / 0.35)))
     return s
   }
 
@@ -369,7 +381,9 @@ export class UpaasAnimator {
     const fidelity = p.fidelity ?? 0
     if (fidelity >= 3) { this.reset(); return }
     const step = Math.min(dt, 0.05)
-    const secondary = clamp01(p.secondary ?? 0.8)
+    this.genome = clampGenome(p.genome)
+    const secondary = clamp01((p.secondary ?? 0.8)
+      * this.genome.secondary_gain)
     // Smooth expression transitions (~0.25s) so state changes melt.
     const target = p.expression
     if (!this.smoothedExpr) this.smoothedExpr = { ...target }

@@ -27,6 +27,9 @@ import {
 } from '../animation/AnimationController'
 import { ProceduralAnimator, effectiveAltitude } from '../animation/procedural'
 import {
+  ensureOverlayLoaded, genomeForFamily,
+} from '../telemetry/paramGenome'
+import {
   enhanceOrganismMaterials, setMaxAnisotropy, type HdMaterialHandle,
 } from './hdTextures'
 import { UpaasAnimator, type UpaasDrive } from '../upaas/UpaasAnimator'
@@ -197,6 +200,7 @@ export function OrganismModel(props: OrganismModelProps) {
   const tiltRef = useRef(new THREE.Quaternion())
   const gl = useThree((s) => s.gl)
   useEffect(() => {
+    void ensureOverlayLoaded()
     setMaxAnisotropy(gl.capabilities.getMaxAnisotropy())
   }, [gl])
   const texture = useArtworkTexture(species)
@@ -391,6 +395,9 @@ export function OrganismModel(props: OrganismModelProps) {
         velocity: velocityRef.current * (expr?.stride ?? 1),
         energy: liveEnergy,
         playfulness,
+        // RSI Lane 3: Stephen-approved overlay genome for this
+        // family, shipped defaults otherwise (never auto-applied).
+        genome: genomeForFamily(ready.manifest.locomotion_family),
       })
       // UPAAS core additive layer: facial, look-at, IK, secondary —
       // after clips + procedural. Viewer opt-in via `upaas` drive;
@@ -415,6 +422,7 @@ export function OrganismModel(props: OrganismModelProps) {
           displayHeight: ready.actualH,
           cameraPosition: [camera.position.x, camera.position.y, camera.position.z],
           env: { wind: 0.2, inWater: liveState === 'swim' },
+          genome: genomeForFamily(ready.manifest.locomotion_family),
         })
       } else if (expr && fidelity <= 1) {
         ready.upaasAnimator.update(t, animStep, {
@@ -431,6 +439,7 @@ export function OrganismModel(props: OrganismModelProps) {
           velocity: velocityRef.current,
           seed: phaseSeed,
           faceMode: fidelity === 0 ? 'hybrid' : 'bones',
+          genome: genomeForFamily(ready.manifest.locomotion_family),
           species,
           displayHeight: ready.actualH,
           cameraPosition: [camera.position.x, camera.position.y, camera.position.z],
