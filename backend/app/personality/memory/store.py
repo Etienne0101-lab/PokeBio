@@ -11,6 +11,17 @@ from __future__ import annotations
 from typing import Any
 
 
+# Bounded retention (2026-12-15 step-cost pass): experiences are
+# significant-event records appended forever; unbounded growth made
+# the whole-file save cost minutes per write. Keep the most recent
+# MAX_EXPERIENCES_PER_INDIVIDUAL per organism (recall surfaces use
+# recent history) and cap interpretations likewise. This is the one
+# behaviour-visible approximation in the pass: ancient significant
+# events beyond the cap are forgotten.
+MAX_EXPERIENCES_PER_INDIVIDUAL = 200
+MAX_INTERPRETATIONS = 1000
+
+
 class PersonalityMemory:
     def __init__(self) -> None:
         self.experiences: dict[str, list[dict[str, Any]]] = {}
@@ -26,7 +37,10 @@ class PersonalityMemory:
                 pass
 
     def record(self, individual_id: str, experience: dict[str, Any]) -> None:
-        self.experiences.setdefault(individual_id, []).append(experience)
+        entries = self.experiences.setdefault(individual_id, [])
+        entries.append(experience)
+        if len(entries) > MAX_EXPERIENCES_PER_INDIVIDUAL:
+            del entries[:len(entries) - MAX_EXPERIENCES_PER_INDIVIDUAL]
         self._notify()
 
     def experiences_for(self, individual_id: str) -> list[dict[str, Any]]:
@@ -36,6 +50,9 @@ class PersonalityMemory:
         # Validated interpretations are stored so the same situation is
         # not re-asked of a provider repeatedly.
         self.interpretations.append(record)
+        if len(self.interpretations) > MAX_INTERPRETATIONS:
+            del self.interpretations[
+                :len(self.interpretations) - MAX_INTERPRETATIONS]
         self._notify()
 
     # -- serialization (PPIL 1.2 persistence) ---------------------------
@@ -51,9 +68,10 @@ class PersonalityMemory:
         if not isinstance(experiences, dict) \
                 or not isinstance(interpretations, list):
             raise ValueError("malformed personality memory payload")
-        self.experiences = {str(k): list(v)
-                            for k, v in experiences.items()}
-        self.interpretations = list(interpretations)
+        self.experiences = {
+            str(k): list(v)[-MAX_EXPERIENCES_PER_INDIVIDUAL:]
+            for k, v in experiences.items()}
+        self.interpretations = list(interpretations)[-MAX_INTERPRETATIONS:]
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "PersonalityMemory":

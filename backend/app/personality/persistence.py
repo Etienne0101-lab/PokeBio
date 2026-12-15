@@ -25,8 +25,11 @@ import json
 import logging
 import os
 import tempfile
+import threading
+import time
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 from .memory.store import MEMORY, PersonalityMemory
 from .models.trait_ledger import LEDGER_FILENAME, TraitLedger
@@ -99,7 +102,11 @@ def atomic_write_json(path: Path, payload: dict[str, Any]) -> None:
         dir=str(path.parent), prefix=path.name + ".", suffix=".tmp")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            json.dump(payload, fh, indent=1, sort_keys=True)
+            # Compact encoding (2026-12-15 step-cost pass): these
+            # files are machine state, rewritten whole; indent +
+            # sort_keys roughly doubled size and encode time for
+            # zero readers. Load path is unchanged.
+            json.dump(payload, fh, separators=(",", ":"))
             fh.write("\n")
             fh.flush()
             os.fsync(fh.fileno())
@@ -163,31 +170,121 @@ def load_memory(memory: PersonalityMemory, path: Path) -> bool:
     return True
 
 
+# -- coalesced auto-save (2026-12-15 step-cost pass) ------------------
+# Root cause of the ~270s/step cliff at pop ~565: every significant
+# tick-learning event called memory.record(), whose on_change hook
+# rewrote the ENTIRE personality_memory.json (indent=1, sort_keys,
+# fsync) synchronously inside the sim step. The file grows with
+# every significant event ever recorded, so one write cost seconds
+# locally at 28 MB and minutes on the 0.5-CPU Modal container.
+# Fix, behaviour-preserving: mutations mark the store dirty; saves
+# coalesce to at most one per PPIL_SAVE_MIN_INTERVAL_S (default
+# 30s) with a trailing timer, and automation defers saves entirely
+# during stepping, flushing once at the run boundary (where it
+# already force-saved). Durability window: <= interval for API
+# mutations, one automation run for sim mutations — the same
+# boundary the world state itself persists at.
+_SAVE_LOCK = threading.Lock()
+_PENDING_SAVERS: list["_CoalescedSaver"] = []
+_DEFER_DEPTH = [0]
+
+
+def _save_min_interval() -> float:
+    try:
+        return max(0.0, float(os.environ.get(
+            "PPIL_SAVE_MIN_INTERVAL_S", "30")))
+    except ValueError:
+        return 30.0
+
+
+class _CoalescedSaver:
+    def __init__(self, save_fn, label: str) -> None:
+        self._save_fn = save_fn
+        self._label = label
+        self._dirty = False
+        self._last_save = 0.0
+        self._timer: threading.Timer | None = None
+        _PENDING_SAVERS.append(self)
+
+    def notify(self) -> None:
+        with _SAVE_LOCK:
+            self._dirty = True
+            if _DEFER_DEPTH[0] > 0:
+                return
+            wait = _save_min_interval() - (time.time() - self._last_save)
+            if wait <= 0:
+                self._flush_locked()
+            elif self._timer is None:
+                self._timer = threading.Timer(wait, self._trailing)
+                self._timer.daemon = True
+                self._timer.start()
+
+    def _trailing(self) -> None:
+        with _SAVE_LOCK:
+            self._timer = None
+            if self._dirty and _DEFER_DEPTH[0] == 0:
+                self._flush_locked()
+
+    def _flush_locked(self) -> None:
+        if not self._dirty:
+            return
+        self._dirty = False
+        self._last_save = time.time()
+        try:
+            self._save_fn()
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("PPIL %s save failed: %s", self._label, exc)
+
+    def flush(self) -> None:
+        with _SAVE_LOCK:
+            if self._timer is not None:
+                self._timer.cancel()
+                self._timer = None
+            self._flush_locked()
+
+
+def flush_pending_saves() -> None:
+    """Write every dirty PPIL store now (run-boundary durability)."""
+    for saver in list(_PENDING_SAVERS):
+        saver.flush()
+
+
+@contextmanager
+def defer_saves(flush_on_exit: bool = True) -> Iterator[None]:
+    """Suppress auto-saves inside the block; flush on exit.
+
+    Automation wraps stepping in this (flush_on_exit=False, its
+    persist phase force-saves) so no whole-file write can land
+    inside a sim step."""
+    with _SAVE_LOCK:
+        _DEFER_DEPTH[0] += 1
+    try:
+        yield
+    finally:
+        with _SAVE_LOCK:
+            _DEFER_DEPTH[0] -= 1
+        if _DEFER_DEPTH[0] == 0 and flush_on_exit:
+            flush_pending_saves()
+
+
 def attach_persistence(registry: TraitRegistry,
                        memory: PersonalityMemory,
                        directory: Path) -> dict[str, Any]:
     """Load state from `directory` (if present) and auto-save both
-    stores on every mutation. Returns a small status summary."""
+    stores on mutation (coalesced; see _CoalescedSaver). Returns a
+    small status summary."""
     directory = Path(directory)
     registry_path = directory / REGISTRY_FILENAME
     memory_path = directory / MEMORY_FILENAME
     loaded_registry = load_registry(registry, registry_path)
     loaded_memory = load_memory(memory, memory_path)
 
-    def _save_registry() -> None:
-        try:
-            save_registry(registry, registry_path)
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("PPIL trait registry save failed: %s", exc)
-
-    def _save_memory() -> None:
-        try:
-            save_memory(memory, memory_path)
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("PPIL personality memory save failed: %s", exc)
-
-    registry.on_change = _save_registry
-    memory.on_change = _save_memory
+    registry.on_change = _CoalescedSaver(
+        lambda: save_registry(registry, registry_path),
+        "trait registry").notify
+    memory.on_change = _CoalescedSaver(
+        lambda: save_memory(memory, memory_path),
+        "personality memory").notify
     return {"data_dir": str(directory),
             "registry_loaded": loaded_registry,
             "memory_loaded": loaded_memory,

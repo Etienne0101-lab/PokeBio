@@ -1041,9 +1041,12 @@ def _advance_world(force: bool = False) -> dict[str, Any]:
         prior_duration = float(state.get("last_duration_s") or 0)
         prior_population = sum(
             1 for a in prior_agents if a.get("alive", True))
-        if prior_population >= 500:
-            steps = min(steps, 3)
-        elif prior_duration > 240 or prior_population >= 350:
+        # Step-cost pass (2026-12-15): the pop>=500 cap of 3 was
+        # stall mitigation for the PPIL whole-file-write cliff,
+        # now fixed at the root; the deadline guard below remains
+        # the hard bound, so batch size adapts to observed duration
+        # only.
+        if prior_duration > 240:
             steps = min(steps, 6)
         elif prior_duration > 120:
             steps = min(steps, 8)
@@ -1051,15 +1054,21 @@ def _advance_world(force: bool = False) -> dict[str, Any]:
         steps_done = 0
         run_result: dict[str, Any] = {}
         if hasattr(model, "step"):
-            for _ in range(steps):
-                # Deadline-aware guard: minimum 1 step so the
-                # world always advances; stop when elapsed +
-                # 60s persistence reserve would exceed budget.
-                if steps_done >= 1 and \
-                        time.time() - started + 60.0 > max_run_seconds:
-                    break
-                model.step()
-                steps_done += 1
+            # No whole-file PPIL write may land inside a sim step
+            # (2026-12-15: that was the ~270s/step cliff). Saves
+            # coalesce and flush at this boundary; the persist
+            # phase below force-saves regardless.
+            from app.personality.persistence import defer_saves
+            with defer_saves(flush_on_exit=False):
+                for _ in range(steps):
+                    # Deadline-aware guard: minimum 1 step so the
+                    # world always advances; stop when elapsed +
+                    # 60s persistence reserve would exceed budget.
+                    if steps_done >= 1 and \
+                            time.time() - started + 60.0 > max_run_seconds:
+                        break
+                    model.step()
+                    steps_done += 1
             steps = steps_done
             run_result = {
                 "metrics": (model.metrics_history[-1]

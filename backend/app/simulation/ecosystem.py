@@ -730,6 +730,10 @@ class EcosystemModel:
 
     def step(self) -> None:
         self.step_count += 1
+        # Per-tick exact cache (step-cost pass): alive species set
+        # for the threat-scan short-circuit.
+        self._alive_species_cache = {
+            a.species for a in self.agents if a.alive}
         hab = self.habitat
         # Recycled biomass feeds back as food (autopoiesis only; v1.0
         # habitat is untouched when disabled).
@@ -1722,7 +1726,23 @@ class EcosystemModel:
              "species": agent.species, "biomass_kg": biomass,
              "nutrient_pool_kg": round(self.nutrient_pool, 3)})
 
+    # prey species -> predator species (exact inverse of
+    # PREDATOR_PREY; step-cost pass 2026-12-15: species with no
+    # predators — the bulk of the living world — previously scanned
+    # every agent every tick to learn that).
+    _PREY_PREDATORS: dict[str, set[str]] = {}
+    for _pred, _prey in PREDATOR_PREY.items():
+        for _p in _prey:
+            _PREY_PREDATORS.setdefault(_p, set()).add(_pred)
+
     def _nearest_threat(self, agent: Agent) -> Agent | None:
+        predator_species = self._PREY_PREDATORS.get(agent.species)
+        if not predator_species:
+            return None
+        alive_species = getattr(self, "_alive_species_cache", None)
+        if alive_species is not None and \
+                predator_species.isdisjoint(alive_species):
+            return None
         predators = PREDATOR_PREY
         for other in self.agents:
             if other is agent or not other.alive:

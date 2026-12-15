@@ -69,6 +69,10 @@ class SocialIntelligenceEngine:
         # the whole population (O(n^2) -> ~O(n) at fixed density).
         self._grid: dict[tuple[int, int], list[tuple[int, Any]]] | None = None
         self._grid_tick: int | None = None
+        # Exact per-tick nearby cache (step-cost pass): pre_decision
+        # and utility_factor query the same radius for the same
+        # agent before it moves; utility_factor runs per rule.
+        self._nearby_cache: dict[tuple[str, float], list[Any]] = {}
         self.stats = {
             "social_events": 0, "positive_interactions": 0,
             "negative_interactions": 0, "observations": 0,
@@ -325,9 +329,26 @@ class SocialIntelligenceEngine:
                 grid.setdefault(key, []).append((idx, o))
         self._grid = grid
         self._grid_tick = tick
+        self._nearby_cache = {}
 
     def _nearby(self, agent: Any, agents: list[Any],
                 radius: float) -> list[Any]:
+        # Cache only grid-backed queries: positions are the
+        # tick-start snapshot, so repeat queries this tick are
+        # identical. The exact-scan fallback (no begin_tick) is
+        # never cached — positions may move between calls.
+        cache_key = (agent.id, radius)
+        if self._grid is not None and radius <= self._CELL:
+            cached = self._nearby_cache.get(cache_key)
+            if cached is not None:
+                return cached
+        result = self._nearby_uncached(agent, agents, radius)
+        if self._grid is not None and radius <= self._CELL:
+            self._nearby_cache[cache_key] = result
+        return result
+
+    def _nearby_uncached(self, agent: Any, agents: list[Any],
+                         radius: float) -> list[Any]:
         if self._grid is None or radius > self._CELL:
             return [o for o in agents
                     if o is not agent and o.alive

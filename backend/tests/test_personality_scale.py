@@ -20,7 +20,8 @@ from app.personality.engines.dynamics import encounter_scores
 from app.personality.memory.store import PersonalityMemory
 from app.personality.models.trait_registry import TraitRegistry
 from app.personality.models.traits import Encounter
-from app.personality.persistence import (attach_persistence, load_memory,
+from app.personality.persistence import (attach_persistence,
+                                         flush_pending_saves, load_memory,
                                          load_registry, save_memory,
                                          save_registry)
 from app.personality.research.evidence import EVIDENCE, evidence_for
@@ -105,9 +106,11 @@ def test_persistence_round_trip(tmp_path):
     memory.record("pikachu-11-0", {"response": "cautious_assess"})
     memory.record_interpretation({"species": "pikachu",
                                   "source": "local_fallback"})
-    # Auto-saved on mutation.
+    # Auto-saved on mutation (coalesced since 2026-12-15 step-cost
+    # pass: first mutation writes, later ones flush at boundary).
     assert (tmp_path / "trait_registry.json").exists()
     assert (tmp_path / "personality_memory.json").exists()
+    flush_pending_saves()
     # Fresh instances restore exactly.
     registry2, memory2 = TraitRegistry(), PersonalityMemory()
     status2 = attach_persistence(registry2, memory2, tmp_path)
