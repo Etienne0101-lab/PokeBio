@@ -8,6 +8,7 @@ same config => identical metrics.
 """
 from __future__ import annotations
 
+import math
 import random
 from dataclasses import dataclass, field
 from typing import Any
@@ -173,7 +174,8 @@ class EcosystemModel:
                  communication_engine: Any = None,
                  osia: bool = False,
                  social_engine: Any = None,
-                 carrying_capacity: int | None = None):
+                 carrying_capacity: int | None = None,
+                 biodiversity: bool | dict[str, Any] = False):
         """autopoiesis=True enables the v1.1 lifecycle (phases emerge,
         dormancy throttles, mutations are proposed/evaluated at
         boundaries, reproduction spawns inheriting offspring, deaths
@@ -257,7 +259,16 @@ class EcosystemModel:
         the population finds its own equilibrium through the
         resources/comfort/mortality already modelled — alongside
         per-compartment crowding pressure. Default None:
-        bit-identical legacy behaviour."""
+        bit-identical legacy behaviour.
+        biodiversity (2026-12-15, Stephen directive): resource
+        abundance + niche differentiation + frequency-dependent
+        resource access / reproductive-drive build-up (rare-species
+        advantage, dominant-species density cost; reproduction is
+        never gated or culled) + labelled seed-bank rescue
+        reintroduction of founder species below a threshold.
+        True or {founder_species, rescue_interval,
+        rescue_threshold, rescue_count}. Default False:
+        bit-identical."""
         # Normalize first: evolution implies the lifecycle, so every
         # later `if autopoiesis:` in this constructor sees it.
         autopoiesis = autopoiesis or evolution
@@ -365,6 +376,26 @@ class EcosystemModel:
             max(1, int(carrying_capacity))
             if carrying_capacity is not None else None)
         self.regulation_stats = {"births": 0}
+        # Biodiversity rebalance (inert when False).
+        self._bio_cfg: dict[str, Any] = {}
+        if isinstance(biodiversity, dict):
+            self._bio_cfg = dict(biodiversity)
+            biodiversity = True
+        self.biodiversity = bool(biodiversity)
+        self._bio_founder_species = [
+            str(x) for x in self._bio_cfg.get("founder_species", [])]
+        self._bio_rescue_interval = max(
+            1, int(self._bio_cfg.get("rescue_interval", 48)))
+        self._bio_rescue_threshold = max(
+            0, int(self._bio_cfg.get("rescue_threshold", 4)))
+        self._bio_rescue_count = max(
+            0, int(self._bio_cfg.get("rescue_count", 2)))
+        self.biodiversity_stats = {"reintroductions": 0,
+                                   "rescue_events": 0}
+        self._last_rescue_step = -self._bio_rescue_interval
+        self._species_share: dict[str, float] = {}
+        if self.biodiversity and self.env_system is not None:
+            self.env_system.biodiversity = True
         self._density_food_factor = 1.0
         self._regulation_factor = 1.0
         self.communication = bool(communication)
@@ -564,6 +595,139 @@ class EcosystemModel:
             return 1.0
         return max(0.35, 1.0 - 0.65 * min(1.0, (density - 0.8) / 0.5))
 
+    # -- biodiversity rebalance (opt-in) ------------------------------
+    def _refresh_species_share(self) -> None:
+        counts: dict[str, int] = {}
+        for a in self.agents:
+            if a.alive:
+                counts[a.species] = counts.get(a.species, 0) + 1
+        total = max(1, sum(counts.values()))
+        self._species_share = {k: v / total for k, v in counts.items()}
+
+    def bio_access_factor(self, species: str) -> float:
+        """Frequency-dependent resource access in [0.55, 1.25]:
+        rare species forage/drink more successfully (unused niche
+        resources), a dominant species faces conspecific
+        competition. 1.0 when biodiversity is off."""
+        if not self.biodiversity:
+            return 1.0
+        share = self._species_share.get(species, 0.0)
+        return max(0.55, min(1.25, 1.25 - 1.1 * share))
+
+    def bio_drive_factor(self, species: str) -> float:
+        """Frequency-dependent reproductive-drive build-up in
+        [0.35, 1.3] — density cost borne by the dominant species,
+        rare-species advantage. Never zero: reproduction is
+        pressured, never gated."""
+        if not self.biodiversity:
+            return 1.0
+        share = self._species_share.get(species, 0.0)
+        return max(0.35, min(1.3, 1.3 - 1.2 * share))
+
+    def diversity_index(self) -> float:
+        """Shannon diversity (nats) of the living population."""
+        if not self._species_share:
+            self._refresh_species_share()
+        return round(-sum(v * math.log(v)
+                          for v in self._species_share.values() if v > 0), 4)
+
+    def _introduce_immigrant(self, species: str) -> Agent | None:
+        """Seed-bank rescue: one healthy adult founder of a species
+        that has crashed below threshold (or gone extinct in the
+        world). Labelled reintroduction, never silent."""
+        profile = self.profiles.get(species)
+        if profile is None:
+            return None
+        self._agent_counter += 1
+        agent_id = f"{species}_{self._agent_counter:03d}"
+        # Place in the best-comfort compartment when environments on.
+        x, y = self.rng.uniform(0, 100), self.rng.uniform(0, 100)
+        if self.environments and self.env_system is not None:
+            best = max(self.env_system.compartments.values(),
+                       key=lambda c: self.env_system.comfort_for(species, c))
+            cx, cy = best.center
+            x = max(0.0, min(100.0, cx + self.rng.uniform(-5, 5)))
+            y = max(0.0, min(100.0, cy + self.rng.uniform(-5, 5)))
+        agent = Agent(id=agent_id, species=species, profile=profile,
+                      state=profile.physiology.model_copy(deep=True),
+                      params=profile.physiology_params.model_copy(deep=True),
+                      x=x, y=y)
+        agent.state.energy = 0.85
+        agent.state.hydration = 0.85
+        agent.state.hunger = 0.3
+        agent.age_ticks = 200
+        if self.autopoiesis:
+            agent.genome = PolicyGenome()
+            agent.lc = LifecycleState(organism_id=agent_id, species=species)
+            agent.lc.age_ticks = 200
+            agent.lineage_id = f"lin_{agent_id}"
+        if self.evolution:
+            from ..evolution.reproduction import assign_sex
+            agent.sex = assign_sex(species, self.rng)
+            from ..genetics import genome as _genome
+            from ..genetics import pedigree as _pedigree
+            from ..genetics import traits as _traits
+            founder = _genome.founder_genotype(
+                species, self.rng, organism_id=agent_id, seed=self.seed)
+            agent.synth_genome = founder
+            base_pers = (profile.personality.boldness
+                         if profile.personality is not None else 0.5)
+            mapped, personality, _t = _traits.map_genome_to_params(
+                founder, profile.physiology_params, base_pers)
+            agent.base_params = mapped
+            agent.params = mapped.model_copy(deep=True)
+            if agent.genome is not None:
+                agent.genome.personality.update(personality)
+            try:
+                _pedigree.PEDIGREE.record_founder(
+                    agent_id, species, founder,
+                    _traits.trait_values(
+                        founder, profile.physiology_params, base_pers),
+                    birth_step=self.step_count, seed=self.seed,
+                    lineage_id=agent.lineage_id or "", deme="")
+            except Exception:
+                pass
+        self.agents.append(agent)
+        if self.environments and self.env_system is not None:
+            comp = self.env_system.compartment_at(agent.x, agent.y)
+            agent.compartment_id = comp.id
+            agent.env_comfort = self.env_system.comfort_for(species, comp)
+        if self.osia and self.social_engine is not None:
+            self.social_engine.attach(agent)
+        self.biodiversity_stats["reintroductions"] += 1
+        self.events.append({
+            "step": self.step_count, "type": "reintroduction",
+            "agent": agent_id, "species": species,
+            "mechanism": "seed_bank_rescue",
+            "label": "labelled rescue reintroduction (biodiversity)"})
+        return agent
+
+    def _biodiversity_rescue(self) -> None:
+        if not self.biodiversity or not self._bio_founder_species:
+            return
+        # Once per interval within a run; automation rebuilds the
+        # model each run, so a deficient founder species is topped
+        # up once per run until it reaches threshold, then stops.
+        if self.step_count - self._last_rescue_step < \
+                self._bio_rescue_interval:
+            return
+        self._last_rescue_step = self.step_count
+        counts: dict[str, int] = {}
+        for a in self.agents:
+            if a.alive:
+                counts[a.species] = counts.get(a.species, 0) + 1
+        introduced = 0
+        for species in self._bio_founder_species:
+            if counts.get(species, 0) < self._bio_rescue_threshold:
+                for _ in range(self._bio_rescue_count):
+                    if introduced >= 6:
+                        break
+                    if self._introduce_immigrant(species) is not None:
+                        introduced += 1
+        if introduced:
+            self.biodiversity_stats["rescue_events"] += 1
+            self._refresh_species_share()
+
     def step(self) -> None:
         self.step_count += 1
         hab = self.habitat
@@ -578,7 +742,9 @@ class EcosystemModel:
         # cliff). Inert when regulation is off.
         self._density_food_factor = 1.0
         self._regulation_factor = self.regulation_factor()
-        if self.carrying_capacity is not None:
+        if self.biodiversity:
+            self._refresh_species_share()
+        if self.carrying_capacity is not None and not self.biodiversity:
             density = self.living_population() / self.carrying_capacity
             if density > 0.8:
                 pressure = min(1.0, (density - 0.8) / 0.2)
@@ -645,9 +811,13 @@ class EcosystemModel:
                     "humidity": round(env_comp.humidity, 3),
                     "light_level": round(env_comp.light_level, 3),
                     "water_available": round(
-                        0.4 + 0.6 * env_comp.water, 3),
+                        (0.7 + 0.3 * env_comp.water)
+                        if self.biodiversity
+                        else 0.4 + 0.6 * env_comp.water, 3),
                     "food_available": round(
-                        (0.45 + 0.55 * env_comp.food)
+                        (0.7 + 0.3 * env_comp.food)
+                        if self.biodiversity
+                        else (0.45 + 0.55 * env_comp.food)
                         * self._density_food_factor, 3),
                     "shelter_available": round(env_comp.shelter, 3),
                     "vegetation_density": round(
@@ -871,6 +1041,24 @@ class EcosystemModel:
                                   and agent.state.hunger > 0.5) else 0.0
                 water_intake = 0.03 if (agent.current_behavior == "seek_water"
                                         and agent.state.hydration < 0.7) else 0.0
+                if self.biodiversity:
+                    # Resource abundance + frequency-dependent access
+                    # + opportunistic drinking/foraging: recovery
+                    # must be achievable in a few bouts, and a
+                    # thirsty organism drinks when it finds water
+                    # even mid-forage (single-behaviour gating was
+                    # pinning mean hydration at 0.18).
+                    access = self.bio_access_factor(agent.species)
+                    if intake > 0:
+                        intake = 0.12 * access
+                    elif agent.state.hunger > 0.75 and \
+                            agent.current_behavior == "seek_water":
+                        intake = 0.08 * access
+                    if water_intake > 0:
+                        water_intake = 0.06 * access
+                    elif agent.state.hydration < 0.45 and \
+                            agent.current_behavior == "seek_food":
+                        water_intake = 0.045 * access
             else:
                 # Intake must exceed the highest per-tick cost (gyarados:
                 # basal 0.02 + activity 0.10*0.7 = 0.09) or predators starve
@@ -942,6 +1130,8 @@ class EcosystemModel:
                 # enter the reproduce guard, so breeding stays adult-only
                 # without a special case in the lifecycle.
                 drive_rate = 0.005
+                if self.biodiversity:
+                    drive_rate *= self.bio_drive_factor(agent.species)
                 if self.carrying_capacity is not None:
                     # Resource-mediated drive build-up: well above the
                     # environmental reference
@@ -1071,6 +1261,7 @@ class EcosystemModel:
         if (self.communication and self.communication_engine is not None
                 and self.step_count % self._communication_interval == 0):
             self._communication_tick()
+        self._biodiversity_rescue()
         self.metrics_history.append(self._metrics())
 
     def _communication_tick(self) -> None:
@@ -1636,6 +1827,21 @@ class EcosystemModel:
                 "density": round(len(alive) / self.carrying_capacity, 4),
                 "factor": round(self.regulation_factor(len(alive)), 4),
                 "births": self.regulation_stats["births"]}
+        if self.biodiversity:
+            self._refresh_species_share()
+            metrics["biodiversity"] = {
+                "shannon_index": self.diversity_index(),
+                "species_present": len(by_species),
+                "dominant_share": round(
+                    max(self._species_share.values(), default=0.0), 4),
+                "shares": {k: round(v, 4) for k, v in
+                           sorted(self._species_share.items())},
+                "reintroductions":
+                    self.biodiversity_stats["reintroductions"],
+                "mechanism": "resource abundance + niche "
+                             "differentiation + frequency-dependent "
+                             "access/drive + seed-bank rescue",
+            }
         if self.osia and self.social_engine is not None:
             social = self.social_engine.summary()
             metrics["social"] = {

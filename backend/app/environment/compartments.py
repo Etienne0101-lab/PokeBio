@@ -61,6 +61,7 @@ class Compartment:
     water: float = 0.5
     shelter: float = 0.5
     occupancy: int = 0
+    species_counts: dict[str, int] = field(default_factory=dict)
 
     @property
     def biome(self) -> Biome:
@@ -150,7 +151,12 @@ class Compartment:
 class EnvironmentSystem:
     """Compartment graph + microclimate/resource dynamics + roaming."""
 
-    def __init__(self, layout: list[list[str]] | None = None):
+    def __init__(self, layout: list[list[str]] | None = None,
+                 biodiversity: bool = False):
+        # Biodiversity rebalance (2026-12-15, Stephen directive):
+        # demand-scaled resource regeneration + conspecific crowding.
+        # Default False = legacy dynamics bit-identical.
+        self.biodiversity = bool(biodiversity)
         grid = layout or _LAYOUT
         rows, cols = len(grid), len(grid[0])
         cell_w, cell_h = WORLD_SIZE / cols, WORLD_SIZE / rows
@@ -213,7 +219,9 @@ class EnvironmentSystem:
                round(comp.water_coverage, 4),
                round(comp.vegetation_density, 4),
                round(comp.food, 4), round(comp.water, 4),
-               round(comp.shelter, 4))
+               round(comp.shelter, 4),
+               comp.species_counts.get(species, 0)
+               if self.biodiversity else 0)
         cached = self._comfort_cache.get(key)
         if cached is not None:
             return cached
@@ -221,6 +229,29 @@ class EnvironmentSystem:
         if niche is None:
             return 0.5
         comfort = comfort_score(niche, comp.conditions())["comfort"]
+        if self.biodiversity:
+            # Niche differentiation: sharpen comfort around the
+            # midpoint so a genuinely matched niche is clearly
+            # better than a merely tolerable one (generalists no
+            # longer win everywhere), and conspecific crowding —
+            # not total occupancy — is the strong density cost:
+            # a compartment packed with your own species erodes
+            # comfort far more than a mixed community does.
+            comfort = _clamp(0.5 + (comfort - 0.5) * 1.5)
+            conspecific = comp.species_counts.get(species, 0)
+            share = conspecific / max(1, comp.occupancy)
+            conspecific_pressure = conspecific / max(1, comp.biome.capacity)
+            if conspecific_pressure > 0.7:
+                comfort *= 1.0 - 0.45 * min(
+                    1.0, (conspecific_pressure - 0.7) / 1.3) * (0.4 + 0.6 * share)
+            pressure = comp.crowding_pressure
+            if pressure > 0.7:
+                comfort *= 1.0 - 0.10 * min(1.0, (pressure - 0.7) / 1.3)
+            result = round(_clamp(comfort), 4)
+            if len(self._comfort_cache) > 8192:
+                self._comfort_cache.clear()
+            self._comfort_cache[key] = result
+            return result
         # Crowding: soft capacity — pressure above 0.7 erodes comfort
         # by up to 25% at double capacity. Never lethal by itself.
         pressure = comp.crowding_pressure
@@ -245,9 +276,13 @@ class EnvironmentSystem:
         self.tick_count += 1
         for comp in self.compartments.values():
             comp.occupancy = 0
+            comp.species_counts = {}
         for agent in agents:
             if getattr(agent, "alive", True):
-                self.compartment_at(agent.x, agent.y).occupancy += 1
+                comp = self.compartment_at(agent.x, agent.y)
+                comp.occupancy += 1
+                comp.species_counts[agent.species] = \
+                    comp.species_counts.get(agent.species, 0) + 1
         # Comfort sampler: per-tick aggregate so summary mean_comfort
         # populates even when summary() is called without agents
         # (e.g. the /environments router over persisted state).
@@ -287,13 +322,32 @@ class EnvironmentSystem:
             # compartment from becoming a death trap: organisms can
             # always leave, and always find *something*.
             crowd = min(1.0, comp.crowding_pressure)
-            food_eq = biome.food_base * (0.75 + 0.25 * (season * 0.5 + 0.5))
-            comp.food += (food_eq - comp.food) * biome.food_regen_rate \
-                * (1.0 - 0.5 * crowd)
-            comp.food = _clamp(comp.food, 0.12, 1.0)
-            comp.water += (biome.water_base - comp.water) \
-                * biome.water_regen_rate
-            comp.water = _clamp(comp.water, 0.1, 1.0)
+            if self.biodiversity:
+                # Resource abundance (labelled parameters): stock is
+                # a per-capita availability index, so regeneration
+                # scales with occupancy demand and equilibrium is
+                # raised — a compartment holding 50 organisms
+                # regenerates ~9x faster than an empty one instead
+                # of pinning at the floor while everyone starves.
+                # Floors raised so recovery is always achievable.
+                demand = 1.0 + comp.occupancy / 6.0
+                food_eq = min(1.0, biome.food_base + 0.30) \
+                    * (0.85 + 0.15 * (season * 0.5 + 0.5))
+                comp.food += (food_eq - comp.food) * min(
+                    0.30, biome.food_regen_rate * demand)
+                comp.food = _clamp(comp.food, 0.35, 1.0)
+                water_eq = min(1.0, biome.water_base + 0.30)
+                comp.water += (water_eq - comp.water) * min(
+                    0.35, biome.water_regen_rate * demand)
+                comp.water = _clamp(comp.water, 0.30, 1.0)
+            else:
+                food_eq = biome.food_base * (0.75 + 0.25 * (season * 0.5 + 0.5))
+                comp.food += (food_eq - comp.food) * biome.food_regen_rate \
+                    * (1.0 - 0.5 * crowd)
+                comp.food = _clamp(comp.food, 0.12, 1.0)
+                comp.water += (biome.water_base - comp.water) \
+                    * biome.water_regen_rate
+                comp.water = _clamp(comp.water, 0.1, 1.0)
             veg_eq = biome.vegetation_density \
                 * (0.8 + 0.2 * (season * 0.5 + 0.5))
             comp.vegetation_density += (
@@ -307,12 +361,23 @@ class EnvironmentSystem:
                 water: float = 0.0) -> None:
         """Resource draw from feeding/drinking (bounded, floored)."""
         if food > 0:
-            comp.food = _clamp(comp.food - 0.006 * food, 0.12, 1.0)
+            draw = 0.006 * food
+            if self.biodiversity:
+                # Per-capita index: one meal draws less of the
+                # shared stock when the compartment is populous
+                # (demand-scaled regen above does the heavy lifting).
+                draw /= 1.0 + comp.occupancy / 25.0
+            comp.food = _clamp(comp.food - draw,
+                               0.35 if self.biodiversity else 0.12, 1.0)
             # Grazing/browsing pressure on vegetation, very light.
             comp.vegetation_density = _clamp(
                 comp.vegetation_density - 0.001 * food)
         if water > 0:
-            comp.water = _clamp(comp.water - 0.004 * water, 0.1, 1.0)
+            draw = 0.004 * water
+            if self.biodiversity:
+                draw /= 1.0 + comp.occupancy / 25.0
+            comp.water = _clamp(comp.water - draw,
+                                0.30 if self.biodiversity else 0.1, 1.0)
 
     # -- roaming ----------------------------------------------------------
     def _reachable(self, start_id: str,

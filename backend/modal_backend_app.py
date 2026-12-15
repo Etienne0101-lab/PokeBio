@@ -157,7 +157,13 @@ RUNTIME_ENV = {
     "POKEBIO_AUTOMATION_CARRYING_CAPACITY": os.environ.get(
         "POKEBIO_AUTOMATION_CARRYING_CAPACITY", "300"),
     "POKEBIO_AUTOMATION_MAX_RUN_SECONDS": os.environ.get(
-        "POKEBIO_AUTOMATION_MAX_RUN_SECONDS", "90"),
+        "POKEBIO_AUTOMATION_MAX_RUN_SECONDS", "300"),
+    # Biodiversity rebalance ON in automation per Stephen directive
+    # 2026-12-15 (reversible: deploy with =0 to resume prior
+    # dynamics). Resource abundance, niche differentiation,
+    # frequency-dependent access/drive, seed-bank rescue.
+    "POKEBIO_AUTOMATION_BIODIVERSITY": os.environ.get(
+        "POKEBIO_AUTOMATION_BIODIVERSITY", "1"),
     # The deployed API is intended for Stephen's frontend/tools. Direct
     # non-browser access is unaffected by CORS; see the automation doc
     # for the current no-auth limitation.
@@ -629,6 +635,13 @@ def _build_model(prior_agents: list[dict[str, Any]], solar: dict[str, Any],
         profile = STORE.get(species)
         if profile is not None:
             profiles[species] = profile
+    # Founder profiles ride along even when extinct in-world so
+    # seed-bank rescue can reintroduce them (biodiversity mode).
+    for species in LIVING_FOREST_POPULATION:
+        if species not in profiles:
+            profile = STORE.get(species)
+            if profile is not None:
+                profiles[species] = profile
     population = {s: c for s, c in population.items() if s in profiles}
     if not population:
         raise RuntimeError("no Living Forest profiles available")
@@ -703,6 +716,13 @@ def _build_model(prior_agents: list[dict[str, Any]], solar: dict[str, Any],
         ("osia", osia_enabled),
         ("communication", communication_enabled),
         ("carrying_capacity", carrying_capacity),
+        ("biodiversity", (
+            {"founder_species": list(LIVING_FOREST_POPULATION),
+             "rescue_interval": 48, "rescue_threshold": 4,
+             "rescue_count": 2}
+            if os.environ.get(
+                "POKEBIO_AUTOMATION_BIODIVERSITY", "0").strip().lower()
+            in ("1", "true", "yes", "on") else False)),
     ):
         if name in params:
             kwargs[name] = value
@@ -951,6 +971,13 @@ def _trait_ledger_finish(state: dict[str, Any], model: Any,
 
 def _advance_world(force: bool = False) -> dict[str, Any]:
     started = time.time()
+    phase_times: dict[str, float] = {}
+    _phase_mark = [started]
+
+    def _mark(name: str) -> None:
+        now = time.time()
+        phase_times[name] = round(now - _phase_mark[0], 3)
+        _phase_mark[0] = now
     slot = int(started // _SLOT_SECONDS)
     _volume_sync("reload")
     if not _acquire_lock(started, force):
@@ -985,8 +1012,10 @@ def _advance_world(force: bool = False) -> dict[str, Any]:
         # Governed trait-ledger merge at the run boundary; pins the
         # snapshot registry the model is built with (PPIL 1.4).
         ledger_boundary = _trait_ledger_start(state)
+        _mark("load_ledger")
         model, build_info = _build_model(
             prior_agents, solar, seed, prior_state=state)
+        _mark("build_model")
 
         routine_before = _apply_waking_routines(model, solar, prior_agents)
         try:
@@ -1001,28 +1030,33 @@ def _advance_world(force: bool = False) -> dict[str, Any]:
         # never skipped persistence.
         try:
             max_run_seconds = float(os.environ.get(
-                "POKEBIO_AUTOMATION_MAX_RUN_SECONDS", "90"))
+                "POKEBIO_AUTOMATION_MAX_RUN_SECONDS", "300"))
         except ValueError:
-            max_run_seconds = 90.0
-        max_run_seconds = max(15.0, min(240.0, max_run_seconds))
+            max_run_seconds = 300.0
+        # Budget inside the 900s function timeout; the stepping
+        # guard reserves ~60s for persistence (2026-12-15 stall:
+        # build+persist alone exceeded the old 300s timeout at
+        # pop 563, freezing the world at tick 2111).
+        max_run_seconds = max(60.0, min(840.0, max_run_seconds))
         prior_duration = float(state.get("last_duration_s") or 0)
         prior_population = sum(
             1 for a in prior_agents if a.get("alive", True))
-        if prior_duration > 90 or prior_population >= 500:
+        if prior_population >= 500:
+            steps = min(steps, 3)
+        elif prior_duration > 240 or prior_population >= 350:
             steps = min(steps, 6)
-        elif prior_duration > 60 or prior_population >= 350:
+        elif prior_duration > 120:
             steps = min(steps, 8)
         steps_planned = steps
         steps_done = 0
         run_result: dict[str, Any] = {}
         if hasattr(model, "step"):
             for _ in range(steps):
-                # Hard wall-time guard: stop stepping (minimum 4
-                # steps so the world always advances) once the run
-                # budget is spent; serialization/persistence below
-                # still completes inside the function timeout.
-                if steps_done >= 4 and \
-                        time.time() - started > max_run_seconds:
+                # Deadline-aware guard: minimum 1 step so the
+                # world always advances; stop when elapsed +
+                # 60s persistence reserve would exceed budget.
+                if steps_done >= 1 and \
+                        time.time() - started + 60.0 > max_run_seconds:
                     break
                 model.step()
                 steps_done += 1
@@ -1033,6 +1067,7 @@ def _advance_world(force: bool = False) -> dict[str, Any]:
                             else {})}
         elif hasattr(model, "run"):
             run_result = model.run(steps) or {}
+        _mark("stepping")
         routine_after = _apply_waking_routines(
             model, solar, _serialize_agents(model))
 
@@ -1067,8 +1102,11 @@ def _advance_world(force: bool = False) -> dict[str, Any]:
                     REGISTRY.load_dict(_ledger.replay().to_dict())
             except Exception:  # noqa: BLE001
                 pass
-        interpretations = _maybe_interpret(
-            model, solar, phase_changed, notable)
+        _mark("events")
+        interpretations = (
+            _maybe_interpret(model, solar, phase_changed, notable)
+            if time.time() - started + 60.0 <= max_run_seconds else [])
+        _mark("interpretations")
 
         world_tick = int(state.get("world_tick") or 0) + steps
         # Serialize evolutionary/learned dynamics BEFORE agents so
@@ -1121,6 +1159,7 @@ def _advance_world(force: bool = False) -> dict[str, Any]:
             dynamics = dict(state.get("dynamics") or {})
             ppil_persistence = {"error": str(exc)}
 
+        _mark("dynamics_persist")
         agents = _serialize_agents(model)
         alive = sum(1 for a in agents if a["alive"])
         run_count = int(state.get("run_count") or 0) + 1
@@ -1164,6 +1203,9 @@ def _advance_world(force: bool = False) -> dict[str, Any]:
             "max_run_seconds": max_run_seconds,
             "regulation": (run_result.get("metrics") or {}).get(
                 "regulation"),
+            "biodiversity": (run_result.get("metrics") or {}).get(
+                "biodiversity"),
+            "phase_times_s": phase_times,
         }
         recent = list(state.get("recent_events") or [])
         recent.append(event)
@@ -1189,9 +1231,12 @@ def _advance_world(force: bool = False) -> dict[str, Any]:
                 os.environ.get("CLOUDFLARE_ACCOUNT_ID")
                 and os.environ.get("CLOUDFLARE_API_TOKEN")),
         })
+        _mark("serialize_agents")
+        event["phase_times_s"] = phase_times
         _atomic_write_json(_STATE_PATH, state)
         _append_event_log([event])
         _volume_sync("commit")
+        _mark("write_commit")
         result = {
             "status": "advanced",
             "slot": slot,
@@ -1205,6 +1250,8 @@ def _advance_world(force: bool = False) -> dict[str, Any]:
             "continuity": continuity,
             "cloudflare_configured": state["cloudflare_configured"],
             "duration_s": event["duration_s"],
+            "phase_times_s": phase_times,
+            "steps_planned": steps_planned,
         }
         print(json.dumps({"event": "automation", **result}))
         return result
@@ -1449,7 +1496,7 @@ def decimate_compartment(biome: str, world_id: str) -> dict[str, Any]:
     ),
     cpu=0.5,
     memory=1024,
-    timeout=300,
+    timeout=900,
     # Cron containers gain nothing from staying warm for 15 minutes.
     scaledown_window=10,
     max_containers=1,
