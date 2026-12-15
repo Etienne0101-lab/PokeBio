@@ -13,6 +13,7 @@ import { api } from '../lib/api'
 import NetworkGraph from '../components/observatory/NetworkGraph'
 import MotionQualityPanel from '../components/observatory/MotionQualityPanel'
 import ParamEvolutionPanel from '../components/observatory/ParamEvolutionPanel'
+import RsiProposalsPanel from '../components/observatory/RsiProposalsPanel'
 import OrganismInspector from '../components/observatory/OrganismInspector'
 import {
   normalizeCommEvents, normalizeConventions, normalizeGroups,
@@ -563,6 +564,7 @@ export default function Observatory() {
       )}
       <div className="mt-4"><MotionQualityPanel /></div>
       <div className="mt-4"><ParamEvolutionPanel /></div>
+      <div className="mt-4"><RsiProposalsPanel /></div>
     </div>
   )
 }

@@ -23,6 +23,8 @@ from fastapi import APIRouter, HTTPException, Request
 from ..telemetry.motion_quality import MotionQualityStore, validate_batch
 from ..telemetry.param_evolution import (
     FAMILIES, MAX_GENERATIONS, MAX_POPULATION, ParamEvolutionStore)
+from ..telemetry.rsi_orchestrator import (
+    build_proposals, load_visual_qa_candidates)
 
 router = APIRouter(tags=["telemetry"])
 _store = MotionQualityStore()
@@ -190,3 +192,19 @@ def evolution_revert(family: str, request: Request) -> dict[str, Any]:
     if family not in FAMILIES:
         raise HTTPException(status_code=422, detail="unknown family")
     return {"ok": True, **_evolution.revert_overlay(family)}
+
+
+# --- RSI Lane 4: orchestrator proposals (read-only skeleton) --------
+# Triage over Lane 1/2/3 candidate registries into ranked, bounded
+# proposals awaiting Stephen's one-line decision. This endpoint only
+# reads; there is no apply/deploy/push path here or in the module.
+
+@router.get("/telemetry/rsi/proposals")
+def rsi_proposals() -> dict[str, Any]:
+    import os
+    visual_qa = load_visual_qa_candidates(
+        os.environ.get("POKEBIO_VISUAL_QA_CANDIDATES"))
+    return build_proposals(
+        telemetry_summary=_store.summary(),
+        evolution_status=_evolution.status(),
+        visual_qa_candidates=visual_qa)
