@@ -26,16 +26,38 @@ candidate working copies, never bundled or redistributed.
   history on the Volume (`ai_3d_studio/engineering_memory.json`,
   capped 50 events/species).
 - `blender_worker.py` — 34-operation registry (geometry, rigging,
-  animation, materials, optimization, QA). Honest availability: no
-  Blender binary in the current Modal image, so operations produce
-  dry-run plans (exact bpy sketch + steps); `run_operation` executes
-  background Blender on a candidate path when a binary exists.
+  animation, materials, optimization, QA) plus remote-worker
+  status probe (cached), candidate registry reads from the shared
+  Volume, and bounded dispatch. Plan-only operations still produce
+  dry-run plans; 7 operations execute for real in the worker app.
 - `studio.py` — Chief orchestrator + C3DRO refinement engine:
   inspect -> diagnose -> plan -> RSI-governance candidate envelope ->
   Stephen decision -> remeasure.
 - API (`backend/app/routers/ai_3d_studio.py`): `GET /api/v1/studio/
-  status|agents|pqi|species/{id}`, `POST /api/v1/studio/diagnose|plan`
-  (bounded instruction, 6/min rate limit).
+  status|agents|pqi|species/{id}|candidates|candidates/{job_id}`,
+  `POST /api/v1/studio/diagnose|plan|candidate-job` (bounded,
+  6/min rate limit; candidate-job dispatches to the Blender worker).
+- Blender worker app (`backend/modal_blender_worker_app.py`,
+  `pokebio-blender-worker`): separate CPU-only Modal app, Blender
+  4.3.2 headless (apt + python3-numpy for the glTF exporter).
+  Job function 2 CPU / 4 GiB / 600s timeout / scaledown 60s /
+  max 1 container; API function 0.5 CPU / 1 GiB / scaledown 60s.
+  Executable operations (`backend/blender_worker/blender_ops.py`):
+  inspect_mesh, analyze_topology, analyze_normals, generate_lod,
+  validate_deformation, render_model_turntable (Cycles CPU,
+  4 samples, 320px), validate_gltf_export. Input is a procedural
+  proxy generated in Blender or a transient https GLB fetch from
+  the model CDN allowlist (`cdn.jsdelivr.net`, 25 MB cap, source
+  deleted after the job, never stored/bundled). Outputs are
+  candidate artefacts on the shared Volume
+  (`ai_3d_studio/candidates/<job_id>/`: candidate.glb, LOD GLBs,
+  render.png, result.json, metadata.json) requiring Stephen's
+  approval for production use. Candidate visibility in the backend
+  can lag ~1-2 min (Volume reload throttle). Proof job
+  `cand-20261215231245-ae84b5b1` (procedural proxy, all 7 ops,
+  7.3s): watertight topology, consistent normals, LOD1 394 tris /
+  LOD2 192 tris, deformation tested (111/162 verts moved), render
+  + candidate GLB exported.
 - Frontend: AI 3D Workshop at `/workshop` — viewer, PQI dashboard,
   engineering record/defects/memory, instruction box, diagnose/plan,
   agent roster, worst-PQI selector.
@@ -64,12 +86,15 @@ Done: DeepSeek client + agent orchestration, automated geometry/rig
 inspection from audit, AI-directed repair planning, visual-QA
 integration via existing harness, Workshop UI, UPAAS/OSIA division,
 benchmark-five records, Pokedex-wide PQI/defect registry.
-Partial: Blender execution (dry-run until a Blender worker image is
-deployed — next phase), visual perception loop (renders exist via
-visual QA; DeepSeek image input not wired), animation generation
-(plans + procedural runtime; authored clip generation awaits Blender
-worker), automated refinement scheduler (weekly RSI cron covers
-digest; studio tasks are on-demand), revision manager (candidate
-envelopes + engineering memory; no candidate asset store yet).
+Partial: Blender execution for 7 of 34 operations (rest plan-only);
+visual perception loop (renders exist via visual QA + worker
+turntable; DeepSeek image input not wired); animation generation
+(plans + procedural runtime; authored clip generation not yet a
+worker operation); automated refinement scheduler (weekly RSI cron
+covers digest; studio tasks are on-demand); revision manager
+(candidate store + registry exist; approval/promotion UI pending).
+Worker HTTP surface is unauthenticated like the rest of the API —
+bounded job spec, CDN allowlist, rate limit on backend dispatch;
+worst case is bounded CPU spend on candidate artefacts.
 Governance unchanged: Stephen approval for every production change,
 deploy, and push.

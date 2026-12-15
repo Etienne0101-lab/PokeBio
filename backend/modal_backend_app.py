@@ -121,6 +121,13 @@ RUNTIME_ENV = {
     # not start a GPU container.
     "WORLDFORGE_PROVIDER": "modal",
     "MODAL_ENDPOINT_URL": WORLDFORGE_ENDPOINT,
+    # P3DES Blender worker: separate CPU-only Modal app executing
+    # candidate operations; dispatch is explicit/rate-limited and
+    # merely wiring the endpoint starts no container.
+    "BLENDER_WORKER_URL": os.environ.get(
+        "BLENDER_WORKER_URL",
+        "https://ecosparkinnovationsllc--pokebio-blender-worker-api"
+        ".us-east.modal.run"),
     "WORLDFORGE_JOBS_DIR": f"{STATE_MOUNT}/worldforge-jobs",
     # Account ID is an identifier, not a credential. The token, when
     # Stephen creates the Modal secret, arrives only via that secret.
