@@ -209,3 +209,41 @@ export function yawPitchOf(dirLocal: Vec3): { yaw: number; pitch: number } {
     pitch: Math.asin(clamp(d[1], -1, 1)),
   }
 }
+
+/**
+ * Bounded FABRIK chain-sway target, anchored to the REST tip.
+ * Root cause of Pikachu's giant tail slab (2026-12-15 screenshots):
+ * the target was displaced from the CURRENT tip every frame, so a
+ * persistent sway sign walked the tip sideways frame after frame
+ * until FABRIK straightened the whole chain toward the camera.
+ * Anchoring to rest + capping displacement + keeping the target
+ * inside 92% of chain length preserves the authored bend forever.
+ */
+export function boundedChainTarget(
+  restRoot: Vec3, restTip: Vec3, chainLength: number,
+  swayX: number, lift: number,
+): Vec3 {
+  const len = Math.max(1e-6, chainLength)
+  const target: Vec3 = [
+    restTip[0] + clamp(swayX, -0.3, 0.3) * len * 0.16,
+    restTip[1] + clamp(lift, -0.15, 0.15) * len * 0.07,
+    restTip[2],
+  ]
+  const fromRoot = v3.sub(target, restRoot)
+  const dist = v3.length(fromRoot)
+  const maxDist = len * 0.92
+  if (dist > maxDist) {
+    return v3.add(restRoot, v3.scale(fromRoot, maxDist / dist))
+  }
+  return target
+}
+
+/** Ground-contact lift: body bob/tilt may never push feet below the
+ *  ground plane (rotation is about the feet origin, so pitch/roll
+ *  swing low body parts under the mesh without compensation). */
+export function groundClampY(
+  bobY: number, pitch: number, roll: number, amp: number,
+): number {
+  const tiltLift = (Math.abs(pitch) + Math.abs(roll)) * 0.1 * amp
+  return Math.max(0, bobY * amp + tiltLift)
+}

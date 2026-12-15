@@ -62,7 +62,7 @@ export function framingFor(
   // idle wings fold; cap effective width so avians aren't framed tiny.
   const wEff = Math.min(w, h * 1.7)
   const radius = 0.5 * Math.hypot(wEff, h, d) * factor
-    + locomotionRadius(displayH) * 0.45
+    + locomotionRadius(displayH) * 0.75 // full circle + tail sweep, near pass must not fill frame
   const vFov = (fovDeg * Math.PI) / 180
   const hFov = 2 * Math.atan(Math.tan(vFov / 2) * Math.max(0.3, aspect))
   const fit = radius / Math.sin(Math.min(vFov, hFov) / 2)

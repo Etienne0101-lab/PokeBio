@@ -14,8 +14,8 @@
 import * as THREE from 'three'
 import { auditHeadAnchor } from '../assets/model-audit'
 import {
-  SpringDamper, clamp, clamp01, solveFabrik, solveTwoBone,
-  v3, yawPitchOf, type Vec3,
+  SpringDamper, boundedChainTarget, clamp, clamp01, solveFabrik,
+  solveTwoBone, v3, yawPitchOf, type Vec3,
 } from './math'
 import {
   blinkAmount, microExpression, type OrganismExpression,
@@ -85,7 +85,6 @@ export interface UpaasDrive {
   faceIntensity?: number
 }
 
-const _q1 = new THREE.Quaternion()
 const _q2 = new THREE.Quaternion()
 const _q3 = new THREE.Quaternion()
 const _v1 = new THREE.Vector3()
@@ -95,6 +94,22 @@ const _e = new THREE.Euler()
 interface OffsetRecord {
   offset: THREE.Quaternion
   applied: THREE.Quaternion
+  /** Exact base the offset was composed on. Returning this (instead
+   *  of current*offset^-1) when the bone still holds our applied
+   *  value prevents drift when another writer's pose coincidentally
+   *  lands within the mismatch threshold of our applied value. */
+  base: THREE.Quaternion
+}
+
+interface BindTransform {
+  scale: THREE.Vector3
+  position: THREE.Vector3
+}
+
+interface ChainRest {
+  rootLocal: Vec3
+  tipLocal: Vec3
+  length: number
 }
 
 export class UpaasAnimator {
@@ -111,6 +126,10 @@ export class UpaasAnimator {
   private headMetricsTried = false
   /** 0..1 how much face the rig itself can show (see facialOverlay). */
   readonly facialStrength: number
+  /** Bind-pose scale/position per mapped bone: hard invariant —
+   *  animation layers never grow/shrink/translate bones. */
+  private bindTransforms = new Map<THREE.Bone, BindTransform>()
+  private chainRest = new Map<string, ChainRest>()
   private prevVelocity = 0
   private prevHeading: number | null = null
   private genome: ParamGenome = { ...DEFAULT_GENOME }
@@ -131,6 +150,52 @@ export class UpaasAnimator {
     this.headMetricsTried = true
     try { this.headMetrics = this.measureHeadMetrics() } catch {
       this.headMetrics = null
+    }
+    for (const mapped of this.rig.bones) {
+      this.bindTransforms.set(mapped.bone, {
+        scale: mapped.bone.scale.clone(),
+        position: mapped.bone.position.clone(),
+      })
+    }
+    // Rest chain geometry (body-local) for anchored FABRIK sway.
+    try {
+      instance.updateMatrixWorld(true)
+      body.updateWorldMatrix(true, false)
+      for (const key of ['tail', 'spine'] as const) {
+        const chain = this.rig.chains[key]
+        if (!chain || chain.length < 2) continue
+        const pts = chain.map((m) => m.bone.getWorldPosition(
+          new THREE.Vector3()))
+        let length = 0
+        for (let i = 1; i < pts.length; i++) {
+          length += pts[i].distanceTo(pts[i - 1])
+        }
+        const toLocal = (w: THREE.Vector3): Vec3 => {
+          const l = body.worldToLocal(w.clone())
+          return [l.x, l.y, l.z]
+        }
+        this.chainRest.set(key, {
+          rootLocal: toLocal(pts[0]),
+          tipLocal: toLocal(pts[pts.length - 1]),
+          length,
+        })
+      }
+    } catch { /* anchored sway falls back to bounded current tip */ }
+  }
+
+  /** Hard invariant: mapped bones keep bind scale + position.
+   *  Eyes keep bind x/z; blink owns y relative to bind. */
+  private enforceBindTransforms(): void {
+    for (const mapped of this.rig.bones) {
+      const bind = this.bindTransforms.get(mapped.bone)
+      if (!bind) continue
+      mapped.bone.position.copy(bind.position)
+      if (mapped.component === 'eyes') {
+        mapped.bone.scale.x = bind.scale.x
+        mapped.bone.scale.z = bind.scale.z
+      } else {
+        mapped.bone.scale.copy(bind.scale)
+      }
     }
   }
 
@@ -313,14 +378,16 @@ export class UpaasAnimator {
     if (bone.quaternion.angleTo(rec.applied) > 0.02) {
       return bone.quaternion.clone()
     }
-    return bone.quaternion.clone().multiply(_q1.copy(rec.offset).invert())
+    return rec.base.clone()
   }
 
   private applyOffset(bone: THREE.Bone, offset: THREE.Quaternion): void {
     const base = this.baseQuaternion(bone)
-    const applied = base.multiply(offset)
+    const applied = base.clone().multiply(offset)
     bone.quaternion.copy(applied)
-    this.offsets.set(bone, { offset: offset.clone(), applied: applied.clone() })
+    this.offsets.set(bone, {
+      offset: offset.clone(), applied: applied.clone(), base,
+    })
   }
 
   private applyEuler(
@@ -436,20 +503,23 @@ export class UpaasAnimator {
     // so additive edits here never accumulate.
     this.body.rotation.x += -e.posture * 0.16 + tremor
     this.body.rotation.z += e.headTilt * 0.25
-    this.body.position.y += e.posture * 0.05 - e.droop * 0.03
-    const puffScale = 1 + e.puff * 0.07
-    this.body.scale.x *= puffScale
-    this.body.scale.z *= puffScale
+    // Feet origin: additive posture may never sink the model
+    // through the ground mesh.
+    this.body.position.y = Math.max(0,
+      this.body.position.y + e.posture * 0.05 - e.droop * 0.03)
+    const puffScale = clamp(1 + e.puff * 0.07, 0.92, 1.1)
+    this.body.scale.x = clamp(this.body.scale.x * puffScale, 0.85, 1.18)
+    this.body.scale.z = clamp(this.body.scale.z * puffScale, 0.85, 1.18)
     // Breathing depth follows tension/alertness (secondary layer).
     const breath = Math.sin(t * (1.1 + e.alertness * 1.3))
       * 0.008 * (1.2 - e.tension * 0.6) * secondary
-    this.body.scale.y *= 1 + breath
+    this.body.scale.y = clamp(this.body.scale.y * (1 + breath), 0.85, 1.18)
 
     // Real-time facial overlay: runs even for whole-body-fallback
     // rigs — those are exactly the models whose faces cannot move.
     this.updateFaceOverlay(t, e, blinkL, blinkR, p)
 
-    if (this.rig.wholeBodyFallback) return
+    if (this.rig.wholeBodyFallback) { this.enforceBindTransforms(); return }
 
     // -- look-at: gaze -> neck/head/eyes, ROM-clamped ------------------
     let lookYaw = 0
@@ -478,7 +548,8 @@ export class UpaasAnimator {
       this.applyEuler(eye, -pitch * 0.5, yaw * 0.5, 0)
       const blinkSide = eye.side < 0 ? blinkL : eye.side > 0 ? blinkR
         : Math.max(blinkL, blinkR)
-      eye.bone.scale.y = Math.max(0.08, 1 - blinkSide * 0.92)
+      const bindY = this.bindTransforms.get(eye.bone)?.scale.y ?? 1
+      eye.bone.scale.y = bindY * Math.max(0.08, 1 - blinkSide * 0.92)
     }
 
     // -- facial: jaw, blendshapes (skipped in overlay-only mode) -------
@@ -534,7 +605,7 @@ export class UpaasAnimator {
       this.applyEuler(wing, sec.accelLag * 0.5, sec.turnSway * 0.4, (wing.side || 1) * v * secondary * sec.flutter)
     }
 
-    if (fidelity >= 2) return
+    if (fidelity >= 2) { this.enforceBindTransforms(); return }
 
     // -- FABRIK chains: tail / spine sway with spring lag ---------------
     this.instance.updateMatrixWorld(true)
@@ -543,17 +614,17 @@ export class UpaasAnimator {
       const swayX = this.spring('tailSway', 5.5, 0.28)
         .step(Math.sin(t * (1.6 + e.alertness) * sec.freqScale) * (0.16 + e.alertness * 0.2)
           * secondary * sec.ampScale + yaw * 0.12 + sec.turnSway, step)
-      this.applyChainSway(tailChain, swayX, e.posture * 0.18)
+      this.applyChainSway('tail', tailChain, swayX, e.posture * 0.18)
     }
     const spineChain = this.rig.chains.spine
     if (spineChain && spineChain.length >= 3
       && (this.family === 'serpentine' || this.family === 'aquatic')) {
       const swayX = this.spring('spineSway', 4.5, 0.5)
         .step(Math.sin(t * 1.9) * 0.3 * secondary, step)
-      this.applyChainSway(spineChain, swayX, 0)
+      this.applyChainSway('spine', spineChain, swayX, 0)
     }
 
-    if (fidelity >= 1) return
+    if (fidelity >= 1) { this.enforceBindTransforms(); return }
 
     // -- reach IK (arm chain toward local target) ------------------------
     if (p.reachTargetLocal) {
@@ -574,6 +645,7 @@ export class UpaasAnimator {
     if (p.terrainHeightAt && p.worldPosition) {
       this.applyFootPlacement(p)
     }
+    this.enforceBindTransforms()
   }
 
   private localToWorld(local: Vec3): THREE.Vector3 {
@@ -616,21 +688,33 @@ export class UpaasAnimator {
     })
   }
 
-  /** Lateral sway of a chain via FABRIK toward a displaced tip. */
-  private applyChainSway(chain: MappedBone[], swayX: number, lift: number): void {
-    this.instance.updateMatrixWorld(true)
-    const tip = chain[chain.length - 1].bone
-      .getWorldPosition(new THREE.Vector3())
-    const root = chain[0].bone.getWorldPosition(new THREE.Vector3())
-    const length = tip.distanceTo(root) || 1
-    // Displace tip sideways in organism-local X, scaled by chain length.
-    const localTip = this.body.worldToLocal(tip.clone())
-    // Bounded tip displacement: sway/lift are presentation modifiers,
-    // never enough to stretch or detach the chain silhouette.
-    localTip.x += clamp(swayX, -0.3, 0.3) * length * 0.28
-    localTip.y += clamp(lift, -0.15, 0.15) * length * 0.14
-    const targetWorld = this.body.localToWorld(localTip)
-    this.applyFabrikChain(chain, targetWorld, 0.65)
+  /** Lateral sway of a chain via FABRIK toward a rest-anchored,
+   *  bounded tip target (see boundedChainTarget: displacing from
+   *  the current tip each frame walked Pikachu's tail into a
+   *  straightened slab). */
+  private applyChainSway(
+    key: string, chain: MappedBone[], swayX: number, lift: number,
+  ): void {
+    const rest = this.chainRest.get(key)
+    let targetLocal: Vec3
+    if (rest) {
+      targetLocal = boundedChainTarget(
+        rest.rootLocal, rest.tipLocal, rest.length, swayX, lift)
+    } else {
+      this.instance.updateMatrixWorld(true)
+      const tip = chain[chain.length - 1].bone
+        .getWorldPosition(new THREE.Vector3())
+      const root = chain[0].bone.getWorldPosition(new THREE.Vector3())
+      const length = tip.distanceTo(root) || 1
+      const localTip = this.body.worldToLocal(tip.clone())
+      const localRoot = this.body.worldToLocal(root.clone())
+      targetLocal = boundedChainTarget(
+        [localRoot.x, localRoot.y, localRoot.z],
+        [localTip.x, localTip.y, localTip.z], length, swayX, lift)
+    }
+    const targetWorld = this.body.localToWorld(
+      new THREE.Vector3(...targetLocal))
+    this.applyFabrikChain(chain, targetWorld, 0.5)
   }
 
   /** Two-bone leg IK: feet planted at terrain height. */
@@ -683,6 +767,9 @@ export class UpaasAnimator {
     for (const bs of this.rig.blendshapes) {
       if (bs.mesh.morphTargetInfluences) bs.mesh.morphTargetInfluences[bs.index] = 0
     }
-    for (const eye of this.bonesOf('eyes')) eye.bone.scale.y = 1
+    for (const [bone, bind] of this.bindTransforms) {
+      bone.scale.copy(bind.scale)
+      bone.position.copy(bind.position)
+    }
   }
 }

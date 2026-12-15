@@ -355,8 +355,10 @@ export function OrganismModel(props: OrganismModelProps) {
         const squashY = 1 - expr.crouch * 0.16 + expr.squash
           + expr.puff * 0.05
         const puffXZ = 1 + expr.puff * 0.13 - expr.squash * 0.55
-        posture.current.position.y = bounceY
-          + expr.headHeight * displayH * 0.045 - expr.crouch * displayH * 0.06
+        // Crouch lowers via squashY, never by sinking feet through
+        // the terrain mesh.
+        posture.current.position.y = Math.max(0, bounceY
+          + expr.headHeight * displayH * 0.045 - expr.crouch * displayH * 0.06)
         posture.current.rotation.set(
           expr.headPitch + expr.crouch * 0.16 - expr.headHeight * 0.06
             + headBobPitch,

@@ -2,7 +2,8 @@
 //   npx esbuild src/organism3d/upaas/selftest.ts --bundle --platform=node \
 //     --outfile=/tmp/upaas-selftest.mjs && node /tmp/upaas-selftest.mjs
 import {
-  SpringDamper, clampRom, solveFabrik, solveTwoBone, v3, type Vec3,
+  SpringDamper, boundedChainTarget, clampRom, groundClampY,
+  solveFabrik, solveTwoBone, v3, type Vec3,
 } from './math'
 import {
   EXPRESSION_LIBRARY, EXPRESSION_NAMES, blendExpressions, blinkAmount,
@@ -661,6 +662,54 @@ console.log('motion telemetry (RSI Lane 1)')
     bad.gait_frequency_scale === 1 && clampGenome(null).wing_fold_gain === 1)
   check('genome family spelling', backendFamily('multi-limbed') === 'multilimbed'
     && backendFamily('avian') === 'avian')
+}
+
+// --- tail slab + ground clipping regressions (2026-12-15) ---------
+{
+  // Pikachu-like chain: rest root/tip, length > chord (authored bend).
+  const root: Vec3 = [0, 0.5, 0]
+  const tip: Vec3 = [0.1, 0.9, -0.85]
+  const length = 1.23
+  // Simulate 900 frames: tip chases the sway target at strength
+  // 0.5/frame with a persistent sway sign (the old code displaced
+  // from the CURRENT tip and walked the tail into a slab).
+  let cur: Vec3 = [...tip] as Vec3
+  let maxDisp = 0
+  let maxReach = 0
+  for (let f = 0; f < 900; f++) {
+    const target = boundedChainTarget(root, tip, length, 0.3, 0.15)
+    cur = v3.lerp(cur, target, 0.5)
+    maxDisp = Math.max(maxDisp, v3.distance(cur, tip))
+    maxReach = Math.max(maxReach, v3.distance(cur, root))
+  }
+  check('chain sway anchored: tip displacement bounded over 900 frames',
+    maxDisp <= length * 0.06, `maxDisp=${maxDisp}`)
+  check('chain sway preserves authored bend (never straightens)',
+    maxReach <= length * 0.92 + 1e-9, `maxReach=${maxReach}`)
+  const neg = boundedChainTarget(root, tip, length, -9, -9)
+  check('chain sway extreme inputs clamped',
+    v3.distance(neg, tip) <= length * 0.06)
+  // Scale invariance: target math never scales segment lengths —
+  // FABRIK on the bounded target preserves every segment exactly.
+  const chainPts: Vec3[] = [[0, 0.5, 0], [0, 0.45, -0.41],
+    [0.05, 0.55, -0.66], tip]
+  const solved = solveFabrik(chainPts,
+    boundedChainTarget(root, tip, length, 0.3, 0.15))
+  let segOk = true
+  for (let i = 0; i < 3; i++) {
+    if (!near(v3.distance(solved[i], solved[i + 1]),
+      v3.distance(chainPts[i], chainPts[i + 1]), 0.01)) segOk = false
+  }
+  check('chain segment lengths invariant under sway', segOk)
+  check('ground clamp: sleep settle never below mesh',
+    groundClampY(-0.06, 0.14, 0, 1) >= 0)
+  check('ground clamp: feed dip + pitch compensated',
+    groundClampY(-0.05, 0.38, 0.09, 1) >= 0
+    && groundClampY(0, 0.38, 0.09, 1) > 0.04)
+  check('ground clamp: hop bob preserved',
+    near(groundClampY(0.09, 0, 0, 1), 0.09))
+  check('ground clamp: zero amp grounded',
+    groundClampY(-0.06, 0.4, 0.4, 0) === 0)
 }
 
 if (failures) throw new Error(`${failures} UPAAS selftest failures`)

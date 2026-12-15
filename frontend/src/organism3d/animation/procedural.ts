@@ -28,6 +28,7 @@ import * as THREE from 'three'
 import type { LocomotionFamily } from '../assets/model-registry'
 import type { SemanticState } from './AnimationController'
 import { clampGenome, type ParamGenome } from '../telemetry/paramGenome'
+import { groundClampY } from '../upaas/math'
 
 export interface ProceduralParams {
   state: SemanticState
@@ -46,6 +47,10 @@ export interface ProceduralParams {
 interface BoneRef {
   bone: THREE.Bone
   rest: THREE.Euler
+  /** Bind scale/position: hard invariant, restored on every write
+   *  so no layer (clip included) can grow/translate appendages. */
+  restScale: THREE.Vector3
+  restPosition: THREE.Vector3
   side: number // -1 left, +1 right, 0 centre
   /** Front (+1) / back (-1) by rest world z, for quadruped gait phase. */
   fore: number
@@ -241,6 +246,8 @@ export class ProceduralAnimator {
       const ref: BoneRef = {
         bone,
         rest: bone.rotation.clone(),
+        restScale: bone.scale.clone(),
+        restPosition: bone.position.clone(),
         side: sideOf(name),
         fore: wp.z >= 0 ? 1 : -1,
         depth: boneDepth(bone),
@@ -336,6 +343,8 @@ export class ProceduralAnimator {
 
   private setBone(ref: BoneRef, x: number, z: number, y = 0): void {
     ref.bone.rotation.set(ref.rest.x + x, ref.rest.y + y, ref.rest.z + z)
+    ref.bone.scale.copy(ref.restScale)
+    ref.bone.position.copy(ref.restPosition)
   }
 
   update(elapsed: number, dt: number, p: ProceduralParams): void {
@@ -499,7 +508,10 @@ export class ProceduralAnimator {
     }
 
     // -- apply whole-body transform (scaled by blend) ------------------
-    this.body.position.y = bobY * amp
+    // Ground clamp: negative bob (sleep settle, feed dip, breathing
+    // trough) and pitch/roll about the feet origin clipped models
+    // through the ground mesh (2026-12-15 screenshots).
+    this.body.position.y = groundClampY(bobY, pitch, roll, amp)
     this.body.rotation.set(pitch * amp, yawSway * amp, roll * amp)
     const sy = 1 + (squash - 1) * amp
     const sxz = 1 - (squash - 1) * 0.6 * amp

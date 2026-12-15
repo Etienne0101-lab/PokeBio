@@ -149,7 +149,7 @@ function Rig({ drive, action, family, speed, biome, species, displayH }: {
     const t = performance.now() / 1000
     const px = Math.cos(a) * radius, pz = Math.sin(a) * radius
     // Feet rest on the meshed ground; same sampler feeds foot IK.
-    drive.position = [px, groundHeightAt(biome, px, pz), pz]
+    drive.position = [px, groundHeightAt(biome, px, pz) + 0.02, pz]
     drive.surfaceNormal = groundNormalAt(biome, px, pz)
     drive.terrainHeightAt = (x, z) => groundHeightAt(biome, x, z)
     drive.heading = moving ? -a : Math.sin(t * 0.3) * 0.4
