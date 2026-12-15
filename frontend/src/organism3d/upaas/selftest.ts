@@ -21,6 +21,7 @@ import {
 import {
   MotionAggregator, estimateMotionSample,
 } from '../telemetry/motionTelemetry'
+import { framingFor, renderedDims } from '../viewer/framing'
 
 let failures = 0
 function check(name: string, cond: boolean, detail = ''): void {
@@ -624,6 +625,24 @@ console.log('motion telemetry (RSI Lane 1)')
     && drained[0].samples === 10
     && near(drained[0].means.foot_slide ?? 0, 0.1)
     && agg.size === 0)
+}
+
+// --- viewer framing (Gyarados clip regression) ---------------------
+{
+  const gy = framingFor('gyarados', 7.5, 'aquatic', 670 / 256)
+  const visibleH = 2 * gy.distance * Math.tan((42 * Math.PI) / 360)
+  check('framing gyarados height fits with margin',
+    gy.dims[1] > 7 && visibleH > gy.dims[1] * 1.5)
+  check('framing gyarados target at bounds centre',
+    near(gy.targetY, gy.dims[1] / 2))
+  const pk = framingFor('pikachu', 1.5, 'bipedal', 670 / 256)
+  check('framing small species closer than giant',
+    pk.distance < gy.distance / 3 && pk.distance > 2)
+  const phone = framingFor('gyarados', 7.5, 'aquatic', 0.5)
+  check('framing phone aspect backs camera up',
+    phone.distance > gy.distance)
+  check('framing dims mirror model scale cap',
+    renderedDims('onix', 7.5)[2] <= 7.5 * 1.8 + 0.01)
 }
 
 if (failures) throw new Error(`${failures} UPAAS selftest failures`)

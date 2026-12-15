@@ -50,6 +50,7 @@ import {
   AmbientParticles, ContactShadow, MeshedGround, PanoramaSky,
   biomeEnv, groundHeightAt, groundNormalAt,
 } from './viewerEnvironment'
+import { framingFor, locomotionRadius } from './framing'
 
 export interface Organism3DViewerProps {
   species: string
@@ -79,15 +80,16 @@ const REACTIONS = [
   'playful — bounces', 'startled, then settles',
 ]
 
-function Controls({ autoRotate, targetY }: { autoRotate: boolean; targetY: number }) {
+function Controls({ autoRotate, species, displayH, family }: {
+  autoRotate: boolean; species: string; displayH: number; family: string
+}) {
   const camera = useThree((s) => s.camera)
   const gl = useThree((s) => s.gl)
+  const size = useThree((s) => s.size)
   const controls = useMemo(() => {
     const c = new OrbitControls(camera, gl.domElement)
     c.enableDamping = true
     c.dampingFactor = 0.08
-    c.minDistance = 1.1
-    c.maxDistance = 30
     c.maxPolarAngle = Math.PI * 0.55
     return c
   }, [camera, gl])
@@ -95,21 +97,44 @@ function Controls({ autoRotate, targetY }: { autoRotate: boolean; targetY: numbe
   useEffect(() => {
     controls.autoRotate = autoRotate
     controls.autoRotateSpeed = 1.6
-    controls.target.set(0, targetY, 0)
-  }, [controls, autoRotate, targetY])
+  }, [controls, autoRotate])
+  // Refit per species: fit rendered bounds (h+w+d) + margin into the
+  // viewport aspect; orbit target at bounds centre. Direction is the
+  // canonical 3/4 view; user orbit afterwards is untouched until the
+  // next species change.
+  const fittedFor = useRef('')
+  useEffect(() => {
+    const key = `${species}:${displayH.toFixed(2)}:${family}`
+    if (fittedFor.current === key) return
+    fittedFor.current = key
+    const aspect = size.height > 0 ? size.width / size.height : 1.6
+    const f = framingFor(species, displayH, family, aspect)
+    controls.minDistance = f.minDistance
+    controls.maxDistance = f.maxDistance
+    controls.target.set(0, f.targetY, 0)
+    const dir = { x: 0.55, y: 0.34, z: 0.76 }
+    const len = Math.hypot(dir.x, dir.y, dir.z)
+    camera.position.set(
+      (dir.x / len) * f.distance,
+      f.targetY + (dir.y / len) * f.distance,
+      (dir.z / len) * f.distance)
+    camera.lookAt(0, f.targetY, 0)
+    controls.update()
+  }, [controls, camera, species, displayH, family, size])
   useFrame(() => controls.update())
   return null
 }
 
 /** In-place locomotion demo: walk/run/swim/fly circle the disc,
  *  heading tangent; flyers hover, swimmers bob, climbers rise. */
-function Rig({ drive, action, family, speed, biome, species }: {
+function Rig({ drive, action, family, speed, biome, species, displayH }: {
   drive: OrganismDrive
   action: SemanticState
   family: string
   speed: number
   biome: string
   species: string
+  displayH: number
 }) {
   const angle = useRef(0)
   const telemetryTimer = useRef(0)
@@ -117,7 +142,7 @@ function Rig({ drive, action, family, speed, biome, species }: {
     const step = Math.min(dt, 0.05) * speed
     const moving = action === 'walk' || action === 'run'
       || action === 'swim' || action === 'fly' || action === 'escape'
-    const radius = moving ? 2.6 : 0
+    const radius = moving ? locomotionRadius(displayH) : 0
     const omega = action === 'run' ? 0.9 : action === 'fly' ? 0.7 : 0.45
     if (moving) angle.current += omega * step
     const a = angle.current
@@ -476,7 +501,7 @@ export default function Organism3DViewer(props: Organism3DViewerProps) {
           <ContactShadow biome={biome}
             getPosition={() => drive.position} />
           <Rig drive={drive} action={semanticState} family={family}
-            speed={speed} biome={biome} species={species} />
+            speed={speed} biome={biome} species={species} displayH={displayH} />
           {reachDemo && <ReachOrb drive={upaasDrive} />}
           <OrganismModel
             key={species}
@@ -489,7 +514,7 @@ export default function Organism3DViewer(props: Organism3DViewerProps) {
             playfulness={0.7}
             onSelect={react}
           />
-          <Controls autoRotate={autoRotate} targetY={displayH * 0.55} />
+          <Controls autoRotate={autoRotate} species={species} displayH={displayH} family={family} />
         </Canvas>
         {envMode === 'panorama' && (
           <div className="pointer-events-none absolute inset-0"
