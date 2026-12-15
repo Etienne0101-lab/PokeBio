@@ -1,0 +1,76 @@
+"""P3DES studio tests: PQI, defects, governance, unconfigured client."""
+import os
+
+os.environ.setdefault("POKEBIO_STATE_DIR", "/tmp/p3des-test-state")
+
+from app.ai_3d_studio import agents as agents_mod
+from app.ai_3d_studio import blender_worker, diagnostics
+from app.ai_3d_studio.deepseek_client import DeepSeekClient
+from app.ai_3d_studio.studio import BENCHMARK_FIVE, Studio
+
+
+def test_pqi_weights_and_benchmark():
+    assert abs(sum(diagnostics.PQI_WEIGHTS.values()) - 1.0) < 1e-9
+    s = Studio()
+    assert len(s.species) == 151
+    for sp in BENCHMARK_FIVE:
+        rec = s.species_record(sp)
+        assert 0 <= rec["pqi"]["pqi"] <= 100
+        assert set(rec["pqi"]["dimensions"]) == set(
+            diagnostics.PQI_WEIGHTS)
+
+
+def test_agents_and_assignment_coverage():
+    assert len(agents_mod.AGENTS) == 8
+    for kind in diagnostics.defect.__globals__["DEFECT_KINDS"]:
+        agent, operation, _, priority = agents_mod.assign(
+            {"kind": kind, "severity": "high"})
+        assert agent in {a["id"] for a in agents_mod.AGENTS}
+        assert operation in blender_worker.OPERATIONS
+        assert priority == 75
+
+
+def test_plan_governance_never_auto_applies():
+    s = Studio()
+    plan = s.refinement_plan("pikachu", "improve tail articulation")
+    assert plan["status"] == "awaiting_stephen_decision"
+    assert plan["governance"] == {"auto_apply": False,
+                                  "auto_deploy": False,
+                                  "auto_push": False}
+    assert plan["rsi_candidate"]["approved"] is False
+    assert plan["rsi_candidate"]["applied"] is False
+    assert all(t["candidate_only"] for t in plan["tasks"])
+    assert all(t["blender_plan"]["candidate_working_copy_only"]
+               for t in plan["tasks"])
+
+
+def test_diagnose_unconfigured_is_labelled_local(monkeypatch):
+    monkeypatch.delenv("POKEBIO_API", raising=False)
+    monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
+    client = DeepSeekClient()
+    assert client.configured is False
+    assert "unconfigured" in client.status()["label"]
+    s = Studio()
+    s.client = client
+    d = s.diagnose("bulbasaur")
+    assert d["diagnosis"]["source"] == "local_deterministic"
+
+
+def test_blender_dry_run_honest():
+    st = blender_worker.status()
+    assert st["operations_registered"] >= 30
+    plan = blender_worker.operation_plan("generate_skeleton", "oddish")
+    assert plan["candidate_working_copy_only"] is True
+    if not st["available"]:
+        assert plan["execution"] == "dry_run"
+        assert blender_worker.run_operation(
+            "inspect_mesh", "/nonexistent.glb")["executed"] is False
+
+
+def test_unknown_species():
+    s = Studio()
+    try:
+        s.species_record("missingno")
+        raise AssertionError("expected KeyError")
+    except KeyError:
+        pass
