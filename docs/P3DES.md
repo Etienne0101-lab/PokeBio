@@ -10,9 +10,16 @@ candidate working copies, never bundled or redistributed.
 ## Architecture
 
 - `backend/app/ai_3d_studio/deepseek_client.py` — provider-agnostic
-  DeepSeek-compatible client. Key from `POKEBIO_API` env (Modal secret
+  DeepSeek-compatible client. Key from env (Modal secret
   `pokebio-backend-secrets`), referenced by name only, never printed
-  or returned. Models configurable (`POKEBIO_API_MODEL`,
+  or returned. Preferred env name `pokebio6ai_api` (matching the
+  GitHub project secret name), then `POKEBIO_API` /
+  `DEEPSEEK_API_KEY`; status reports which name is configured.
+  GitHub Actions secrets are write-only and do not reach Modal:
+  Stephen must add the same value to the Modal secret
+  `pokebio-backend-secrets` under the name `pokebio6ai_api` for
+  runtime use — the GitHub secret alone does not activate the
+  backend. Models configurable (`POKEBIO_API_MODEL`,
   `POKEBIO_API_MODEL_COMPLEX`); tool-calling schemas for engineering
   operations. Unconfigured -> labelled deterministic local diagnosis.
 - `agents.py` — 8 specialist roles (Chief Architect, Modeling,

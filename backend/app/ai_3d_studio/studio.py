@@ -132,10 +132,16 @@ class Studio:
                     "tool_calls": reply["tool_calls"],
                     "defects": record["defects"]}
             except Exception as exc:  # never leak key material
+                # DeepSeekProviderError str is status/type/message only
+                # (key scrubbed at source); other exceptions: type only.
+                detail = (str(exc)[:400]
+                          if type(exc).__name__
+                          == "DeepSeekProviderError"
+                          else type(exc).__name__)
                 result["diagnosis"] = {
                     **local,
                     "label": local["label"] + f"; DeepSeek call failed "
-                             f"({type(exc).__name__}), fell back locally"}
+                             f"({detail}), fell back locally"}
         self.memory.record_event(
             species, "diagnose",
             f"{result['diagnosis']['source']}: "

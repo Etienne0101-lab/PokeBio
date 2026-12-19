@@ -1,9 +1,13 @@
 """Provider-agnostic DeepSeek-compatible client.
 
-Key comes from the POKEBIO_API environment variable (Modal secret
+Key comes from the environment (Modal secret
 ``pokebio-backend-secrets``), referenced by NAME only: the value is
-never printed, logged, returned, or embedded in code. Absent key ->
-``configured`` is False and callers use labelled local diagnosis.
+never printed, logged, returned, or embedded in code. Preferred env
+name is ``pokebio6ai_api`` (matching Stephen's GitHub project secret
+name), then ``POKEBIO_API`` / ``DEEPSEEK_API_KEY``. Note: GitHub
+Actions secrets are write-only and do not reach Modal — the same
+value must be added to the Modal secret for runtime use. Absent key
+-> ``configured`` is False and callers use labelled local diagnosis.
 Model ids and base URL are configurable by environment.
 """
 from __future__ import annotations
@@ -14,7 +18,24 @@ import urllib.error
 import urllib.request
 from typing import Any
 
-KEY_ENV_NAMES = ("POKEBIO_API", "DEEPSEEK_API_KEY")
+KEY_ENV_NAMES = ("pokebio6ai_api", "POKEBIO_API", "DEEPSEEK_API_KEY")
+
+
+class DeepSeekProviderError(RuntimeError):
+    """Provider failure with status + error type/message only.
+
+    Never carries the key, request headers, or raw response body.
+    """
+
+    def __init__(self, status: int | None, error_type: str,
+                 message: str) -> None:
+        self.status = status
+        self.error_type = error_type[:80]
+        self.message = message[:300]
+        where = f"HTTP {status}" if status else "network error"
+        super().__init__(
+            f"DeepSeek provider error ({where}, "
+            f"{self.error_type}): {self.message}")
 
 # Structured engineering tools exposed to the model (function calling).
 TOOL_SCHEMAS = [
@@ -39,8 +60,10 @@ TOOL_SCHEMAS = [
 
 class DeepSeekClient:
     def __init__(self) -> None:
-        self._key = next((os.environ[n] for n in KEY_ENV_NAMES
-                          if os.environ.get(n)), None)
+        self._key_env_name = next(
+            (n for n in KEY_ENV_NAMES if os.environ.get(n)), None)
+        self._key = (os.environ[self._key_env_name]
+                     if self._key_env_name else None)
         self.base_url = os.environ.get(
             "POKEBIO_API_BASE", "https://api.deepseek.com").rstrip("/")
         self.model_routine = os.environ.get(
@@ -58,13 +81,16 @@ class DeepSeekClient:
     def status(self) -> dict[str, Any]:
         return {"configured": self.configured,
                 "provider": "deepseek-compatible",
-                "key_env_name": "POKEBIO_API",
+                "key_env_name": self._key_env_name,
+                "key_env_names_supported": list(KEY_ENV_NAMES),
                 "model_routine": self.model_routine,
                 "model_complex": self.model_complex,
                 "tool_calling": True,
-                "label": ("configured via environment secret"
+                "label": (f"configured via environment secret "
+                          f"({self._key_env_name})"
                           if self.configured else
-                          "unconfigured: POKEBIO_API not present in "
+                          "unconfigured: none of pokebio6ai_api / "
+                          "POKEBIO_API / DEEPSEEK_API_KEY present in "
                           "backend environment; local deterministic "
                           "diagnosis is used and labelled")}
 
@@ -89,8 +115,16 @@ class DeepSeekClient:
             headers={"Content-Type": "application/json",
                      "Authorization": f"Bearer {self._key}"},
             method="POST")
-        with urllib.request.urlopen(req, timeout=self.timeout_s) as resp:
-            data = json.load(resp)
+        try:
+            with urllib.request.urlopen(
+                    req, timeout=self.timeout_s) as resp:
+                data = json.load(resp)
+        except urllib.error.HTTPError as exc:
+            raise self._provider_error(exc) from None
+        except urllib.error.URLError as exc:
+            raise DeepSeekProviderError(
+                None, "url_error",
+                self._scrub(str(exc.reason))) from None
         msg = data["choices"][0]["message"]
         return {"content": (msg.get("content") or "")[:4000],
                 "tool_calls": [
@@ -98,3 +132,27 @@ class DeepSeekClient:
                      "arguments": tc["function"].get("arguments", "")[:500]}
                     for tc in (msg.get("tool_calls") or [])][:8],
                 "model": payload["model"]}
+
+    # -- error surfacing (status/type/message only, never the key) ----
+    def _scrub(self, text: str) -> str:
+        if self._key:
+            text = text.replace(self._key, "[redacted]")
+        return text.strip()[:300]
+
+    def _provider_error(
+            self, exc: urllib.error.HTTPError) -> DeepSeekProviderError:
+        error_type, message = "http_error", exc.reason or ""
+        try:
+            body = json.loads(exc.read(4096).decode(
+                "utf-8", "replace"))
+            err = body.get("error") or {}
+            if isinstance(err, dict):
+                error_type = str(err.get("type") or err.get("code")
+                                 or error_type)
+                message = str(err.get("message") or message)
+            elif err:
+                message = str(err)
+        except Exception:
+            pass  # non-JSON body: status + reason is all we surface
+        return DeepSeekProviderError(
+            exc.code, self._scrub(error_type), self._scrub(message))
