@@ -1,0 +1,38 @@
+name: Deploy to Modal
+
+# Manual-trigger only: deploys stay deliberate (repo governance:
+# Stephen approves every production change/deploy/push).
+# Requires repo secrets MODAL_TOKEN_ID and MODAL_TOKEN_SECRET
+# (Settings -> Secrets and variables -> Actions).
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: modal-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check Modal secrets are configured
+        env:
+          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+        run: |
+          if [ -z "$MODAL_TOKEN_ID" ] || [ -z "$MODAL_TOKEN_SECRET" ]; then
+            echo "::error::MODAL_TOKEN_ID / MODAL_TOKEN_SECRET repo secrets are not set. Add them in Settings -> Secrets and variables -> Actions, then re-run."
+            exit 1
+          fi
+          echo "Modal secrets present (values not shown)."
+      - run: pip install modal
+      - name: Deploy pokebio-backend to Modal
+        env:
+          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+        run: modal deploy backend/modal_backend_app.py
