@@ -985,6 +985,12 @@ def _advance_world(force: bool = False) -> dict[str, Any]:
         now = time.time()
         phase_times[name] = round(now - _phase_mark[0], 3)
         _phase_mark[0] = now
+        # Live phase log (2026-12-19): phase_times was only printed on
+        # success, so 900s timeouts left no record of the bottleneck.
+        print(json.dumps({"event": "automation_phase", "phase": name,
+                          "phase_s": phase_times[name],
+                          "elapsed_s": round(now - started, 3)}),
+              flush=True)
     slot = int(started // _SLOT_SECONDS)
     _volume_sync("reload")
     if not _acquire_lock(started, force):
@@ -1137,7 +1143,11 @@ def _advance_world(force: bool = False) -> dict[str, Any]:
                 serialize_model_dynamics)
             dynamics = serialize_model_dynamics(
                 model, state.get("dynamics"), world_tick)
-            trees = pedigree_trees_bytes()
+            # Budget gate (2026-12-19): .trees + forced PPIL save are
+            # derived/rebuildable; skip them when already over budget
+            # so the canonical state write below still lands.
+            _over_budget = time.time() - started > max_run_seconds
+            trees = b"" if _over_budget else pedigree_trees_bytes()
             if trees:
                 _PEDIGREE_TREES_PATH.parent.mkdir(
                     parents=True, exist_ok=True)
@@ -1164,10 +1174,15 @@ def _advance_world(force: bool = False) -> dict[str, Any]:
                     _merged_registry.load_dict(_payload)
             except Exception:  # noqa: BLE001
                 _merged_registry = None
-            ppil_persistence = force_ppil_persistence_save(
-                _merged_registry
-                if _merged_registry is not None
-                else getattr(model, "trait_registry", None))
+            if _over_budget:
+                ppil_persistence = {"skipped_over_budget": True,
+                                    "elapsed_s": round(
+                                        time.time() - started, 3)}
+            else:
+                ppil_persistence = force_ppil_persistence_save(
+                    _merged_registry
+                    if _merged_registry is not None
+                    else getattr(model, "trait_registry", None))
             if ledger_info:
                 ppil_persistence = {**ppil_persistence,
                                     "trait_ledger": ledger_info}
