@@ -18,7 +18,8 @@ import urllib.error
 import urllib.request
 from typing import Any
 
-KEY_ENV_NAMES = ("pokebio6ai_api", "POKEBIO_API", "DEEPSEEK_API_KEY")
+KEY_ENV_NAMES = ("Pokebio6ai_api", "pokebio6ai_api",
+                 "POKEBIO_API", "DEEPSEEK_API_KEY")
 
 
 class DeepSeekProviderError(RuntimeError):

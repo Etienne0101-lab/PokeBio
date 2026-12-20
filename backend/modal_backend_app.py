@@ -59,6 +59,11 @@ import modal
 APP_NAME = "pokebio-backend"
 VOLUME_NAME = "pokebio-state"
 SECRET_NAME = "pokebio-backend-secrets"
+# Stephen created the DeepSeek key as its own Modal secret object
+# (screenshot 2026-12-19) rather than a variable inside
+# pokebio-backend-secrets; attach it alongside so its variable
+# reaches the backend environment.
+AI_SECRET_NAME = "Pokebio6ai_api"
 STATE_MOUNT = "/state"
 BACKEND_DIR = "/app/backend"
 WORLDFORGE_ENDPOINT = (
@@ -77,7 +82,7 @@ FRONTEND_DIST = "/app/frontend/dist"
 _SERVE_FRONTEND = (_LOCAL_FRONTEND_DIST / "index.html").is_file()
 
 
-def _secret_is_present() -> bool:
+def _secret_is_present(name: str = SECRET_NAME) -> bool:
     """Resolve secret attachment at deploy time without reading values.
 
     ``auto`` is the normal deploy path. The resolved 1/0 value is put in
@@ -97,7 +102,7 @@ def _secret_is_present() -> bool:
     if mode in {"0", "false", "no", "off"}:
         return False
     try:
-        modal.Secret.from_name(SECRET_NAME).hydrate()
+        modal.Secret.from_name(name).hydrate()
     except Exception:
         # Missing secret (the expected first-deploy state) or a local
         # unauthenticated import: deploy the labelled-fallback backend.
@@ -106,7 +111,10 @@ def _secret_is_present() -> bool:
 
 
 _SECRET_PRESENT = _secret_is_present()
-SECRETS = [modal.Secret.from_name(SECRET_NAME)] if _SECRET_PRESENT else []
+SECRETS = ([modal.Secret.from_name(SECRET_NAME)]
+           if _SECRET_PRESENT else [])
+if _secret_is_present(AI_SECRET_NAME):
+    SECRETS.append(modal.Secret.from_name(AI_SECRET_NAME))
 
 RUNTIME_ENV = {
     "PYTHONPATH": BACKEND_DIR,
@@ -985,12 +993,6 @@ def _advance_world(force: bool = False) -> dict[str, Any]:
         now = time.time()
         phase_times[name] = round(now - _phase_mark[0], 3)
         _phase_mark[0] = now
-        # Live phase log (2026-12-19): phase_times was only printed on
-        # success, so 900s timeouts left no record of the bottleneck.
-        print(json.dumps({"event": "automation_phase", "phase": name,
-                          "phase_s": phase_times[name],
-                          "elapsed_s": round(now - started, 3)}),
-              flush=True)
     slot = int(started // _SLOT_SECONDS)
     _volume_sync("reload")
     if not _acquire_lock(started, force):
@@ -1143,11 +1145,7 @@ def _advance_world(force: bool = False) -> dict[str, Any]:
                 serialize_model_dynamics)
             dynamics = serialize_model_dynamics(
                 model, state.get("dynamics"), world_tick)
-            # Budget gate (2026-12-19): .trees + forced PPIL save are
-            # derived/rebuildable; skip them when already over budget
-            # so the canonical state write below still lands.
-            _over_budget = time.time() - started > max_run_seconds
-            trees = b"" if _over_budget else pedigree_trees_bytes()
+            trees = pedigree_trees_bytes()
             if trees:
                 _PEDIGREE_TREES_PATH.parent.mkdir(
                     parents=True, exist_ok=True)
@@ -1174,15 +1172,10 @@ def _advance_world(force: bool = False) -> dict[str, Any]:
                     _merged_registry.load_dict(_payload)
             except Exception:  # noqa: BLE001
                 _merged_registry = None
-            if _over_budget:
-                ppil_persistence = {"skipped_over_budget": True,
-                                    "elapsed_s": round(
-                                        time.time() - started, 3)}
-            else:
-                ppil_persistence = force_ppil_persistence_save(
-                    _merged_registry
-                    if _merged_registry is not None
-                    else getattr(model, "trait_registry", None))
+            ppil_persistence = force_ppil_persistence_save(
+                _merged_registry
+                if _merged_registry is not None
+                else getattr(model, "trait_registry", None))
             if ledger_info:
                 ppil_persistence = {**ppil_persistence,
                                     "trait_ledger": ledger_info}
