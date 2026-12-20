@@ -117,3 +117,25 @@ def test_pokebio6ai_api_env_priority_and_status_name(monkeypatch):
     assert "preferred-not-real" not in str(st)
     monkeypatch.delenv("pokebio6ai_api")
     assert DeepSeekClient().status()["key_env_name"] == "POKEBIO_API"
+
+
+def test_gemini_provider_selection_and_overrides(monkeypatch):
+    for n in ("Pokebio6ai_api", "pokebio6ai_api", "POKEBIO_API",
+              "DEEPSEEK_API_KEY", "POKEBIO_API_BASE",
+              "POKEBIO_API_MODEL", "POKEBIO_API_MODEL_COMPLEX"):
+        monkeypatch.delenv(n, raising=False)
+    monkeypatch.setenv("Pokebio6ai_api", "gemini-not-real")
+    c = DeepSeekClient()
+    assert c.provider == "gemini"
+    assert c.base_url.endswith("/v1beta/openai")
+    assert c.model_routine == "gemini-3-flash-preview"
+    assert c.model_complex == "gemini-3-pro-preview"
+    assert c.status()["provider"] == "gemini"
+    monkeypatch.setenv("POKEBIO_API_MODEL", "custom-model")
+    assert DeepSeekClient().model_routine == "custom-model"
+    monkeypatch.delenv("Pokebio6ai_api")
+    monkeypatch.delenv("POKEBIO_API_MODEL")
+    monkeypatch.setenv("POKEBIO_API", "deepseek-not-real")
+    c2 = DeepSeekClient()
+    assert c2.provider == "deepseek"
+    assert c2.model_routine == "deepseek-chat"

@@ -118,17 +118,23 @@ class Studio:
                     "You are the Chief 3D Architect of P3DES. Diagnose "
                     "from the structured evidence only; propose bounded "
                     "candidate corrections; never claim visual inspection "
-                    "you did not perform.",
+                    "you did not perform. Reply with a text diagnosis "
+                    "first; tool calls are optional supplements.",
                     json.dumps({"species": species,
                                 "instruction": instruction[:500],
                                 "pqi": record["pqi"],
                                 "defects": record["defects"]})[:6000],
                     complex_task=bool(instruction))
                 result["diagnosis"] = {
-                    "source": "deepseek", "model": reply["model"],
-                    "label": "DeepSeek diagnosis over structured "
-                             "evidence; tools/plans remain governed",
-                    "summary": reply["content"],
+                    "source": reply.get("provider", "deepseek"),
+                    "model": reply["model"],
+                    "label": f"{reply.get('provider', 'deepseek')} "
+                             "diagnosis over structured evidence; "
+                             "tools/plans remain governed",
+                    "summary": reply["content"] or (
+                        "Model requested engineering tools: " +
+                        ", ".join(tc["name"] for tc in
+                                  reply["tool_calls"])),
                     "tool_calls": reply["tool_calls"],
                     "defects": record["defects"]}
             except Exception as exc:  # never leak key material
@@ -140,7 +146,7 @@ class Studio:
                           else type(exc).__name__)
                 result["diagnosis"] = {
                     **local,
-                    "label": local["label"] + f"; DeepSeek call failed "
+                    "label": local["label"] + f"; provider call failed "
                              f"({detail}), fell back locally"}
         self.memory.record_event(
             species, "diagnose",
