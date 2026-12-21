@@ -136,7 +136,7 @@ export function inferFamily(species: string, capabilities: string[]): Locomotion
   if (/(ekans|arbok|onix|dragonite)/.test(s)) return 'serpentine'
   if (/(caterpie|metapod|butterfree|weedle|kakuna|beedrill|venonat|venomoth|paras|parasect|scyther|pinsir)/.test(s)) return 'insectoid'
   if (/(oddish|gloom|vileplume|bellsprout|weepinbell|victreebel|tangela|exeggcute|exeggutor)/.test(s)) return 'plant'
-  if (/(magnemite|magneton|gastly|haunter|gengar|koffing|weezing|abra|kadabra|alakazam|mew)/.test(s)) return 'floating'
+  if (/(magnemite|magneton|gastly|haunter|koffing|weezing|abra|kadabra|alakazam|mew)/.test(s)) return 'floating'
   if (/(ditto|muk|grimer)/.test(s)) return 'amorphous'
   if (/(bulbasaur|ivysaur|venusaur|vulpix|ninetales|growlithe|arcanine|ponyta|rapidash|eevee|vaporeon|jolteon|flareon|tauros|kangaskhan|rhyhorn|rhydon|nidoran|nidorina|nidorino|nidoking|nidoqueen)/.test(s)) return 'quadrupedal'
   return 'bipedal'

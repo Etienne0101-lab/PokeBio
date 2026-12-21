@@ -144,7 +144,8 @@ console.log('UPAAS selftest: all passed')
 
 import {
   FAMILY_MOVEMENT, armRoleFor, armSwingRotation, effectiveAltitude,
-  groundingDropM, serpentineWave, swingAxisFor, wingBoneSide,
+  groundingDropM, isTPoseArmDir, serpentineWave, swingAxisFor,
+  wholeBodyOrganic, wingBoneSide,
   wingCycleFor, legGaitRotation, legRoleFor, wingRotation,
 } from '../animation/procedural'
 import * as THREE from 'three'
@@ -265,6 +266,51 @@ console.log('serpentine continuity (Gyarados)')
     `junction=${maxJunction}`)
 }
 
+console.log('t-pose detection + whole-body organic (Electabuzz)')
+{
+  check('spread horizontal arm is t-pose', isTPoseArmDir([1, 0.05, 0])
+    && isTPoseArmDir([-1, -0.1, 0.2]))
+  check('hanging arm is not t-pose', !isTPoseArmDir([0.2, -1, 0])
+    && !isTPoseArmDir([0, 0, 1]))
+  for (const [state, moving] of [['idle', false], ['walk', true],
+    ['run', true], ['play', false]] as const) {
+    let min = 1e9, max = -1e9, rollVar = 0
+    for (let i = 0; i < 240; i++) {
+      const o = wholeBodyOrganic(state, i / 60, moving, 1, 0.5)
+      min = Math.min(min, o.bobY); max = Math.max(max, o.bobY)
+      rollVar = Math.max(rollVar, Math.abs(o.roll))
+    }
+    check(`organic ${state} bob/roll variance`, max - min > 0.03 && rollVar > 0.03,
+      `range=${(max - min).toFixed(3)} roll=${rollVar.toFixed(3)}`)
+  }
+}
+
+console.log('serpentine travelling wave head-lead (Onix)')
+{
+  // Phase of max deflection reaches head segment before tail.
+  const peakTime = (seg: number) => {
+    let best = -1e9, bt = 0
+    for (let i = 0; i < 600; i++) {
+      const t = i / 240
+      const w = serpentineWave(t, seg, 17, true, 1, 1)
+      if (w > best) { best = w; bt = t }
+    }
+    return bt
+  }
+  check('wave travels head->tail', peakTime(16) > peakTime(0) + 0.2,
+    `head=${peakTime(0)} tail=${peakTime(16)}`)
+  let maxAdj = 0
+  for (let i = 0; i < 720; i++) {
+    let prev: number | null = null
+    for (let seg = 0; seg < 17; seg++) {
+      const w = serpentineWave(i / 60, seg, 17, true, 1, 1)
+      if (prev !== null) maxAdj = Math.max(maxAdj, Math.abs(w - prev))
+      prev = w
+    }
+  }
+  check('onix 17-seg adjacent bounded', maxAdj <= 0.09, `adj=${maxAdj}`)
+}
+
 console.log('stride axis all-rig orientations + catalog grounding')
 {
   // Synthetic limbs authored along +X, -Y, +Z with rotated rest
@@ -317,8 +363,23 @@ console.log('altitude grounding gate')
   check('avian fly/run airborne',
     effectiveAltitude('avian', 'fly', 1.6) === 1.6
     && effectiveAltitude('avian', 'run', 1.6) === 1.6)
-  check('floating keeps labelled hover',
-    effectiveAltitude('floating', 'idle', 0) >= 0.3)
+  check('floating keeps small labelled hover only',
+    effectiveAltitude('floating', 'idle', 1.6) >= 0.25
+    && effectiveAltitude('floating', 'idle', 1.6) <= 0.55
+    && effectiveAltitude('floating', 'walk', 1.6) <= 0.55
+    && effectiveAltitude('floating', 'play', 1.6) <= 0.55)
+  // Catalog altitude audit: every family x grounded state.
+  {
+    const grounded = ['idle', 'walk', 'feed', 'sleep', 'play', 'groom'] as const
+    const land = ['bipedal', 'quadrupedal', 'serpentine', 'insectoid',
+      'plant', 'multi-limbed', 'amorphous'] as const
+    check('land families ground-contact idle/walk/feed/sleep/play',
+      land.every((fam) => grounded.every(
+        (st) => effectiveAltitude(fam, st, 1.6) === 0)))
+    check('gengar/porygon reclassified grounded bipedal',
+      auditFor('gengar')?.family === 'bipedal'
+      && auditFor('porygon')?.family === 'bipedal')
+  }
   check('aquatic surface only while swimming',
     effectiveAltitude('aquatic', 'swim', 0.35) > 0
     && effectiveAltitude('aquatic', 'idle', 0.35) === 0)
@@ -784,6 +845,12 @@ console.log('motion telemetry (RSI Lane 1)')
     phone.distance > gy.distance)
   check('framing dims mirror model scale cap',
     renderedDims('onix', 7.5)[2] <= 7.5 * 1.8 + 0.01)
+  const onixF = framingFor('onix', 7.5, 'serpentine', 670 / 256)
+  check('framing onix not tiny (depth-capped sphere)',
+    onixF.distance < gy.distance, `dist=${onixF.distance.toFixed(1)}`)
+  const elecF = framingFor('electabuzz', 2.76, 'bipedal', 670 / 256)
+  check('framing electabuzz t-pose width capped', elecF.distance < 12.5,
+    `dist=${elecF.distance.toFixed(1)}`)
 }
 
 // --- parameter genome (RSI Lane 3) --------------------------------

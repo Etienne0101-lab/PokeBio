@@ -5584,17 +5584,18 @@
    ],
    "format": "glb",
    "interaction_capabilities": [
-    "hover",
-    "drift",
     "walk",
+    "run",
+    "jump",
+    "climb",
     "interact"
    ],
    "licence_class": "development_only_url_load",
    "locomotion": {
     "confidence": 0.9,
-    "family": "floating",
+    "family": "bipedal",
     "provenance": "curated_body_plan",
-    "secondary_family": "bipedal"
+    "secondary_family": "floating"
    },
    "meshes": 2,
    "model_url": "https://cdn.jsdelivr.net/gh/Pokemon-3D-api/assets@main/models/opt/regular/94.glb",
@@ -8151,13 +8152,16 @@
    ],
    "format": "glb",
    "interaction_capabilities": [
-    "hover",
-    "drift"
+    "walk",
+    "run",
+    "jump",
+    "climb",
+    "interact"
    ],
    "licence_class": "development_only_url_load",
    "locomotion": {
     "confidence": 0.6,
-    "family": "floating",
+    "family": "bipedal",
     "provenance": "curated_body_plan",
     "secondary_family": null
    },

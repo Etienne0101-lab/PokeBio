@@ -60,9 +60,12 @@ export function framingFor(
   // margin keeps silhouette off the frame edges on phone aspect.
   // Bind-pose wingspan inflates width (Pidgeotto 2.2x height) while
   // idle wings fold; cap effective width so avians aren't framed tiny.
-  const wEff = Math.min(w, h * 1.7)
-  const radius = 0.5 * Math.hypot(wEff, h, d) * factor
-    + locomotionRadius(displayH) * 0.75 // full circle + tail sweep, near pass must not fill frame
+  const wEff = Math.min(w, h * 1.35) // T-pose arm span must not shrink/flatten framing
+  // Long serpentine bodies (Onix depth 5.9x height) coil in place;
+  // full-depth bounding sphere framed it tiny (2026-12-20 QA).
+  const dEff = Math.min(d, Math.max(h, w) * 2.4)
+  const radius = 0.5 * Math.hypot(wEff, h, dEff) * factor
+    + Math.min(locomotionRadius(displayH), h * 0.8) * 0.75 // circle + tail sweep
   const vFov = (fovDeg * Math.PI) / 180
   const hFov = 2 * Math.atan(Math.tan(vFov / 2) * Math.max(0.3, aspect))
   const fit = radius / Math.sin(Math.min(vFov, hFov) / 2)

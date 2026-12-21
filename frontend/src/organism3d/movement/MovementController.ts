@@ -110,7 +110,7 @@ export class MovementController {
       if (this.isAirborne) anim = this.flightMode === 'landing' ? 'fly' : 'fly'
       else if (this.flightMode === 'perched') anim = 'perch'
     } else if (fam === 'floating') {
-      targetAltitude = 1.6 + Math.sin(this.gaitPhase * 0.5) * 0.25
+      targetAltitude = 0.42 + Math.sin(this.gaitPhase * 0.5) * 0.08 // small labelled hover
       if (!wantsMove && intent !== 'sleep') anim = 'idle'
     } else if (fam === 'aquatic') {
       const inWater = waterY > -Infinity && groundY < waterY

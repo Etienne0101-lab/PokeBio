@@ -46,7 +46,7 @@ LOCOMOTION_FAMILIES = (
 # ---------------------------------------------------------------------------
 
 _PRIMARY: dict[str, tuple[int, ...]] = {
-    "bipedal": (4, 5, 6, 7, 8, 9, 25, 26, 27, 28, 31, 34, 35, 36, 39, 40,
+    "bipedal": (4, 5, 6, 7, 8, 9, 25, 26, 27, 28, 31, 34, 35, 36, 39, 40, 94, 137,
                 54, 55, 56, 57, 61, 62, 63, 64, 65, 66, 67, 68, 76, 80,
                 96, 97, 104, 105, 106, 107, 108, 112, 113, 115, 122, 124,
                 125, 126, 141, 143, 149, 150),
@@ -57,7 +57,7 @@ _PRIMARY: dict[str, tuple[int, ...]] = {
     "aquatic": (60, 86, 87, 90, 91, 116, 117, 118, 119, 129, 130, 131),
     "insectoid": (10, 11, 12, 13, 14, 15, 46, 47, 48, 49, 123, 127),
     "plant": (43, 44, 45, 69, 70, 71, 102, 103, 114),
-    "floating": (74, 81, 82, 92, 93, 94, 109, 110, 137, 151),
+    "floating": (74, 81, 82, 92, 93, 109, 110, 151),  # gengar/porygon: legged, grounded (2026-12-20)
     "multilimbed": (72, 73, 75, 98, 99, 120, 121, 138, 139, 140),
     "amorphous": (88, 89, 100, 101, 132),
 }
@@ -69,7 +69,7 @@ _SECONDARY: dict[int, str] = {
     46: "plant", 47: "plant", 54: "aquatic", 55: "aquatic",
     61: "aquatic", 62: "aquatic", 63: "floating", 68: "multilimbed",
     72: "aquatic", 73: "aquatic", 74: "multilimbed", 75: "quadrupedal",
-    79: "aquatic", 80: "aquatic", 94: "bipedal",
+    79: "aquatic", 80: "aquatic", 94: "floating",
     98: "aquatic", 99: "aquatic", 102: "floating", 103: "bipedal",
     114: "multilimbed", 120: "aquatic", 121: "aquatic",
     123: "bipedal", 127: "bipedal", 130: "serpentine",

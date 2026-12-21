@@ -112,7 +112,7 @@ function Controls({ autoRotate, species, displayH, family }: {
     controls.minDistance = f.minDistance
     controls.maxDistance = f.maxDistance
     controls.target.set(0, f.targetY, 0)
-    const dir = { x: 0.55, y: 0.34, z: 0.76 }
+    const dir = { x: 0.55, y: 0.24, z: 0.76 } // lower elevation: wide T-pose models read top-down at 0.34
     const len = Math.hypot(dir.x, dir.y, dir.z)
     camera.position.set(
       (dir.x / len) * f.distance,
@@ -156,7 +156,9 @@ function Rig({ drive, action, family, speed, biome, species, displayH }: {
     drive.velocity = action === 'run' ? 4.5 : moving ? 1.8 : 0
     drive.semanticState = action
     drive.flightHeight =
-      family === 'avian' || family === 'floating' || action === 'fly'
+      family === 'floating'
+        ? 0.42 + Math.sin(t * 1.4) * 0.07 // small labelled hover only
+        : family === 'avian' || action === 'fly'
         ? 1.6 + Math.sin(t * 1.4) * 0.25
         : family === 'aquatic' || action === 'swim'
           ? 0.35 + Math.sin(t * 1.8) * 0.12

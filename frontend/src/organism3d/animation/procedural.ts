@@ -64,6 +64,9 @@ interface BoneRef {
    *  was pure twist and Squirtle barely walked (2026-12-20). */
   sagAxis: THREE.Vector3
   latAxis: THREE.Vector3
+  /** Axis rotating the tip downward (T-pose arm droop). */
+  droopAxis: THREE.Vector3
+  tPoseArm?: boolean
 }
 
 export type ArmRole = 'upper' | 'forearm' | 'hand' | 'finger'
@@ -116,9 +119,14 @@ export function serpentineWave(
   t: number, segmentIndex: number, totalSegments: number,
   moving: boolean, amp: number, vigor = 1,
 ): number {
-  const hz = (moving ? 1.15 : 0.45) * vigor
+  const hz = (moving ? 1.35 : 0.5) * vigor
   const perSeg = Math.min(0.14, 1.1 / Math.max(4, totalSegments)) * amp
-  return Math.sin(t * Math.PI * 2 * hz - segmentIndex * 0.55) * perSeg
+  // Travelling wave, head leads (phase lag grows toward tail);
+  // envelope tapers head/tail tips so the coil flows instead of
+  // kinking rigidly at the ends (Onix, 2026-12-20).
+  const frac = totalSegments > 1 ? segmentIndex / (totalSegments - 1) : 0
+  const envelope = 0.55 + 0.45 * Math.sin(Math.PI * Math.min(1, Math.max(0, frac)))
+  return Math.sin(t * Math.PI * 2 * hz - segmentIndex * 0.55) * perSeg * envelope
 }
 
 /** Local axis whose positive rotation moves the child tip toward the
@@ -299,7 +307,16 @@ export function effectiveAltitude(
   family: LocomotionFamily, state: SemanticState, requested: number,
 ): number {
   const req = Math.max(0, requested)
-  if (family === 'floating') return Math.max(0.3, Math.min(req, 2.2))
+  // True floaters (gastly/haunter/magnemite class) keep a SMALL
+  // labelled hover only — never the 1.6m flight height the viewer
+  // requests, which read as hovering statues (2026-12-20 Gengar/
+  // Haunter screenshots). Legged species are not floating family.
+  if (family === 'floating') {
+    if (state === 'sleep' || state === 'feed' || state === 'drink'
+      || state === 'groom' || state === 'recover') return 0.28
+    if (state === 'play' || state === 'display' || state === 'greet') return 0.5
+    return 0.38
+  }
   if (family === 'avian') return AIRBORNE_STATES.has(state) ? req : 0
   if (family === 'aquatic') return SWIM_STATES.has(state) ? Math.min(req, 0.6) : 0
   return state === 'jump' || state === 'escape' ? Math.min(req, 1.2) : 0
@@ -322,6 +339,54 @@ export const FAMILY_MOVEMENT: Record<LocomotionFamily, string[]> = {
 
 // ---------------------------------------------------------------------------
 
+/** T-pose detection: upper-arm rest direction lateral + horizontal
+ *  (arms authored spread). Rigged T-poses get a droop toward the
+ *  body; static T-pose meshes (Electabuzz: no skeleton at all) get
+ *  amplified whole-body organic motion instead. */
+export function isTPoseArmDir(dir: [number, number, number]): boolean {
+  const len = Math.hypot(dir[0], dir[1], dir[2]) || 1
+  return Math.abs(dir[0] / len) > 0.68 && Math.abs(dir[1] / len) < 0.5
+}
+
+export interface WholeBodyOrganic {
+  bobY: number; pitch: number; roll: number; yaw: number; squash: number
+}
+
+/** Organic whole-body motion for static / boneless models: weight
+ *  shift, breathing, stride bounce with alternating roll+yaw so a
+ *  T-posed mesh still walks organically instead of gliding rigid.
+ *  Pure + selftested for non-trivial variance in every state. */
+export function wholeBodyOrganic(
+  state: SemanticState, t: number, moving: boolean, vigor = 1,
+  playfulness = 0.5,
+): WholeBodyOrganic {
+  const gaitHz = (state === 'run' || state === 'escape' ? 2.6 : 1.7) * vigor
+  const gait = t * Math.PI * 2 * gaitHz
+  if (moving) {
+    return {
+      bobY: Math.abs(Math.sin(gait)) * 0.11 * vigor,
+      pitch: Math.sin(gait * 2) * 0.045 - (state === 'run' ? 0.12 : 0.04),
+      roll: Math.sin(gait) * 0.11,
+      yaw: Math.sin(gait) * 0.09,
+      squash: 1 + Math.sin(gait * 2) * 0.03,
+    }
+  }
+  if (state === 'sleep') {
+    return { bobY: Math.sin(t * 0.9) * 0.015, pitch: 0.14, roll: 0.01,
+      yaw: 0, squash: 1 + Math.sin(t * 0.9) * 0.03 }
+  }
+  // Idle/feed/play: breathing + slow weight shift + scanning yaw.
+  const play = state === 'play' ? 0.5 + playfulness : 1
+  return {
+    bobY: Math.sin(t * 1.6 * vigor) * 0.035 * play
+      + (state === 'play' ? Math.abs(Math.sin(t * 3)) * 0.08 : 0),
+    pitch: Math.sin(t * 0.9) * 0.045,
+    roll: Math.sin(t * 0.62 + 1.3) * 0.055 * play,
+    yaw: Math.sin(t * 0.45) * 0.09,
+    squash: 1 + Math.sin(t * 1.6 * vigor) * 0.03,
+  }
+}
+
 export class ProceduralAnimator {
   private body: THREE.Group
   private family: LocomotionFamily
@@ -342,6 +407,10 @@ export class ProceduralAnimator {
   private fold = 0.88
   /** How wings were found: named bones, structural pair, or none. */
   readonly wingSource: 'named' | 'structural' | 'none'
+  /** No skeleton at all (Electabuzz class): whole-body organic only. */
+  readonly staticModel: boolean
+  /** Upper arms authored spread (T-pose), rigged or static. */
+  readonly tPose: boolean
 
   constructor(body: THREE.Group, modelRoot: THREE.Object3D,
               family: LocomotionFamily, secondary?: LocomotionFamily,
@@ -370,6 +439,7 @@ export class ProceduralAnimator {
         restQuat: bone.quaternion.clone(),
         sagAxis: new THREE.Vector3(1, 0, 0),
         latAxis: new THREE.Vector3(0, 0, 1),
+        droopAxis: new THREE.Vector3(0, 0, 1),
       }
       {
         const childBone = bone.children.find(
@@ -379,6 +449,12 @@ export class ProceduralAnimator {
         const restWorld = bone.getWorldQuaternion(new THREE.Quaternion())
         ref.sagAxis = swingAxisFor(childDir, new THREE.Vector3(0, 0, 1), restWorld)
         ref.latAxis = swingAxisFor(childDir, new THREE.Vector3(1, 0, 0), restWorld)
+        ref.droopAxis = swingAxisFor(childDir, new THREE.Vector3(0, -1, 0), restWorld)
+        if (childBone) {
+          const cw = childBone.getWorldPosition(new THREE.Vector3())
+          const dir = cw.sub(wp)
+          ref.tPoseArm = isTPoseArmDir([dir.x, dir.y, dir.z])
+        }
       }
       const ancestors: string[] = []
       for (let n = bone.parent; n; n = n.parent) ancestors.push(n.name || '')
@@ -490,6 +566,39 @@ export class ProceduralAnimator {
         this.chain = this.chain.filter((r) => !wingSet.has(r.bone))
       }
     }
+    // Structural spine chain: serpentine/aquatic rigs with unnamed
+    // segment bones (Onix: Bone001..Bone017, zero name matches, so
+    // the coil was rigid). Longest parent->child bone path is the
+    // segment chain; head-led travelling wave drives it.
+    if ((family === 'serpentine' || family === 'aquatic'
+      || secondary === 'serpentine' || secondary === 'aquatic')
+      && this.chain.length < 4 && all.length >= 4) {
+      const byBone = new Map(all.map((r) => [r.bone, r]))
+      const longestFrom = (ref: BoneRef): BoneRef[] => {
+        let best: BoneRef[] = [ref]
+        for (const c of ref.bone.children) {
+          const child = byBone.get(c as THREE.Bone)
+          if (!child) continue
+          const path = [ref, ...longestFrom(child)]
+          if (path.length > best.length) best = path
+        }
+        return best
+      }
+      let best: BoneRef[] = []
+      for (const ref of all) {
+        const path = longestFrom(ref)
+        if (path.length > best.length) best = path
+      }
+      if (best.length >= 4) {
+        this.chain = best
+        const chainSet = new Set(best.map((r) => r.bone))
+        this.tails = this.tails.filter((r) => !chainSet.has(r.bone))
+      }
+    }
+    this.staticModel = all.length === 0
+    this.tPose = this.staticModel
+      ? family === 'bipedal'
+      : this.arms.some((a) => a.armRole === 'upper' && a.tPoseArm)
     this.wingSource = this.wings.length
       ? (all.some((r) => WING_RE.test(r.bone.name || '')
           || ((family === 'avian' || secondary === 'avian')
@@ -518,8 +627,11 @@ export class ProceduralAnimator {
 
   /** Axis-correct swing: sagittal (forward/back) + lateral angles
    *  about the bone's own computed axes, composed on the rest pose. */
-  private setBoneAxis(ref: BoneRef, sagittal: number, lateral = 0): void {
+  private setBoneAxis(ref: BoneRef, sagittal: number, lateral = 0,
+                      droop = 0): void {
     const q = ref.restQuat.clone()
+    if (droop) q.multiply(new THREE.Quaternion()
+      .setFromAxisAngle(ref.droopAxis, droop))
     if (sagittal) q.multiply(new THREE.Quaternion()
       .setFromAxisAngle(ref.sagAxis, sagittal))
     if (lateral) q.multiply(new THREE.Quaternion()
@@ -627,6 +739,16 @@ export class ProceduralAnimator {
         squash = 1 + Math.sin(t * (moving ? 3.4 : 1.8) * vigor) * (moving ? 0.14 : 0.07)
         if (moving) bobY += Math.abs(Math.sin(gait)) * 0.05
         break
+    }
+
+    // Static / boneless (or limbless) models: amplified organic
+    // whole-body motion so a T-posed mesh breathes, shifts weight
+    // and stride-bounces instead of gliding rigid (Electabuzz).
+    if (this.staticModel || (!this.legs.length && !this.arms.length
+      && !this.chain.length && !this.wings.length)) {
+      const org = wholeBodyOrganic(p.state, t, moving, vigor, p.playfulness)
+      bobY = org.bobY; pitch = org.pitch; roll = org.roll
+      yawSway = org.yaw; squash = org.squash
     }
 
     // -- semantic-state overlays ---------------------------------------
@@ -768,7 +890,12 @@ export class ProceduralAnimator {
         } else if (p.state === 'sleep') {
           swing = 0.18 * amp
         }
-        this.setBoneAxis(arm, swing, (arm.side || 1) * 0.04 * amp)
+        // T-pose droop: spread upper arms lower toward the body
+        // (less in display/play where spread reads as expression).
+        const droop = arm.tPoseArm && arm.armRole === 'upper'
+          ? (p.state === 'display' || p.state === 'play' ? 0.18 : 0.55) * amp
+          : 0
+        this.setBoneAxis(arm, swing, (arm.side || 1) * 0.04 * amp, droop)
       }
     }
 
