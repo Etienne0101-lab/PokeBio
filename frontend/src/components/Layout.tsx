@@ -12,7 +12,7 @@ const NAV = [
   ['/worldforge', 'WorldForge Studio'], ['/autopoiesis', 'Autopoiesis Studio'],
   ['/evolution', 'Evolution Lab'], ['/genetics', 'Genetics Lab'],
   ['/population', 'Population Lab'], ['/personality', 'Personality Lab'],
-  ['/observatory', 'Communication Observatory'], ['/workshop', 'AI 3D Workshop'], ['/living-forest', 'Living Forest (HLEE)'], ['/pai', 'PAI Control Center'], ['/moveforge', 'MoveForge'], ['/living-world', 'Living World (LWEE)'],
+  ['/observatory', 'Communication Observatory'], ['/workshop', 'AI 3D Workshop'], ['/living-forest', 'Living Forest (HLEE)'], ['/pai', 'PAI Control Center'], ['/moveforge', 'MoveForge'], ['/living-world', 'Living World (LWEE)'], ['/adoption', 'Adoption & Sanctuary (PASN)'],
 ]
 
 /** Stamp of the JS bundle actually loaded (hashed filename), so a

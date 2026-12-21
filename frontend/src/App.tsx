@@ -26,6 +26,7 @@ import LivingForest from './pages/LivingForest'
 import PaiControlCenter from './pages/PaiControlCenter'
 import MoveForge from './pages/MoveForge'
 import LivingWorld from './pages/LivingWorld'
+import Adoption from './pages/Adoption'
 
 export default function App() {
   return (
@@ -58,6 +59,7 @@ export default function App() {
           <Route path="/pai" element={<PaiControlCenter />} />
           <Route path="/moveforge" element={<MoveForge />} />
           <Route path="/living-world" element={<LivingWorld />} />
+          <Route path="/adoption" element={<Adoption />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>
