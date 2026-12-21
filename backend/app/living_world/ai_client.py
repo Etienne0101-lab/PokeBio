@@ -81,7 +81,11 @@ def propose(context: dict, complex_: bool = False) -> dict:
             return out
         except urllib.error.HTTPError as e:  # never surface key/body
             last_code = e.code
-            if e.code != 404:
+            # 404 = model unavailable for this key; 429/5xx = transient
+            # provider overload (common on preview models). Both fall
+            # through to the next model in the chain; auth/client
+            # errors (400/401/403) stop immediately.
+            if e.code not in (404, 429, 500, 502, 503, 504):
                 break
         except Exception:
             break

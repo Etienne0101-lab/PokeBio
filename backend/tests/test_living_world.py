@@ -61,6 +61,34 @@ def test_ai_disabled_and_status(tmp_path, monkeypatch):
     assert s.status()["ai"]["configured"] is False
 
 
+def test_ai_transient_503_falls_through_model_chain(monkeypatch):
+    import io
+    import json as _json
+    import urllib.error
+
+    monkeypatch.setenv("GAME_ENGINE_API", "test-key-not-real")
+    ai_client._CACHE.clear()
+    calls = []
+
+    def fake_urlopen(req, timeout=30):
+        calls.append(_json.loads(req.data)["model"])
+        if len(calls) == 1:
+            raise urllib.error.HTTPError(
+                req.full_url, 503, "overloaded", None, io.BytesIO(b""))
+        body = _json.dumps({"choices": [{"message": {"content":
+            _json.dumps({"tone": "gentle",
+                         "suggested_action": "observe",
+                         "rationale": "calm approach"})}}]}).encode()
+        return io.BytesIO(body)
+
+    monkeypatch.setattr(ai_client.urllib.request, "urlopen", fake_urlopen)
+    out = ai_client.propose({"species": "pikachu", "action": "greet"})
+    assert out["source"] == "gemini"
+    assert out["proposal"]["suggested_action"] == "observe"
+    assert len(calls) == 2  # 503 on first model, success on next
+    ai_client._CACHE.clear()
+
+
 def test_all_actions_and_habitat_and_initiative(tmp_path):
     s = store(tmp_path)
     for action in ACTIONS:
