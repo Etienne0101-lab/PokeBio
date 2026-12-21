@@ -123,6 +123,11 @@ _HLEE_SECRET_PRESENT = _secret_is_present(
     "HLEE_API", "POKEBIO_HLEE_SECRET_PRESENT")
 if _HLEE_SECRET_PRESENT:
     SECRETS.append(modal.Secret.from_name("HLEE_API"))
+# GAME_ENGINE_API (LWEE Gemini assistant): same per-secret pattern.
+_GAME_ENGINE_SECRET_PRESENT = _secret_is_present(
+    "GAME_ENGINE_API", "POKEBIO_GAME_ENGINE_SECRET_PRESENT")
+if _GAME_ENGINE_SECRET_PRESENT:
+    SECRETS.append(modal.Secret.from_name("GAME_ENGINE_API"))
 
 RUNTIME_ENV = {
     "PYTHONPATH": BACKEND_DIR,
@@ -151,6 +156,8 @@ RUNTIME_ENV = {
     "CLOUDFLARE_MODEL": "@cf/meta/llama-3.1-8b-instruct-fp8-fast",
     "POKEBIO_BACKEND_SECRET_PRESENT": "1" if _SECRET_PRESENT else "0",
     "POKEBIO_HLEE_SECRET_PRESENT": "1" if _HLEE_SECRET_PRESENT else "0",
+    "POKEBIO_GAME_ENGINE_SECRET_PRESENT": (
+        "1" if _GAME_ENGINE_SECRET_PRESENT else "0"),
     "POKEBIO_AUTOMATION_TIMEZONE": os.environ.get(
         "POKEBIO_AUTOMATION_TIMEZONE", "America/New_York"),
     "POKEBIO_AUTOMATION_STEPS": os.environ.get(
