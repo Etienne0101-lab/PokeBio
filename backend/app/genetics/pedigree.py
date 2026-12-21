@@ -190,30 +190,48 @@ class PedigreeStore:
         return found
 
     def kinship(self, a: str, b: str) -> float:
-        """Kinship coefficient phi(a, b) by Wright's path method.
+        """Kinship coefficient phi(a, b), tabular recursion.
 
-        Sum over common ancestors c of (1/2)^(len+1) per path
-        a -> c -> b, where a path may not pass through another common
-        ancestor. Inbreeding coefficients are 0 in M2 (not tracked).
-        """
+        phi(x, y) = (phi(parent1(x), y) + phi(parent2(x), y)) / 2
+        expanding the younger individual; founders unrelated,
+        phi(x, x) = 0.5 (inbreeding not tracked, as before).
+        Mathematically equivalent to Wright's path method but
+        memoised: the path enumeration was exponential in a deep,
+        inbred pedigree (167 IBD calls = 149s at pop 7,031,
+        freezing automation). Depth-capped at 24 generations;
+        contributions beyond that are < (1/2)^24."""
         if a == b:
             return 0.5
         if a not in self.records or b not in self.records:
             return 0.0
-        anc_a = self._ancestors_with_distance(a)
-        anc_b = self._ancestors_with_distance(b)
-        common = set(anc_a) & set(anc_b)
-        if not common:
-            return 0.0
-        total = 0.0
-        for c in common:
-            others = common - {c}
-            up = self._paths(a, c, others)
-            down = self._paths_down(c, b, others)
-            for lu in up:
-                for ld in down:
-                    total += 0.5 ** (lu + ld + 1)
-        return round(total, 4)
+        memo: dict[tuple[str, str], float] = {}
+
+        def gen(oid: str) -> int:
+            rec = self.records.get(oid)
+            return int(getattr(rec, "generation", 0) or 0) if rec else 0
+
+        def phi(x: str, y: str, depth: int) -> float:
+            if x == y:
+                return 0.5
+            if depth > 24 or x not in self.records \
+                    or y not in self.records:
+                return 0.0
+            key = (x, y) if x < y else (y, x)
+            if key in memo:
+                return memo[key]
+            # Expand the younger (higher generation); tie: expand x.
+            if gen(y) > gen(x):
+                x, y = y, x
+            parents = self.parents_of(x)
+            if not parents:
+                memo[key] = 0.0
+                return 0.0
+            total = sum(phi(p, y, depth + 1) for p in parents)
+            value = total / (2.0 if len(parents) > 1 else 2.0)
+            memo[key] = value
+            return value
+
+        return round(phi(a, b, 0), 4)
 
     def ibd(self, a: str, b: str) -> float:
         """IBD fraction between two organisms = coancestry, twice
@@ -338,9 +356,14 @@ class PedigreeStore:
             os.unlink(path)
 
     def stats(self) -> dict[str, Any]:
-        ts = self.to_tree_sequence()
-        return {"organisms": len(self.records),
-                "births_recorded": len(self.records),
+        base = {"organisms": len(self.records),
+                "births_recorded": len(self.records)}
+        try:
+            ts = self.to_tree_sequence()
+        except Exception as exc:  # tskit time-ordering on restored
+            # pedigrees must not break dynamics persistence.
+            return {**base, "tskit_error": str(exc)[:200]}
+        return {**base,
                 "tskit_individuals": ts.num_individuals,
                 "tskit_nodes": ts.num_nodes,
                 "tskit_edges": ts.num_edges,

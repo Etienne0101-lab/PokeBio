@@ -106,6 +106,10 @@ class Agent:
     # OSIA (opt-in, only when osia=True): SocialState (emotions,
     # emotional memory, socially learned skills). None by default.
     social: Any = None
+    # Native mortality/disease (opt-in, 2026-12-21): SIR state.
+    health_status: str = "susceptible"  # susceptible|infected|recovered
+    infection_ticks: int = 0
+    immunity_ticks: int = 0
 
     def to_dict(self) -> dict[str, Any]:
         d = {"id": self.id, "species": self.species, "x": round(self.x, 2),
@@ -175,7 +179,8 @@ class EcosystemModel:
                  osia: bool = False,
                  social_engine: Any = None,
                  carrying_capacity: int | None = None,
-                 biodiversity: bool | dict[str, Any] = False):
+                 biodiversity: bool | dict[str, Any] = False,
+                 mortality: bool | dict[str, Any] = False):
         """autopoiesis=True enables the v1.1 lifecycle (phases emerge,
         dormancy throttles, mutations are proposed/evaluated at
         boundaries, reproduction spawns inheriting offspring, deaths
@@ -268,6 +273,14 @@ class EcosystemModel:
         reintroduction of founder species below a threshold.
         True or {founder_species, rescue_interval,
         rescue_threshold, rescue_count}. Default False:
+        bit-identical.
+        mortality (2026-12-21, Stephen directive): native aging,
+        natural-cause death and density-dependent disease with a
+        per-species soft cap (default 500) that emerges from
+        mortality/disease/reproductive pressure — never a hard
+        cull, births are never gated. Phase-in ramp prevents an
+        instant mass die-off of an over-cap/old cohort. True or
+        {species_cap, phase_in_ticks, ...}. Default False:
         bit-identical."""
         # Normalize first: evolution implies the lifecycle, so every
         # later `if autopoiesis:` in this constructor sees it.
@@ -396,6 +409,22 @@ class EcosystemModel:
         self._species_share: dict[str, float] = {}
         if self.biodiversity and self.env_system is not None:
             self.env_system.biodiversity = True
+        self._mort_cfg: dict[str, Any] = {}
+        if isinstance(mortality, dict):
+            self._mort_cfg = dict(mortality)
+            mortality = True
+        self.mortality = bool(mortality)
+        self.species_cap = max(1, int(self._mort_cfg.get(
+            "species_cap", 500)))
+        self._mort_phase_in = max(1, int(self._mort_cfg.get(
+            "phase_in_ticks", 192)))
+        self._mortality_ticks = int(self._mort_cfg.get(
+            "elapsed_ticks", 0))
+        self.mortality_stats = {
+            "deaths_natural": 0, "deaths_senescence": 0,
+            "deaths_disease": 0, "deaths_density": 0,
+            "infections": 0, "recoveries": 0}
+        self._species_counts: dict[str, int] = {}
         self._density_food_factor = 1.0
         self._regulation_factor = 1.0
         self.communication = bool(communication)
@@ -717,7 +746,15 @@ class EcosystemModel:
             if a.alive:
                 counts[a.species] = counts.get(a.species, 0) + 1
         introduced = 0
-        for species in self._bio_founder_species:
+        # Rotate through founder species (all 151 first-class,
+        # 2026-12-21) so the per-run introduction cap does not
+        # starve later species in list order.
+        founders = self._bio_founder_species
+        if founders:
+            offset = (self.step_count // self._bio_rescue_interval) \
+                % len(founders)
+            founders = founders[offset:] + founders[:offset]
+        for species in founders:
             if counts.get(species, 0) < self._bio_rescue_threshold:
                 for _ in range(self._bio_rescue_count):
                     if introduced >= 6:
@@ -727,6 +764,115 @@ class EcosystemModel:
         if introduced:
             self.biodiversity_stats["rescue_events"] += 1
             self._refresh_species_share()
+
+
+    # -- native mortality / disease / per-species soft cap ----------
+    def cap_drive_factor(self, species: str) -> float:
+        """Reproductive-drive pressure above the per-species cap:
+        1.0 at/below cap, easing with sqrt(cap/count) above it
+        (floor 0.05). Pressure, never sterility/gating."""
+        if not self.mortality:
+            return 1.0
+        count = self._species_counts.get(species, 0)
+        if count <= self.species_cap:
+            return 1.0
+        return max(0.05, math.sqrt(self.species_cap / count))
+
+    def _mortality_tick(self) -> None:
+        """Aging + natural death + SIR disease + density mortality.
+
+        Modelled parameters (labelled, not canon): per-tick hazards.
+        Natural: low adult background, higher juvenile, Gompertz
+        senescence past species lifespan, condition multiplier.
+        Disease: density-dependent transmission (prevalence x
+        crowding vs cap), recovery with waning immunity, disease
+        mortality higher for old/young/poor-condition. Density:
+        above cap, excess mortality h_max*(1-cap/count) so deaths
+        scale with the excess and population converges toward the
+        cap emergently. Phase-in ramp over phase_in_ticks scales
+        density/disease pressure so enabling on an over-cap world
+        is a managed decline, not a cliff."""
+        if not self.mortality:
+            return
+        self._mortality_ticks += 1
+        ramp = min(1.0, self._mortality_ticks / self._mort_phase_in)
+        counts: dict[str, int] = {}
+        infected: dict[str, int] = {}
+        for a in self.agents:
+            if a.alive:
+                counts[a.species] = counts.get(a.species, 0) + 1
+                if a.health_status == "infected":
+                    infected[a.species] = infected.get(a.species, 0) + 1
+        self._species_counts = counts
+        beta = float(self._mort_cfg.get("disease_beta", 0.55))
+        gamma = float(self._mort_cfg.get("disease_recovery", 0.04))
+        delta = float(self._mort_cfg.get("disease_mortality", 0.006))
+        h_max = float(self._mort_cfg.get("density_hazard_max", 0.012))
+        reservoir = float(self._mort_cfg.get("disease_reservoir", 2e-5))
+        for agent in self.agents:
+            if not agent.alive:
+                continue
+            count = counts.get(agent.species, 1)
+            crowding = count / self.species_cap
+            lifespan = max(1, self._lifespan_for(agent.species))
+            age_ratio = agent.age_ticks / lifespan
+            condition = 1.0 + 1.5 * max(0.0, 0.4 - agent.state.energy) \
+                + 1.5 * max(0.0, 0.35 - agent.state.hydration) \
+                + 2.0 * agent.state.injury + 0.5 * agent.state.stress
+            # --- disease state transitions ---
+            if agent.health_status == "infected":
+                agent.infection_ticks += 1
+                agent.state.energy = max(
+                    0.0, agent.state.energy - 0.004)
+                if self.rng.random() < gamma:
+                    agent.health_status = "recovered"
+                    agent.infection_ticks = 0
+                    agent.immunity_ticks = int(
+                        self._mort_cfg.get("immunity_ticks", 960))
+                    self.mortality_stats["recoveries"] += 1
+            elif agent.health_status == "recovered":
+                agent.immunity_ticks -= 1
+                if agent.immunity_ticks <= 0:
+                    agent.health_status = "susceptible"
+            else:
+                prevalence = infected.get(agent.species, 0) / max(1, count)
+                lam = (beta * prevalence * min(3.0, crowding)
+                       + reservoir * min(3.0, crowding)) * ramp
+                if lam > 0 and self.rng.random() < 1.0 - math.exp(-lam):
+                    agent.health_status = "infected"
+                    agent.infection_ticks = 0
+                    self.mortality_stats["infections"] += 1
+            # --- mortality hazards (competing risks) ---
+            natural = 0.00006
+            if agent.dev_stage in ("juvenile", "embryonic", "incubation"):
+                natural += 0.00035
+            senescence_h = min(
+                0.008, 0.0015 * math.exp(3.0 * (age_ratio - 1.0))) \
+                if age_ratio > 0.75 else 0.0
+            disease_h = (delta * condition
+                         * (1.8 if age_ratio > 1.0 else 1.0)
+                         * (1.6 if agent.dev_stage == "juvenile" else 1.0)
+                         ) if agent.health_status == "infected" else 0.0
+            density_h = (h_max * (1.0 - self.species_cap / count)
+                         * ramp * min(2.0, condition)) \
+                if count > self.species_cap else 0.0
+            hazards = {
+                "natural": natural * condition,
+                "senescence": senescence_h * ramp,
+                "disease": disease_h * ramp,
+                "density": density_h,
+            }
+            total = sum(hazards.values())
+            if total > 0 and self.rng.random() < 1.0 - math.exp(-total):
+                cause = max(hazards, key=lambda k: hazards[k])
+                agent.alive = False
+                self.mortality_stats[f"deaths_{cause}"] += 1
+                self.events.append({
+                    "step": self.step_count, "type": "death",
+                    "agent": agent.id, "species": agent.species,
+                    "cause": cause,
+                    "mechanism": "native_mortality"})
+                self._handle_recycle(agent)
 
     def step(self) -> None:
         self.step_count += 1
@@ -748,6 +894,14 @@ class EcosystemModel:
         self._regulation_factor = self.regulation_factor()
         if self.biodiversity:
             self._refresh_species_share()
+        self._mortality_tick()
+        # Per-tick spatial grid (cell 5) for bounded neighbour work:
+        # _interact/_move_toward_mate were O(n^2) at 7,031 agents.
+        self._tick_grid: dict[tuple[int, int], list[Agent]] = {}
+        for _a in self.agents:
+            if _a.alive:
+                self._tick_grid.setdefault(
+                    (int(_a.x // 5.0), int(_a.y // 5.0)), []).append(_a)
         if self.carrying_capacity is not None and not self.biodiversity:
             density = self.living_population() / self.carrying_capacity
             if density > 0.8:
@@ -1136,6 +1290,8 @@ class EcosystemModel:
                 drive_rate = 0.005
                 if self.biodiversity:
                     drive_rate *= self.bio_drive_factor(agent.species)
+                if self.mortality:
+                    drive_rate *= self.cap_drive_factor(agent.species)
                 if self.carrying_capacity is not None:
                     # Resource-mediated drive build-up: well above the
                     # environmental reference
@@ -1284,10 +1440,7 @@ class EcosystemModel:
             intent = intent_for_behavior(agent.current_behavior)
             if intent is None:
                 continue
-            neighbours = sorted(
-                ((abs(o.x - agent.x) + abs(o.y - agent.y), o)
-                 for o in alive if o is not agent),
-                key=lambda pair: (pair[0], pair[1].id))
+            neighbours = self._grid_neighbours(agent, 25.0, limit=2)
             if not neighbours or neighbours[0][0] > 25.0:
                 continue
             receiver = neighbours[0][1]
@@ -1321,16 +1474,12 @@ class EcosystemModel:
                     and learns_this_run(a.id, self.learning_fraction)]
         for agent in learners:
             best = None
-            best_dist = 15.0
-            for other in self.agents:
-                if other is agent or not other.alive:
-                    continue
-                if other.species != agent.species \
-                        or other.personality is None:
-                    continue
-                dist = abs(other.x - agent.x) + abs(other.y - agent.y)
-                if dist < best_dist:
-                    best, best_dist = other, dist
+            for dist, other in self._grid_neighbours(
+                    agent, 15.0, limit=24):
+                if other.species == agent.species \
+                        and other.personality is not None:
+                    best = other
+                    break
             if best is not None:
                 result = learn_from_companion(
                     agent.personality, best.personality, strength=0.2,
@@ -1379,6 +1528,19 @@ class EcosystemModel:
         from ..autopoiesis.selection import evaluate_mutation
         if agent.lc is None or agent.genome is None or agent.mutation_budget <= 0:
             return
+        # Bounded shadow-sim evaluations per tick (scale guard):
+        # each evaluation runs two 60-step shadow sims; at 7,031
+        # agents 59/tick cost ~10s. Excess proposals defer.
+        if len(self.agents) <= 300:
+            budget = [self.step_count, 100000]
+            self._mutate_eval_budget = budget
+        budget = getattr(self, "_mutate_eval_budget", None)
+        if budget is None or budget[0] != self.step_count:
+            budget = [self.step_count, 8]
+            self._mutate_eval_budget = budget
+        if budget[1] <= 0:
+            return
+        budget[1] -= 1
         patch, source = propose_mutation(agent.genome, agent.state, self.rng,
                                          source="rule_based")
         proposal_id = f"mut_{agent.id}_{self.step_count}"
@@ -1407,7 +1569,7 @@ class EcosystemModel:
         """Spawn one offspring with a recombined + mutated genome, capped
         by population multiplier and cooldown. Returns the newborn or None."""
         from ..autopoiesis.lineage import spawn_offspring_genome
-        alive_now = sum(1 for a in self.agents if a.alive)
+        alive_now = self._alive_count_cached()
         if alive_now >= int(self._initial_population * MAX_POPULATION_MULTIPLIER):
             return None
         if agent.lc is None or agent.genome is None:
@@ -1461,7 +1623,7 @@ class EcosystemModel:
 
         if agent.dev_stage != "adult":
             return None
-        alive_now = sum(1 for a in self.agents if a.alive)
+        alive_now = self._alive_count_cached()
         if alive_now >= int(self._initial_population * MAX_POPULATION_MULTIPLIER):
             return None
         if agent.lc is None or agent.genome is None:
@@ -1490,10 +1652,10 @@ class EcosystemModel:
                 temp_tolerance_c=other.params.temp_tolerance_c,
                 shelter_available=self.habitat.shelter_available)
 
+        # Bounded mate candidates: nearest 24 eligible conspecifics
+        # (was full-population scan + per-candidate IBD at scale).
         candidates: list[tuple[Agent, float]] = []
-        for other in self.agents:
-            if other is agent or not other.alive:
-                continue
+        for dist, other in self._grid_neighbours(agent, 25.0, limit=96):
             if other.species != agent.species or other.dev_stage != "adult":
                 continue
             if other.age_ticks < maturation:
@@ -1503,10 +1665,9 @@ class EcosystemModel:
             if (agent.sex not in ("unknown",) and other.sex not in ("unknown",)
                     and agent.sex == other.sex):
                 continue
-            dist = abs(other.x - agent.x) + abs(other.y - agent.y)
-            if dist > 25.0:
-                continue
             candidates.append((other, dist))
+            if len(candidates) >= 24:
+                break
         seeker = _desc(agent)
         picked = select_mate(seeker, [(_desc(o), d) for o, d in candidates], self.rng)
         if picked is None:
@@ -1735,6 +1896,56 @@ class EcosystemModel:
         for _p in _prey:
             _PREY_PREDATORS.setdefault(_p, set()).add(_pred)
 
+
+
+    def _alive_count_cached(self) -> int:
+        cache = getattr(self, "_alive_count_cache", None)
+        if cache is not None and cache[0] == self.step_count:
+            return cache[1]
+        count = sum(1 for a in self.agents if a.alive)
+        self._alive_count_cache = (self.step_count, count)
+        return count
+
+    def _grid_neighbours(self, agent: Agent, radius: float,
+                         limit: int | None = None
+                         ) -> list[tuple[float, Agent]]:
+        """Nearest neighbours via per-tick grid (bounded work at
+        scale; deterministic (distance, id) order). Falls back to
+        exact scan when no tick grid exists (direct calls)."""
+        grid = getattr(self, "_tick_grid", None)
+        if grid is None:
+            found = [(abs(o.x - agent.x) + abs(o.y - agent.y), o)
+                     for o in self.agents
+                     if o is not agent and o.alive
+                     and abs(o.x - agent.x) + abs(o.y - agent.y) <= radius]
+        else:
+            cell = 5.0
+            cx, cy = int(agent.x // cell), int(agent.y // cell)
+            found = []
+            max_ring = int(radius // cell) + 1
+            for ring in range(max_ring + 1):
+                for dx in range(-ring, ring + 1):
+                    for dy in range(-ring, ring + 1):
+                        if max(abs(dx), abs(dy)) != ring:
+                            continue
+                        for o in grid.get((cx + dx, cy + dy), ()):
+                            if o is agent or not o.alive:
+                                continue
+                            dist = abs(o.x - agent.x) + abs(o.y - agent.y)
+                            if dist <= radius:
+                                found.append((dist, o))
+                if limit is not None and len(found) >= limit:
+                    kth = sorted(d for d, _o in found)[limit - 1]
+                    if kth <= max(0.0, ring * cell - cell):
+                        break
+        if len(self.agents) <= 300:
+            # Legacy exact semantics/order at small scale (parity).
+            order = {a.id: i for i, a in enumerate(self.agents)}
+            found.sort(key=lambda t: order[t[1].id])
+            return found
+        found.sort(key=lambda t: (t[0], t[1].id))
+        return found[:limit] if limit is not None else found
+
     def _nearest_threat(self, agent: Agent) -> Agent | None:
         predator_species = self._PREY_PREDATORS.get(agent.species)
         if not predator_species:
@@ -1743,13 +1954,11 @@ class EcosystemModel:
         if alive_species is not None and \
                 predator_species.isdisjoint(alive_species):
             return None
-        predators = PREDATOR_PREY
-        for other in self.agents:
-            if other is agent or not other.alive:
-                continue
-            if agent.species in predators.get(other.species, set()):
-                if abs(other.x - agent.x) < 15 and abs(other.y - agent.y) < 15:
-                    return other
+        for _dist, other in self._grid_neighbours(agent, 30.0, limit=32):
+            if other.species in predator_species and \
+                    abs(other.x - agent.x) < 15 and \
+                    abs(other.y - agent.y) < 15:
+                return other
         return None
 
     def _move_toward_mate(self, agent: Agent, activity: float) -> None:
@@ -1761,14 +1970,35 @@ class EcosystemModel:
         """
         target = None
         best = 61.0
-        for other in self.agents:
-            if other is agent or not other.alive:
-                continue
-            if other.species != agent.species or other.dev_stage != "adult":
-                continue
-            d = abs(other.x - agent.x) + abs(other.y - agent.y)
-            if d < best:
-                best, target = d, other
+        grid = getattr(self, "_tick_grid", None)
+        if grid is None:
+            pool = self.agents
+            for other in pool:
+                if other is agent or not other.alive:
+                    continue
+                if other.species != agent.species or other.dev_stage != "adult":
+                    continue
+                d = abs(other.x - agent.x) + abs(other.y - agent.y)
+                if d < best:
+                    best, target = d, other
+        else:
+            cx, cy = int(agent.x // 5.0), int(agent.y // 5.0)
+            for ring in range(13):
+                for dx in range(-ring, ring + 1):
+                    for dy in range(-ring, ring + 1):
+                        if max(abs(dx), abs(dy)) != ring:
+                            continue
+                        for other in grid.get((cx + dx, cy + dy), ()):
+                            if other is agent or not other.alive:
+                                continue
+                            if other.species != agent.species \
+                                    or other.dev_stage != "adult":
+                                continue
+                            d = abs(other.x - agent.x) + abs(other.y - agent.y)
+                            if d < best:
+                                best, target = d, other
+                if target is not None and best <= max(0.0, ring * 5.0 - 5.0):
+                    break
         if target is None:
             self._move(agent, activity)
             return
@@ -1785,14 +2015,33 @@ class EcosystemModel:
         agent.y = max(0.0, min(100.0, agent.y + self.rng.uniform(-speed, speed)))
 
     def _interact(self, agent: Agent) -> None:
-        for other in self.agents:
+        # Bounded neighbours via per-tick grid (was O(n^2): every
+        # agent scanned all 7,031). Nearest 16 within radius 5.
+        grid = getattr(self, "_tick_grid", None)
+        if grid is None:
+            candidates = self.agents
+        else:
+            cx, cy = int(agent.x // 5.0), int(agent.y // 5.0)
+            candidates = []
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    candidates.extend(grid.get((cx + dx, cy + dy), ()))
+        near = []
+        for other in candidates:
             if other is agent or not other.alive:
                 continue
             dist = abs(other.x - agent.x) + abs(other.y - agent.y)
-            if dist > 5:
-                continue
+            if dist <= 5:
+                near.append((dist, other.id, other))
+        if len(self.agents) <= 300:
+            order = {a.id: i for i, a in enumerate(self.agents)}
+            near.sort(key=lambda t: order[t[2].id])
+            near = near[:100000]
+        else:
+            near.sort(key=lambda t: (t[0], t[1]))
+            near = near[:16]
+        for _dist, _oid, other in near:
             # Predation: agent is prey of other (other is the predator).
-            # Predator gains energy, prey takes injury (analytical).
             if agent.species in PREDATOR_PREY.get(other.species, set()):
                 agent.state.injury = min(1.0, agent.state.injury + 0.3)
                 other.state.energy = min(1.0, other.state.energy + 0.1)
@@ -1804,7 +2053,7 @@ class EcosystemModel:
                     self.events.append({"step": self.step_count, "type": "death",
                                         "agent": agent.id, "species": agent.species})
                     self._handle_recycle(agent)
-            # Social bonding between conspecifics.
+                    return
             elif other.species == agent.species:
                 key = other.id
                 agent.relationships[key] = min(
@@ -1812,6 +2061,10 @@ class EcosystemModel:
                 agent.state.social_need = max(0.0, agent.state.social_need - 0.05)
                 if self.personality_learning:
                     agent.tick_social_ids.append(other.id)
+        if len(agent.relationships) > 48:
+            agent.relationships = dict(sorted(
+                agent.relationships.items(),
+                key=lambda kv: -kv[1])[:32])
 
     def _metrics(self) -> dict[str, Any]:
         alive = [a for a in self.agents if a.alive]
@@ -1862,6 +2115,19 @@ class EcosystemModel:
                              "differentiation + frequency-dependent "
                              "access/drive + seed-bank rescue",
             }
+        if self.mortality:
+            metrics["mortality"] = {
+                "species_cap": self.species_cap,
+                "elapsed_ticks": self._mortality_ticks,
+                "phase_in_ticks": self._mort_phase_in,
+                "stats": dict(self.mortality_stats),
+                "infected": sum(1 for a in alive
+                                if a.health_status == "infected"),
+                "over_cap": {sp: c for sp, c in sorted(by_species.items())
+                             if c > self.species_cap},
+                "mechanism": "aging + natural death + density-dependent "
+                             "disease + per-species soft cap (emergent, "
+                             "no hard cull, births never gated)"}
         if self.osia and self.social_engine is not None:
             social = self.social_engine.summary()
             metrics["social"] = {

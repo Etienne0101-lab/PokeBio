@@ -37,6 +37,13 @@ def list_pokemon(limit: int = 151, offset: int = 0):
                 "count": len(_seed_species_names()),
                 "offline_fallback": True, "error": str(exc)}
 
+@router.get("/species-coverage")
+def species_coverage_endpoint():
+    """All-151 first-class coverage audit (2026-12-21)."""
+    from ..simulation.coverage import species_coverage
+    return species_coverage()
+
+
 @router.get("/{name_or_id}")
 def get_pokemon(name_or_id: str):
     try:

@@ -181,13 +181,20 @@ RUNTIME_ENV = {
     "POKEBIO_AUTOMATION_CARRYING_CAPACITY": os.environ.get(
         "POKEBIO_AUTOMATION_CARRYING_CAPACITY", "300"),
     "POKEBIO_AUTOMATION_MAX_RUN_SECONDS": os.environ.get(
-        "POKEBIO_AUTOMATION_MAX_RUN_SECONDS", "300"),
+        "POKEBIO_AUTOMATION_MAX_RUN_SECONDS", "600"),
     # Biodiversity rebalance ON in automation per Stephen directive
     # 2026-12-15 (reversible: deploy with =0 to resume prior
     # dynamics). Resource abundance, niche differentiation,
     # frequency-dependent access/drive, seed-bank rescue.
     "POKEBIO_AUTOMATION_BIODIVERSITY": os.environ.get(
         "POKEBIO_AUTOMATION_BIODIVERSITY", "1"),
+    # Native mortality/disease + per-species soft cap 500 ON per
+    # Stephen directive 2026-12-21 (reversible =0). Aging, natural
+    # death, density-dependent disease; cap emerges, no hard cull.
+    "POKEBIO_AUTOMATION_MORTALITY": os.environ.get(
+        "POKEBIO_AUTOMATION_MORTALITY", "1"),
+    "POKEBIO_AUTOMATION_SPECIES_CAP": os.environ.get(
+        "POKEBIO_AUTOMATION_SPECIES_CAP", "500"),
     # The deployed API is intended for Stephen's frontend/tools. Direct
     # non-browser access is unaffected by CORS; see the automation doc
     # for the current no-auth limitation.
@@ -497,6 +504,14 @@ def _serialize_agents(model: Any) -> list[dict[str, Any]]:
         if personality is not None:
             try:
                 personality_data = personality.model_dump()
+                # Compaction: attachments were unbounded (state-file
+                # bloat at scale); keep strongest 24 bonds.
+                att = personality_data.get("attachments")
+                if isinstance(att, dict) and len(att) > 24:
+                    personality_data["attachments"] = dict(sorted(
+                        att.items(),
+                        key=lambda kv: -abs(float(kv[1]))
+                        if isinstance(kv[1], (int, float)) else 0)[:24])
             except Exception:
                 personality_data = None
         physiology = getattr(agent, "state", None)
@@ -555,9 +570,12 @@ def _overlay_prior_agents(model: Any,
     if not prior_agents:
         return 0
     by_species: dict[str, list[dict[str, Any]]] = {}
+    by_id: dict[str, dict[str, Any]] = {}
     for prior in prior_agents:
         if prior.get("alive", True):
             by_species.setdefault(str(prior.get("species")), []).append(prior)
+            by_id[str(prior.get("id"))] = prior
+    species_cursor: dict[str, int] = {}
     restored = 0
     personality_cls = None
     try:
@@ -571,18 +589,22 @@ def _overlay_prior_agents(model: Any,
     except Exception:
         restore_agent_dynamics = None  # type: ignore[assignment]
     for agent in getattr(model, "agents", []):
-        queue = by_species.get(agent.species) or []
-        if not queue:
-            continue
-        # Prefer the exact prior identity within the species queue so
-        # genomes/personalities stay attached to the same individual
-        # even when census composition shifted between runs.
-        prior = next(
-            (p for p in queue if str(p.get("id")) == str(agent.id)), None)
-        if prior is not None:
-            queue.remove(prior)
-        else:
-            prior = queue.pop(0)
+        # Exact prior identity via dict (was O(n^2) queue scan/remove
+        # at 6,496 conspecifics); fallback species cursor.
+        prior = by_id.pop(str(agent.id), None)
+        if prior is None:
+            queue = by_species.get(agent.species) or []
+            cursor = species_cursor.get(agent.species, 0)
+            prior = None
+            while cursor < len(queue):
+                cand = queue[cursor]
+                cursor += 1
+                if str(cand.get("id")) in by_id:
+                    prior = by_id.pop(str(cand.get("id")))
+                    break
+            species_cursor[agent.species] = cursor
+            if prior is None:
+                continue
         agent.id = str(prior.get("id") or agent.id)
         agent.x = float(prior.get("x", agent.x))
         agent.y = float(prior.get("y", agent.y))
@@ -661,7 +683,10 @@ def _build_model(prior_agents: list[dict[str, Any]], solar: dict[str, Any],
             profiles[species] = profile
     # Founder profiles ride along even when extinct in-world so
     # seed-bank rescue can reintroduce them (biodiversity mode).
-    for species in LIVING_FOREST_POPULATION:
+    # All 151 species first-class (Stephen 2026-12-21): every
+    # profile is a founder/rescue candidate, per-species cap 500.
+    all_species = [p.pokemon for p in STORE.list()]
+    for species in all_species:
         if species not in profiles:
             profile = STORE.get(species)
             if profile is not None:
@@ -741,11 +766,18 @@ def _build_model(prior_agents: list[dict[str, Any]], solar: dict[str, Any],
         ("communication", communication_enabled),
         ("carrying_capacity", carrying_capacity),
         ("biodiversity", (
-            {"founder_species": list(LIVING_FOREST_POPULATION),
+            {"founder_species": all_species,
              "rescue_interval": 48, "rescue_threshold": 4,
              "rescue_count": 2}
             if os.environ.get(
                 "POKEBIO_AUTOMATION_BIODIVERSITY", "0").strip().lower()
+            in ("1", "true", "yes", "on") else False)),
+        ("mortality", (
+            {"species_cap": int(os.environ.get(
+                "POKEBIO_AUTOMATION_SPECIES_CAP", "500") or 500),
+             "phase_in_ticks": 96}
+            if os.environ.get(
+                "POKEBIO_AUTOMATION_MORTALITY", "0").strip().lower()
             in ("1", "true", "yes", "on") else False)),
     ):
         if name in params:
@@ -1074,6 +1106,15 @@ def _advance_world(force: bool = False) -> dict[str, Any]:
             steps = min(steps, 6)
         elif prior_duration > 120:
             steps = min(steps, 8)
+        # Population-adaptive batch (2026-12-21 stall): at thousands
+        # of agents each step is seconds even bounded; fewer steps
+        # per run while over-cap mortality brings census down.
+        if prior_population > 3000:
+            steps = min(steps, 4)
+        elif prior_population > 1500:
+            steps = min(steps, 6)
+        elif prior_population > 800:
+            steps = min(steps, 8)
         steps_planned = steps
         steps_done = 0
         run_result: dict[str, Any] = {}
@@ -1238,6 +1279,8 @@ def _advance_world(force: bool = False) -> dict[str, Any]:
                 "regulation"),
             "biodiversity": (run_result.get("metrics") or {}).get(
                 "biodiversity"),
+            "mortality": (run_result.get("metrics") or {}).get(
+                "mortality"),
             "phase_times_s": phase_times,
         }
         recent = list(state.get("recent_events") or [])
@@ -1527,8 +1570,8 @@ def decimate_compartment(biome: str, world_id: str) -> dict[str, Any]:
         not in {"0", "false", "no", "off"}
         else None
     ),
-    cpu=0.5,
-    memory=1024,
+    cpu=1.0,
+    memory=2048,
     timeout=900,
     # Cron containers gain nothing from staying warm for 15 minutes.
     scaledown_window=10,

@@ -224,7 +224,7 @@ class SocialIntelligenceEngine:
             emo.shift("confidence", -0.04)
         # Social context + memory recall: who is near, and what do I
         # remember about them? Recognition is individual, not species.
-        nearby = self._nearby(agent, agents, _SOCIAL_RADIUS)
+        nearby = self._nearby(agent, agents, _SOCIAL_RADIUS, limit=16)
         if nearby and not asleep:
             state.isolation_ticks = 0
             state.last_social_tick = tick
@@ -286,7 +286,7 @@ class SocialIntelligenceEngine:
         if behavior in ("social", "communicate", "groom"):
             factor *= 0.9 + 0.25 * emo.get("affection") \
                 + 0.2 * emo.get("loneliness") - 0.2 * emo.get("suspicion")
-            nearby = self._nearby(agent, agents, _SOCIAL_RADIUS)
+            nearby = self._nearby(agent, agents, _SOCIAL_RADIUS, limit=16)
             best = 0.0
             worst = 0.0
             for other in nearby:
@@ -325,44 +325,80 @@ class SocialIntelligenceEngine:
         grid: dict[tuple[int, int], list[tuple[int, Any]]] = {}
         for idx, o in enumerate(agents):
             if o.alive:
-                key = (int(o.x // self._CELL), int(o.y // self._CELL))
+                key = (int(o.x // 5.0), int(o.y // 5.0))
                 grid.setdefault(key, []).append((idx, o))
         self._grid = grid
         self._grid_tick = tick
         self._nearby_cache = {}
 
     def _nearby(self, agent: Any, agents: list[Any],
-                radius: float) -> list[Any]:
-        # Cache only grid-backed queries: positions are the
-        # tick-start snapshot, so repeat queries this tick are
-        # identical. The exact-scan fallback (no begin_tick) is
-        # never cached — positions may move between calls.
-        cache_key = (agent.id, radius)
-        if self._grid is not None and radius <= self._CELL:
+                radius: float, limit: int | None = None) -> list[Any]:
+        """Neighbours within radius, optionally bounded to the
+        nearest ``limit`` (bounded social attention, 2026-12-21:
+        at 7,031 organisms in a 100x100 world an unbounded radius
+        query returned ~286 partners/agent/tick and one step took
+        222s locally, timing out automation at 900s and freezing
+        the world. Organisms attend to their nearest neighbours;
+        that is both the biological and the computational bound).
+        Deterministic: sorted by (distance, agent order)."""
+        if len(agents) <= 300:
+            limit = None  # legacy exact semantics at small scale
+        cache_key = (agent.id, radius, limit)
+        if self._grid is not None:
             cached = self._nearby_cache.get(cache_key)
             if cached is not None:
                 return cached
-        result = self._nearby_uncached(agent, agents, radius)
-        if self._grid is not None and radius <= self._CELL:
+        result = self._nearby_uncached(agent, agents, radius, limit)
+        if self._grid is not None:
             self._nearby_cache[cache_key] = result
         return result
 
     def _nearby_uncached(self, agent: Any, agents: list[Any],
-                         radius: float) -> list[Any]:
-        if self._grid is None or radius > self._CELL:
-            return [o for o in agents
-                    if o is not agent and o.alive
-                    and abs(o.x - agent.x) + abs(o.y - agent.y) <= radius]
-        cx, cy = int(agent.x // self._CELL), int(agent.y // self._CELL)
-        found: list[tuple[int, Any]] = []
-        for dx in (-1, 0, 1):
-            for dy in (-1, 0, 1):
-                for idx, o in self._grid.get((cx + dx, cy + dy), ()):
-                    if o is not agent and o.alive and \
-                            abs(o.x - agent.x) + abs(o.y - agent.y) <= radius:
-                        found.append((idx, o))
-        found.sort(key=lambda pair: pair[0])  # original agent order
-        return [o for _idx, o in found]
+                         radius: float,
+                         limit: int | None = None) -> list[Any]:
+        if self._grid is None:
+            found = [(abs(o.x - agent.x) + abs(o.y - agent.y), idx, o)
+                     for idx, o in enumerate(agents)
+                     if o is not agent and o.alive
+                     and abs(o.x - agent.x) + abs(o.y - agent.y) <= radius]
+            found.sort(key=lambda t: (t[0], t[1]))
+            if limit is not None:
+                found = found[:limit]
+            return [o for _d, _i, o in found]
+        # Fine grid (cell 5) with expanding ring search: stop once
+        # the ring's minimum possible distance exceeds the current
+        # limit-th nearest distance (or the radius).
+        cell = 5.0
+        cx, cy = int(agent.x // cell), int(agent.y // cell)
+        found: list[tuple[float, int, Any]] = []
+        max_ring = int(radius // cell) + 1
+        for ring in range(max_ring + 1):
+            for dx in range(-ring, ring + 1):
+                for dy in range(-ring, ring + 1):
+                    if max(abs(dx), abs(dy)) != ring:
+                        continue
+                    for idx, o in self._grid.get((cx + dx, cy + dy), ()):
+                        if o is agent or not o.alive:
+                            continue
+                        dist = abs(o.x - agent.x) + abs(o.y - agent.y)
+                        if dist <= radius:
+                            found.append((dist, idx, o))
+            if limit is not None and len(found) >= limit:
+                kth = sorted(t[0] for t in found)[limit - 1]
+                # Next ring cells are at least ring*cell away in
+                # Manhattan terms from the agent's cell interior;
+                # conservative bound: (ring)*cell - cell.
+                if kth <= max(0.0, ring * cell - cell):
+                    break
+        if limit is not None and len(found) > limit:
+            import heapq
+            found = heapq.nsmallest(limit, found,
+                                    key=lambda t: (t[0], t[1]))
+        elif limit is None:
+            found.sort(key=lambda t: t[1])  # legacy agent order
+        else:
+            found.sort(key=lambda t: (t[0], t[1]))
+        return [o for _d, _i, o in found]
 
     def post_interaction(self, agent: Any, agents: list[Any], tick: int,
                          *, fed: bool = False, drank: bool = False,
@@ -394,7 +430,7 @@ class SocialIntelligenceEngine:
                 state.emotion.shift("contentment", 0.05)
                 state.emotion.shift("frustration", -0.06)
 
-        nearby = self._nearby(agent, agents, _OBSERVE_RADIUS)
+        nearby = self._nearby(agent, agents, _OBSERVE_RADIUS, limit=12)
         # Facilitation decays; refreshed by nearby demonstrators.
         for key in list(state.facilitation):
             state.facilitation[key] *= 0.8
@@ -792,13 +828,13 @@ class SocialIntelligenceEngine:
             # run; the durable record keeps the recent development
             # trail and the strongest memories (significant persist).
             d["development_history"] = d.get(
-                "development_history", [])[-20:]
+                "development_history", [])[-5:]
             memories = d.get("memories", [])
-            if len(memories) > 32:
+            if len(memories) > 8:
                 memories = sorted(
                     memories,
                     key=lambda m: m.get("importance", 0)
-                    * m.get("strength", 0))[-32:]
+                    * m.get("strength", 0))[-8:]
             d["memories"] = memories
             state_dicts[oid] = d
         return {

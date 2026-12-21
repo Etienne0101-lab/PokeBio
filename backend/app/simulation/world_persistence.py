@@ -51,11 +51,13 @@ import random
 from typing import Any, Iterable
 
 DYNAMICS_SCHEMA = 1
-_MAX_PEDIGREE_RECORDS = 5000
+_MAX_PEDIGREE_RECORDS = 2500
 _MAX_POPULATION_EVENTS = 500
-_MAX_HISTORY_SNAPSHOTS = 500
+_MAX_HISTORY_SNAPSHOTS = 120
 _MAX_BOTTLENECKS = 100
-_MAX_AGENT_MEMORY = 50
+_MAX_AGENT_MEMORY = 20
+_MAX_RELATIONSHIPS = 32
+_MAX_LIFECYCLE_HISTORY = 12
 _MAX_EVOLUTION_HISTORY = 50
 
 
@@ -128,12 +130,32 @@ def _dump(obj: Any) -> Any:
 
 
 def serialize_agent_dynamics(agent: Any) -> dict[str, Any]:
-    """Extra per-agent fields merged into the automation agent record."""
+    """Extra per-agent fields merged into the automation agent record.
+
+    Compaction (2026-12-21 stall): unbounded per-agent collections
+    (relationships, lifecycle history, attachments) grew the state
+    file to 280MB at 7,031 agents; every collection persisted here
+    is now bounded to its strongest/most-recent entries."""
+    lifecycle = _dump(getattr(agent, "lc", None))
+    if isinstance(lifecycle, dict) and isinstance(
+            lifecycle.get("history"), list):
+        lifecycle["history"] = lifecycle["history"][
+            -_MAX_LIFECYCLE_HISTORY:]
+    relationships = {
+        str(k): float(v)
+        for k, v in (getattr(agent, "relationships", {}) or {}).items()}
+    if len(relationships) > _MAX_RELATIONSHIPS:
+        relationships = dict(sorted(
+            relationships.items(), key=lambda kv: -kv[1]
+        )[:_MAX_RELATIONSHIPS])
     return {
+        "health_status": getattr(agent, "health_status", "susceptible"),
+        "infection_ticks": int(getattr(agent, "infection_ticks", 0) or 0),
+        "immunity_ticks": int(getattr(agent, "immunity_ticks", 0) or 0),
         "synth_genome": _dump(getattr(agent, "synth_genome", None)),
         "genome_hash": genome_hash(getattr(agent, "synth_genome", None)),
         "policy_genome": _dump(getattr(agent, "genome", None)),
-        "lifecycle": _dump(getattr(agent, "lc", None)),
+        "lifecycle": lifecycle,
         "lineage_id": getattr(agent, "lineage_id", None),
         "sex": getattr(agent, "sex", "unknown"),
         "dev_age": int(getattr(agent, "dev_age", 0) or 0),
@@ -143,9 +165,7 @@ def serialize_agent_dynamics(agent: Any) -> dict[str, Any]:
         "care_from": list(getattr(agent, "care_from", ()) or ()),
         # Learned behaviour (sim-level): weights, social bonds, memory.
         "learned_weights": dict(getattr(agent, "learned_weights", {}) or {}),
-        "relationships": {
-            str(k): float(v)
-            for k, v in (getattr(agent, "relationships", {}) or {}).items()},
+        "relationships": relationships,
         "memory": list(getattr(agent, "memory", []) or [])[-_MAX_AGENT_MEMORY:],
         "deme": getattr(agent, "deme", "") or "",
         "mutation_budget": int(getattr(agent, "mutation_budget", 0) or 0),
@@ -213,6 +233,11 @@ def restore_agent_dynamics(agent: Any, data: dict[str, Any]) -> bool:
     if isinstance(data.get("learned_weights"), dict):
         agent.learned_weights = {
             str(k): float(v) for k, v in data["learned_weights"].items()}
+    if data.get("health_status") in (
+            "susceptible", "infected", "recovered"):
+        agent.health_status = str(data["health_status"])
+        agent.infection_ticks = int(data.get("infection_ticks") or 0)
+        agent.immunity_ticks = int(data.get("immunity_ticks") or 0)
     if isinstance(data.get("relationships"), dict):
         agent.relationships = {
             str(k): float(v) for k, v in data["relationships"].items()}
@@ -464,8 +489,11 @@ def serialize_model_dynamics(model: Any, prior: dict[str, Any] | None,
         "evolution_stats": dict(getattr(model, "evolution_stats", {}) or {}),
     })
 
+    alive_ids = {a.id for a in alive}
     care_records = {}
     for oid, record in (getattr(model, "_care", {}) or {}).items():
+        if str(oid) not in alive_ids:
+            continue
         dumped = _dump(record)
         if dumped is not None:
             care_records[str(oid)] = dumped
@@ -493,6 +521,12 @@ def serialize_model_dynamics(model: Any, prior: dict[str, Any] | None,
         "bottlenecks": bottlenecks[-_MAX_BOTTLENECKS:],
         "selection_history": selection_history[-_MAX_HISTORY_SNAPSHOTS:],
         "last_population": len(alive),
+        "mortality": {
+            "elapsed_ticks": int(
+                getattr(model, "_mortality_ticks", 0) or 0),
+            "stats": dict(getattr(model, "mortality_stats", {}) or {}),
+            "species_cap": int(getattr(model, "species_cap", 500) or 500),
+        } if getattr(model, "mortality", False) else None,
         "canonical_evolution_pending": dict(
             getattr(model, "canonical_evolution", None) or {}),
         "canonical_evolution_events": list(
@@ -611,6 +645,15 @@ def restore_model_dynamics(model: Any,
             dynamics.get("canonical_registry") or {})
     except Exception:
         info["canonical_registry_restored"] = 0
+    mort = dynamics.get("mortality")
+    if isinstance(mort, dict) and getattr(model, "mortality", False):
+        model._mortality_ticks = int(mort.get("elapsed_ticks") or 0)
+        saved_stats = mort.get("stats")
+        if isinstance(saved_stats, dict):
+            for k, v in saved_stats.items():
+                if k in model.mortality_stats and isinstance(v, (int, float)):
+                    model.mortality_stats[k] = int(v)
+        info["mortality_elapsed_ticks"] = model._mortality_ticks
     info["trait_registry"] = _restore_trait_registry(model, dynamics)
     info["pedigree"] = restore_pedigree(dynamics.get("pedigree"), model)
     info["environment"] = _restore_environment(model, dynamics)

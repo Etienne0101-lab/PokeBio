@@ -102,8 +102,70 @@ SPECIES_REPRODUCTION: dict[str, SpeciesReproductionRow] = {
 
 
 def get_species_row(species: str) -> SpeciesReproductionRow | None:
-    return SPECIES_REPRODUCTION.get(species.lower())
+    species = species.lower()
+    return SPECIES_REPRODUCTION.get(species) or _derived_row(species)
 
 
 def all_species_rows() -> list[dict]:
     return [row.model_dump() for row in SPECIES_REPRODUCTION.values()]
+
+
+# --- All-151 derived life history (2026-12-21) -----------------------
+# Species without a hand-curated row get a derived row from canonical
+# size/growth data + type life-history priors (AnAge-style relative
+# magnitudes, labelled derived model parameters, not canon). This
+# makes aging/mortality/maturation species-specific for all 151
+# instead of a flat 3000-tick default for 141 species.
+_TYPE_LIFESPAN = {
+    "bug": 900, "grass": 3600, "poison": 3000, "fire": 3000,
+    "water": 4200, "electric": 3000, "normal": 2800, "flying": 2400,
+    "ground": 3600, "rock": 5400, "psychic": 3600, "ice": 3600,
+    "dragon": 7200, "ghost": 6000, "fighting": 3000, "fairy": 4200,
+    "steel": 6000, "dark": 3000,
+}
+_GROWTH_MATURATION = {
+    "fast": 40, "medium-fast": 60, "medium-slow": 80, "slow": 120,
+    "erratic": 70, "fluctuating": 70,
+}
+_derived_cache: dict[str, SpeciesReproductionRow] = {}
+
+
+def _derived_row(species: str) -> SpeciesReproductionRow | None:
+    if species in _derived_cache:
+        return _derived_cache[species]
+    try:
+        import json
+        from pathlib import Path
+        data = json.loads(
+            (Path(__file__).resolve().parents[2] / "data"
+             / "seed_benchmarks.json").read_text(encoding="utf-8"))
+        rows = {str(r.get("pokemon")): r
+                for r in data.get("benchmarks") or []}
+    except Exception:
+        return None
+    bench = rows.get(species)
+    if bench is None:
+        return None
+    canon = bench.get("canonical_data") or {}
+    types = [str(t).lower() for t in canon.get("types") or []]
+    base = max((_TYPE_LIFESPAN.get(t, 3000) for t in types),
+               default=3000)
+    weight = float(canon.get("weight_kg") or 10.0)
+    # Allometric scaling: larger organisms live longer (bounded).
+    scale = max(0.6, min(1.8, (max(weight, 0.1) / 10.0) ** 0.18))
+    lifespan = int(base * scale)
+    maturation = _GROWTH_MATURATION.get(
+        str(canon.get("growth_rate") or "medium-fast"), 60)
+    row = SpeciesReproductionRow(
+        species=species, reproductive_strategy="sexual",
+        mating_system="promiscuity",
+        maturation_ticks=maturation, lifespan_ticks=lifespan,
+        offspring_per_breeding=2, incubation_ticks=20,
+        parental_care="low", nest_type="sheltered_den",
+        egg_group=[], sex_ratio_male=0.5,
+        sources=["derived: canonical types/size/growth_rate "
+                 "(canonical_fictional_data) + type life-history "
+                 "priors, AnAge relative magnitudes (reference); "
+                 "model parameters, not canon"])
+    _derived_cache[species] = row
+    return row
