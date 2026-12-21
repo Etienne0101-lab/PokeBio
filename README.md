@@ -17,6 +17,22 @@ Interactions drive ecological outcomes.**
 > (Modal CPU backend, same-origin frontend, 15-minute automation heartbeat;
 > first open may cold-start after idle.)
 
+## Species-independence guarantee
+
+The base system — simulation, physiology, behaviour, genetics,
+reproduction, PPIL, OSIA, PUCP, HLEE, MoveForge, LWEE and PAI — is
+**species-independent**: core logic never branches on a species name.
+Species enter as profiles/data (canonical data, physiology parameters,
+ecology diet/prey/competitors, personality kernels, chronotypes,
+repertoires, canonical breeding rules). Curated tables for known
+species are profile-layer data behind generic fallbacks: a novel
+species supplies a profile and participates fully (derived ecology
+relations, derived PPIL kernel, derived repertoire/chronotype,
+profile-driven weather affinity, data-driven universal breeders).
+Guarded by `backend/tests/test_species_independence.py`, which runs
+synthetic novel predator/prey/grazer species end-to-end and fails if
+base logic files gain species-name branches.
+
 ## Current status — 2026-12-21
 
 POKÉBIO is a persistent, biologically modelled artificial-life ecosystem for

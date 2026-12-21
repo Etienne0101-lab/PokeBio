@@ -24,10 +24,7 @@ def generate_individual(species: str, seed: int = 42,
                         index: int = 0,
                         registry: TraitRegistry | None = None
                         ) -> IndividualPersonality:
-    kernel = get_kernel(species)
-    if kernel is None:
-        raise ValueError(f"no personality kernel for species {species!r} "
-                         f"(PPIL covers the 151 Gen 1 species)")
+    kernel = get_kernel(species)  # derived fallback for novel species
     registry = registry if registry is not None else REGISTRY
     rng = random.Random(f"ppil:{kernel.species}:{seed}:{index}")
     traits = {t: _clamp(rng.gauss(kernel.baseline_traits[t], kernel.trait_sd))

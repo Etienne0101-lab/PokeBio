@@ -460,7 +460,7 @@ class SocialIntelligenceEngine:
         if other.id in (getattr(agent, "care_from", ()) or ()):
             kind, valence, intensity = "parental_care", 0.8, 0.7
             rel.dependency = clamp(rel.dependency + 0.02)
-        elif agent.species in _predators_of(other.species):
+        elif _is_predator(agent, other):
             kind, valence, intensity = "threat_encounter", -0.8, 0.9
             rel.fear = clamp(rel.fear + 0.08)
             rel.trust = clamp(rel.trust - 0.05)
@@ -877,6 +877,9 @@ class SocialIntelligenceEngine:
             return {"restored": False, "error": str(exc)}
 
 
-def _predators_of(species: str) -> set[str]:
-    from ..simulation.ecosystem import PREDATOR_PREY
-    return {pred for pred, prey in PREDATOR_PREY.items() if species in prey}
+def _is_predator(predator: Any, prey: Any) -> bool:
+    """Profile-derived predation (species-independent core)."""
+    from ..simulation.ecology_relations import is_predator_of
+    return is_predator_of(getattr(predator, "profile", None),
+                          getattr(prey, "profile", None),
+                          predator.species, prey.species)

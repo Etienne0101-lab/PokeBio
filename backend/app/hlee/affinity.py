@@ -91,12 +91,19 @@ SPEED_ABILITIES = {"swift-swim": "rain", "chlorophyll": "sunny",
 
 def _clamp(v, lo=-1.0, hi=1.0): return max(lo, min(hi, v))
 
-def affinity(species, conditions):
-    """Weather affinity + physiological/behavioural modifiers for a species."""
+def affinity(species, conditions, types=None, abilities=None):
+    """Weather affinity + modifiers. Species-independent: a novel
+    species supplies types/abilities from its profile; known species
+    resolve them from canonical data."""
     info = species_data().get((species or "").lower())
     if not info:
-        return {"species": species, "error": "unknown species",
-                "label": "modelled weather affinity"}
+        if types is None and abilities is None:
+            return {"species": species, "error": "unknown species",
+                    "label": "modelled weather affinity"}
+        info = {"species": (species or "").lower(),
+                "types": [str(t).lower() for t in types or []],
+                "abilities": [str(a).lower() for a in abilities or []],
+                "hidden_abilities": []}
     conds = set(conditions or [])
     score, reasons = 0.0, []
     for t in info["types"]:

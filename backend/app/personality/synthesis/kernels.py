@@ -108,14 +108,35 @@ _DEX.update({s: int(p.get("dex") or 10_000)
 SPECIES = tuple(sorted(KERNELS, key=lambda s: (_DEX.get(s, 10_000), s)))
 
 
-def get_kernel(species: str) -> PersonalityKernel | None:
-    return KERNELS.get(species.lower())
+def derived_kernel(species: str) -> PersonalityKernel:
+    """Species-independent fallback kernel for any novel species.
+
+    Neutral baselines with low confidence/coverage, labelled derived:
+    a new species gets a personality by supplying a profile, never by
+    editing core code. Curated/generated kernels always win.
+    """
+    name = species.lower()
+    return _k(name, (0.5,) * 9, ["derived_neutral_baseline"],
+              {"familiar_companions": "moderate",
+               "unfamiliar_organisms": "cautious",
+               "group_interaction": "moderate"},
+              (0.5, 0.5, 0.5), 0.2, 0.0)
+
+
+def get_kernel(species: str) -> PersonalityKernel:
+    return KERNELS.get(species.lower()) or derived_kernel(species)
+
+
+def has_curated_kernel(species: str) -> bool:
+    """True for registry species; novel species use derived_kernel
+    in the core but are not presented as registry profiles via API."""
+    return species.lower() in KERNELS
 
 
 def species_profile(species: str) -> dict | None:
-    kernel = get_kernel(species)
-    if kernel is None:
+    if not has_curated_kernel(species):
         return None
+    kernel = get_kernel(species)
     return {
         "species": kernel.species,
         "classification": kernel.classification,

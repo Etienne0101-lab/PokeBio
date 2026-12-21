@@ -35,19 +35,17 @@ from ..autopoiesis.mutation_engine import (
     effective_rules, propose_mutation,
 )
 
-# Ecological relations between benchmark species (analytical, configurable).
-# predator -> set of prey species
-PREDATOR_PREY: dict[str, set[str]] = {
-    "gyarados": {"magikarp", "squirtle", "pikachu"},
-    "pidgeotto": {"caterpie", "pikachu"},
-    "pikachu": {"caterpie"},
-}
-# Species that compete for the same food resource.
-COMPETITION: dict[str, set[str]] = {
-    "pikachu": {"bulbasaur", "oddish"},
-    "bulbasaur": {"oddish", "pikachu"},
-    "oddish": {"bulbasaur", "pikachu"},
-}
+# Species independence: ecological relations are profile/data-driven
+# (see ecology_relations.py). These module-level names expose only the
+# curated profile-layer table for compatibility; EcosystemModel
+# derives per-instance relations from the profiles it is given, so a
+# novel species participates by supplying a profile, not by editing
+# core code.
+from .ecology_relations import (  # noqa: E402
+    CURATED_COMPETITION as COMPETITION,
+    CURATED_PREDATOR_PREY as PREDATOR_PREY,
+    derive_relations,
+)
 
 
 @dataclass
@@ -292,6 +290,11 @@ class EcosystemModel:
         self.seed = seed
         self.habitat = habitat
         self.profiles = profiles
+        self.predator_prey, self.competition = derive_relations(profiles)
+        self._prey_predators: dict[str, set[str]] = {}
+        for _pred, _prey in self.predator_prey.items():
+            for _p in _prey:
+                self._prey_predators.setdefault(_p, set()).add(_pred)
         self.evolution = evolution
         self.autopoiesis = autopoiesis or evolution
         self.genome_effects = genome_effects or autopoiesis or evolution
@@ -1887,14 +1890,6 @@ class EcosystemModel:
              "species": agent.species, "biomass_kg": biomass,
              "nutrient_pool_kg": round(self.nutrient_pool, 3)})
 
-    # prey species -> predator species (exact inverse of
-    # PREDATOR_PREY; step-cost pass 2026-12-15: species with no
-    # predators — the bulk of the living world — previously scanned
-    # every agent every tick to learn that).
-    _PREY_PREDATORS: dict[str, set[str]] = {}
-    for _pred, _prey in PREDATOR_PREY.items():
-        for _p in _prey:
-            _PREY_PREDATORS.setdefault(_p, set()).add(_pred)
 
 
 
@@ -1947,7 +1942,7 @@ class EcosystemModel:
         return found[:limit] if limit is not None else found
 
     def _nearest_threat(self, agent: Agent) -> Agent | None:
-        predator_species = self._PREY_PREDATORS.get(agent.species)
+        predator_species = self._prey_predators.get(agent.species)
         if not predator_species:
             return None
         alive_species = getattr(self, "_alive_species_cache", None)
@@ -2042,7 +2037,7 @@ class EcosystemModel:
             near = near[:16]
         for _dist, _oid, other in near:
             # Predation: agent is prey of other (other is the predator).
-            if agent.species in PREDATOR_PREY.get(other.species, set()):
+            if agent.species in self.predator_prey.get(other.species, set()):
                 agent.state.injury = min(1.0, agent.state.injury + 0.3)
                 other.state.energy = min(1.0, other.state.energy + 0.1)
                 other.state.hunger = max(0.0, other.state.hunger - 0.2)

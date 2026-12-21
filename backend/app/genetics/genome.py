@@ -137,13 +137,17 @@ def clone_genotype(parent: SyntheticGenome, rng: random.Random,
     return child, events
 
 
-def ditto_genotype(partner: SyntheticGenome, rng: random.Random,
-                   child_id: str = "") -> tuple[SyntheticGenome, list[dict[str, Any]]]:
-    """Ditto pairings: the non-Ditto parent supplies both allele sets
-    — the Ditto contributes a copy of the partner's genotype with
-    fresh seeded mutation draws only. Ditto is a *carrier*, never a
-    source of novel alleles. Ditto x Ditto stays blocked (M1)."""
+def universal_breeder_genotype(
+        partner: SyntheticGenome, rng: random.Random,
+        child_id: str = "") -> tuple[SyntheticGenome, list[dict[str, Any]]]:
+    """Universal-breeder pairings: the non-universal parent supplies
+    both allele sets — the universal breeder is a *carrier*, never a
+    source of novel alleles. Universal x universal stays blocked."""
     return clone_genotype(partner, rng, child_id=child_id)
+
+
+# Legacy alias (canonical-layer name); base logic uses the generic name.
+ditto_genotype = universal_breeder_genotype
 
 
 def cross_probabilities(genome_a: SyntheticGenome,

@@ -16,7 +16,7 @@ from ..memory.store import MEMORY
 from ..models.trait_registry import REGISTRY
 from ..models.traits import Encounter, IndividualPersonality
 from ..research.source_registry import SOURCE_CATEGORIES
-from ..synthesis.kernels import SPECIES, get_kernel, species_profile
+from ..synthesis.kernels import SPECIES, get_kernel, species_profile, has_curated_kernel
 
 router = APIRouter(prefix="/personality", tags=["personality"])
 
@@ -63,7 +63,7 @@ class ResolveConflictRequest(BaseModel):
 
 
 def _kernel_or_404(species: str):
-    kernel = get_kernel(species)
+    kernel = get_kernel(species) if has_curated_kernel(species) else None
     if kernel is None:
         raise HTTPException(
             404, f"no personality kernel for {species!r}; "

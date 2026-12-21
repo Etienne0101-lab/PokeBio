@@ -293,3 +293,19 @@ per-subsystem docs carry the detailed contracts.
   WorldForge generation on the older path.
 - Licensing: software MIT; Pokémon models/artwork URL-only runtime loads,
   never bundled or redistributed (see README Licensing & IP).
+
+## Species-independence guarantee
+
+The base system — simulation, physiology, behaviour, genetics,
+reproduction, PPIL, OSIA, PUCP, HLEE, MoveForge, LWEE and PAI — is
+**species-independent**: core logic never branches on a species name.
+Species enter as profiles/data (canonical data, physiology parameters,
+ecology diet/prey/competitors, personality kernels, chronotypes,
+repertoires, canonical breeding rules). Curated tables for known
+species are profile-layer data behind generic fallbacks: a novel
+species supplies a profile and participates fully (derived ecology
+relations, derived PPIL kernel, derived repertoire/chronotype,
+profile-driven weather affinity, data-driven universal breeders).
+Guarded by `backend/tests/test_species_independence.py`, which runs
+synthetic novel predator/prey/grazer species end-to-end and fails if
+base logic files gain species-name branches.

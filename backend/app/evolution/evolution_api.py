@@ -36,6 +36,7 @@ from .models import BreedingEvent, OrganismDescriptor
 from .parental_care import new_care_record, select_nest_site
 from .reproduction import (
     check_compatibility, fertility_window, inherit_params, select_mate,
+    universal_breeder_species,
 )
 from .seed_data import all_species_rows, get_species_row
 
@@ -211,8 +212,8 @@ def breed_core(payload: dict) -> dict:
         mode = "clonal"
     else:
         result = check_compatibility(a, b)
-        if a.species == "ditto" or b.species == "ditto":
-            mode = "ditto"
+        if result.ditto_involved:
+            mode = "universal"
     if not result.compatible:
         raise HTTPException(status_code=422,
                             detail={"compatible": False, "blocks": result.blocks,

@@ -77,8 +77,8 @@ def test_generation_species_distributions_differ():
     mean = lambda inds, t: sum(i.traits[t] for i in inds) / len(inds)  # noqa: E731
     assert mean(gyarados, "aggression") > mean(caterpie, "aggression") + 0.4
     assert mean(caterpie, "courage") < mean(gyarados, "courage")
-    with pytest.raises(ValueError):
-        generate_individual("missingno", seed=1)  # PPIL 1.2: mewtwo is covered now
+    # Species independence: novel species get a derived kernel.
+    assert generate_individual("missingno", seed=1).species == "missingno"
 
 
 # --- dynamics -------------------------------------------------------------

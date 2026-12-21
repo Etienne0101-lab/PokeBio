@@ -21,7 +21,7 @@ from ..services.physiology_engine import step_physiology
 from ..worldforge.habitat_mapper import resource_availability
 from ..worldforge.living_forest import LIVING_FOREST_CAPABILITIES, LIVING_FOREST_POPULATION
 from ..worldforge.models import World
-from .ecosystem import COMPETITION, PREDATOR_PREY
+from .ecology_relations import derive_relations
 from .environmental_interactions import derive_capabilities, preferred_resources
 from .organism_controller import OrganismController, WorldAgent
 # Autopoiesis (v1.1, opt-in): lifecycle guards + genome live in the
@@ -134,6 +134,9 @@ def run_world_simulation(world: World, population: dict[str, int],
                 "dev_stage": "adult",
             })
 
+    # Species-independent relations derived from agent profiles.
+    predator_prey, competition = derive_relations(
+        {item["agent"].species: item["profile"] for item in agents})
     events: list[dict[str, Any]] = []
     competition_events = 0
     predation_events = 0
@@ -273,7 +276,7 @@ def run_world_simulation(world: World, population: dict[str, int],
                 o = other["agent"]
                 if o is agent or not o.alive:
                     continue
-                if agent.species in PREDATOR_PREY.get(o.species, set()) \
+                if agent.species in predator_prey.get(o.species, set()) \
                         and step > satiated_until.get(o.id, 0):
                     if math.hypot(o.x - agent.x, o.z - agent.z) < 12:
                         threat = o
@@ -371,7 +374,7 @@ def run_world_simulation(world: World, population: dict[str, int],
                     # competition event; stress scales with scarcity, so
                     # drought (which shrinks the resource and crowds the
                     # survivors onto what is left) raises competition
-                    if sb in COMPETITION.get(sa, set()):
+                    if sb in competition.get(sa, set()):
                         competition_events += 1
                         bump = 0.02 + 0.05 * scarcity
                         a["state"].stress = min(1.0, a["state"].stress + bump)
@@ -388,7 +391,7 @@ def run_world_simulation(world: World, population: dict[str, int],
                 if d > 6:
                     continue
                 sa, sb = a["agent"].species, b["agent"].species
-                if sb in PREDATOR_PREY.get(sa, set()) \
+                if sb in predator_prey.get(sa, set()) \
                         and step > satiated_until.get(a["agent"].id, 0):
                     predation_events += 1
                     # satiation: a fed predator stops hunting for 15 ticks

@@ -172,7 +172,7 @@ def cross(payload: dict):
         vals = []
         for gt, p in probs[locus].items():
             gm = _genome.homozygous_genotype(
-                ga.species or "pikachu", {locus: gt}, seed=seed)
+                ga.species or "organism", {locus: gt}, seed=seed)
             vals.append((_traits.locus_phenotype(locus, gm, base_params,
                                                  base_pers), p))
         mean = sum(v * p for v, p in vals)

@@ -56,6 +56,15 @@ MATING_SYSTEMS: dict[str, dict[str, Any]] = {
 }
 
 
+def universal_breeder_species(rules: Optional[dict[str, Any]] = None) -> set[str]:
+    """Canonical-layer data: species that can breed with any breedable
+    partner. Base engine reads this set; it never names a species."""
+    rules = rules or get_breeding_rules()["rules"]
+    return {str(x).lower() for x in
+            (rules.get("ditto_compatibility") or {}).get(
+                "universal_breeder_species", [])}
+
+
 def mating_system_for(species: str) -> str:
     row = get_species_row(species)
     return row.mating_system if row else "promiscuity"
@@ -81,21 +90,25 @@ def check_compatibility(a: OrganismDescriptor, b: OrganismDescriptor,
     rules = rules or get_breeding_rules()["rules"]
     blocks: list[str] = []
     reasons: list[str] = []
+    # Species independence: universal breeders are canonical-layer
+    # DATA (rules.ditto_compatibility.universal_breeder_species), not
+    # a species name hard-coded in the base compatibility engine.
+    universal = universal_breeder_species(rules)
     ditto = False
-    a_ditto = a.species == "ditto"
-    b_ditto = b.species == "ditto"
+    a_ditto = a.species.lower() in universal
+    b_ditto = b.species.lower() in universal
 
     # --- canonical layer: species / egg group / Ditto / genderless ---
     if a_ditto or b_ditto:
         ditto = True
         other = b if a_ditto else a
         if a_ditto and b_ditto:
-            blocks.append("Ditto cannot breed with Ditto (canonical rule)")
-        elif other.sex == "genderless" and other.species not in ("ditto",):
+            blocks.append("universal breeders (Ditto) cannot breed with each other (canonical rule)")
+        elif other.sex == "genderless" and other.species.lower() not in universal:
             # Genderless breedable species can breed with Ditto.
-            reasons.append("Ditto with genderless breedable partner (canonical rule)")
+            reasons.append("universal breeder with genderless breedable partner (canonical rule)")
         else:
-            reasons.append("Ditto compatibility (canonical rule)")
+            reasons.append("universal-breeder compatibility (canonical rule)")
     else:
         groups_a = egg_groups_a if egg_groups_a is not None else _seed_groups(a.species)
         groups_b = egg_groups_b if egg_groups_b is not None else _seed_groups(b.species)
@@ -106,7 +119,7 @@ def check_compatibility(a: OrganismDescriptor, b: OrganismDescriptor,
             blocks.append(f"egg-group incompatible: {why}")
         # Genderless without Ditto cannot breed (canonical).
         if a.sex == "genderless" or b.sex == "genderless":
-            blocks.append("genderless organism requires a Ditto partner (canonical rule)")
+            blocks.append("genderless organism requires a universal-breeder partner (canonical rule)")
 
     # --- sex compatibility (biological layer) ---
     row_a = get_species_row(a.species)
@@ -274,8 +287,8 @@ def inherit_params(genome_a: "SyntheticGenome", genome_b: "SyntheticGenome",
     policy genome continues to be recombined exactly as in v1.1.
     One inheritance path, not two competing ones.
 
-    Modes: "sexual" (segregation from both parents), "ditto" (the
-    non-Ditto parent supplies both allele sets — genome_b is the
+    Modes: "sexual" (segregation from both parents), "universal" (the
+    non-universal-breeder parent supplies both allele sets — genome_b is the
     partner), "clonal" (asexual / parthenogenesis: parent's
     genotype + mutation draws only).
     Returns (child_params, child_genome, mutation_events,
@@ -293,8 +306,8 @@ def inherit_params(genome_a: "SyntheticGenome", genome_b: "SyntheticGenome",
         pa = pb = genome_a
         ppa = ppb = params_a
         pers_a = pers_b = personality_a
-    elif mode == "ditto":
-        child_genome, events = _genome.ditto_genotype(genome_b, rng)
+    elif mode in ("universal", "ditto"):  # legacy mode alias
+        child_genome, events = _genome.universal_breeder_genotype(genome_b, rng)
         pa = pb = genome_b
         ppa = ppb = params_b
         pers_a = pers_b = personality_b

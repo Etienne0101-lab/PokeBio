@@ -75,8 +75,11 @@ def test_seed_bank_rescue_reintroduces_extinct_founders():
                    autopoiesis=True, evolution=True,
                    environments=True, biodiversity=BIO)
     model.run(50)  # rescue fires step 1 and again ~step 49
-    species = {a.species for a in model.agents if a.alive}
-    assert "pikachu" in species and "pidgeotto" in species
+    # Rescue proof is the reintroduction events: rescued prey may
+    # legitimately be predated afterwards (ecosystem dynamism).
+    rescued = {e["species"] for e in model.events
+               if e["type"] == "reintroduction"}
+    assert "pikachu" in rescued and "pidgeotto" in rescued
     assert model.biodiversity_stats["reintroductions"] >= 4
     assert any(e["type"] == "reintroduction" for e in model.events)
 
