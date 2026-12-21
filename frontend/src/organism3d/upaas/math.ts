@@ -244,6 +244,9 @@ export function boundedChainTarget(
 export function groundClampY(
   bobY: number, pitch: number, roll: number, amp: number,
 ): number {
-  const tiltLift = (Math.abs(pitch) + Math.abs(roll)) * 0.1 * amp
+  // 0.18 m per radian: low parts (folded wing tips, chest) sit
+  // ~0.5-0.9 m from the feet origin, so 0.1 under-compensated and
+  // feed/sleep pitch still buried them (2026-12-21 Pidgeotto).
+  const tiltLift = (Math.abs(pitch) + Math.abs(roll)) * 0.18 * amp
   return Math.max(0, bobY * amp + tiltLift)
 }

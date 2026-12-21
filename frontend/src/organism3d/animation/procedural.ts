@@ -285,8 +285,52 @@ export function wingCycleFor(
       return { fold: 0.08, amplitude: 0.55, hz: 2.8 * vigor, mode: 'display' }
     case 'sleep':
       return { fold: 1, amplitude: 0.03, hz: 0.35, mode: 'folded' }
-    default: // idle, feed, drink, groom, investigate, recover, react, ko, turn, swim
+    case 'feed':
+    case 'drink':
+      // Fully tucked while pecking/drinking: at fold 0.88 the long
+      // primary tips draped to the ground plane and the feed body
+      // pitch buried them (Pidgeotto Eat screenshot 2026-12-21).
+      return { fold: 1, amplitude: 0.04, hz: 0.5, mode: 'folded' }
+    default: // idle, groom, investigate, recover, react, ko, turn, swim
       return { fold: 0.88, amplitude: 0.07, hz: 0.55, mode: 'folded' }
+  }
+}
+
+export interface FeedPosture {
+  /** Whole-body pitch toward food/water (radians, capped). */
+  bodyPitch: number
+  /** Whole-body vertical offset; never negative while feeding. */
+  bobY: number
+  /** Head/neck dip carrying the reach instead of the body. */
+  headPitch: number
+  /** 0..1 dip phase (0 upright, 1 fully dipped). */
+  dip: number
+}
+
+/** Feed/drink posture per family. Pecking/grazing reach comes from
+ *  the head/neck, NOT whole-body pitch: the old uniform 0.38 rad
+ *  body pitch about the feet origin rotated low body parts (folded
+ *  wing tips, chest, forelegs) through the ground mesh while the
+ *  ground clamp only compensated ~0.04 m (Pidgeotto Eat screenshot
+ *  2026-12-21, wing tips buried). Body pitch is capped per family,
+ *  bob lifts slightly with the dip instead of sinking, and the
+ *  head dip deepens to keep the feeding read. */
+export function feedPostureFor(
+  family: LocomotionFamily, t: number, vigor = 1,
+): FeedPosture {
+  const raw = Math.max(0, Math.sin(t * 1.9 * vigor))
+  const dip = raw * raw
+  const bodyCap = family === 'avian' ? 0.1
+    : family === 'quadrupedal' || family === 'insectoid'
+      || family === 'multi-limbed' ? 0.12
+    : family === 'serpentine' || family === 'aquatic'
+      || family === 'floating' ? 0.14
+    : 0.18 // bipedal/plant/amorphous bend at the waist/body
+  return {
+    bodyPitch: dip * bodyCap,
+    bobY: dip * 0.03,
+    headPitch: raw * 0.55,
+    dip,
   }
 }
 
@@ -752,6 +796,7 @@ export class ProceduralAnimator {
     }
 
     // -- semantic-state overlays ---------------------------------------
+    let feedDip = 0
     switch (p.state) {
       case 'sleep':
         bobY = Math.sin(t * 0.9) * 0.015 - 0.06
@@ -765,10 +810,13 @@ export class ProceduralAnimator {
         break
       case 'feed':
       case 'drink': {
-        // Periodic dip toward the ground/water.
-        const dip = Math.max(0, Math.sin(t * 1.9 * vigor))
-        pitch += dip * dip * 0.38
-        bobY -= dip * 0.05
+        // Head/neck-led dip; body pitch capped per family and bob
+        // lifts with the dip so folded wings/chest/forelegs never
+        // rotate through the ground (see feedPostureFor).
+        const fp = feedPostureFor(family, t, vigor)
+        feedDip = fp.dip
+        pitch += fp.bodyPitch
+        bobY += fp.bobY
         break
       }
       case 'display':
@@ -967,9 +1015,13 @@ export class ProceduralAnimator {
       } else {
         const waveAmp = 0.07 * amp * vigor
           / Math.sqrt(Math.max(1, this.chain.length - 1))
+        // Neck/spine share of the feed reach, divided across the
+        // chain so it cannot compound into a body fold.
+        const neckDip = feedDip * 0.3 * amp
+          / Math.max(1, this.chain.length)
         this.chain.forEach((ref, i) => {
           const wave = Math.sin(t * Math.PI * 2 * 0.45 - i * 0.85) * waveAmp
-          this.setBoneAxis(ref, wave * 0.4, wave)
+          this.setBoneAxis(ref, wave * 0.4 + neckDip, wave)
         })
       }
     }
@@ -980,7 +1032,7 @@ export class ProceduralAnimator {
       let headYaw = Math.sin(t * 0.8) * 0.06
       if (p.state === 'sleep') headPitch = 0.42
       else if (p.state === 'feed' || p.state === 'drink') {
-        headPitch = Math.max(0, Math.sin(t * 1.9 * vigor)) * 0.4
+        headPitch = feedPostureFor(family, t, vigor).headPitch
       } else if (p.state === 'investigate') {
         headPitch = Math.sin(t * 2.6) * 0.14
         headYaw = Math.sin(t * 1.8) * 0.3

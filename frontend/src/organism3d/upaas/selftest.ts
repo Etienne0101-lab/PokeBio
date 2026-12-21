@@ -147,6 +147,7 @@ console.log('UPAAS selftest: all passed')
 
 import {
   FAMILY_MOVEMENT, armRoleFor, armSwingRotation, effectiveAltitude,
+  feedPostureFor,
   groundingDropM, isTPoseArmDir, serpentineWave, swingAxisFor,
   wholeBodyOrganic, wingBoneSide,
   wingCycleFor, legGaitRotation, legRoleFor, wingRotation,
@@ -173,6 +174,36 @@ console.log('wing cycle (Pidgeotto regression)')
   check('run flap faster than fly cruise', run.hz > fly.hz)
   check('flap amplitude scales with velocity',
     wingCycleFor('fly', 5).amplitude > wingCycleFor('fly', 1.5).amplitude)
+  const feed = wingCycleFor('feed', 0)
+  check('feed wings fully tucked (tips off ground)',
+    feed.mode === 'folded' && feed.fold === 1 && feed.amplitude <= 0.05)
+  check('drink wings fully tucked', wingCycleFor('drink', 0).fold === 1)
+}
+
+console.log('feed posture ground clearance (Pidgeotto Eat clipping)')
+{
+  const families = ['avian', 'bipedal', 'quadrupedal', 'serpentine',
+    'aquatic', 'insectoid', 'plant', 'floating', 'multi-limbed',
+    'amorphous'] as const
+  let worstPitch = 0, minBob = Infinity, maxHead = 0, maxDip = 0
+  for (const fam of families) {
+    for (let i = 0; i < 720; i++) {
+      const fp = feedPostureFor(fam, (i / 720) * 20, 1.2)
+      worstPitch = Math.max(worstPitch, fp.bodyPitch)
+      minBob = Math.min(minBob, fp.bobY)
+      maxHead = Math.max(maxHead, fp.headPitch)
+      maxDip = Math.max(maxDip, fp.dip)
+    }
+  }
+  check('feed body pitch capped all families (was 0.38)',
+    worstPitch <= 0.18)
+  check('avian feed body pitch <= 0.1',
+    Math.max(...Array.from({ length: 720 }, (_, i) =>
+      feedPostureFor('avian', (i / 720) * 20, 1.2).bodyPitch)) <= 0.1)
+  check('feed bob never sinks', minBob >= 0)
+  check('feed head dip carries the reach', maxHead >= 0.5 && maxDip > 0.9)
+  check('feed ground clamp lifts with capped pitch',
+    groundClampY(0.03, 0.1, 0.035, 1) > 0.04)
 }
 
 console.log('avian leg/foot gait stability')
