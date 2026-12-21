@@ -70,3 +70,76 @@ def test_hlee_gemini_404_fallback_chain(monkeypatch):
     out=ai_client.narrate({})
     assert out["source"]=="local_deterministic_fallback" and len(seen)==1
     assert "test-value-not-real" not in str(out)
+
+from app.hlee import affinity, weather as wx
+
+def test_wmo_mapping_and_conditions():
+    assert wx.map_wmo(0, 5)[0] == "clear"
+    assert wx.map_wmo(0, 90)[0] == "overcast"
+    assert wx.map_wmo(65)[0] == "heavy_rain"
+    assert wx.map_wmo(95)[0] == "thunderstorm"
+    assert wx.map_wmo(71)[0] == "snow" and wx.map_wmo(45)[0] == "fog"
+    c = wx.conditions_for("thunderstorm", 31, 40, True, 90)
+    assert {"rain", "thunderstorm", "heat", "wind"} <= set(c)
+    assert "sunny" in wx.conditions_for("clear", 22, 5, True, 10)
+    assert "night" in wx.conditions_for("clear", 22, 5, False, 10)
+
+_RAW = {"timezone": "America/New_York",
+        "current": {"time": "2026-12-21T01:00", "temperature_2m": 2.0,
+                    "relative_humidity_2m": 80, "apparent_temperature": -2.0,
+                    "is_day": 0, "precipitation": 1.2, "rain": 1.2,
+                    "snowfall": 0, "weather_code": 63, "cloud_cover": 95,
+                    "pressure_msl": 1010, "wind_speed_10m": 30,
+                    "wind_gusts_10m": 55, "wind_direction_10m": 180},
+        "hourly": {"time": ["2026-12-21T01:00", "2026-12-21T02:00"],
+                   "temperature_2m": [2, 1], "precipitation": [1.2, .5],
+                   "precipitation_probability": [90, 70],
+                   "weather_code": [63, 61], "cloud_cover": [95, 90],
+                   "wind_speed_10m": [30, 25]}}
+
+def test_live_weather_cache_and_fallback():
+    wx._cache.clear()
+    out = wx.live_weather(_fetcher=lambda la, lo: _RAW, _now=1000)
+    assert out["source"] == "open_meteo" and out["weather"] == "light_rain"
+    assert out["observed_at"] == "2026-12-21T01:00" and out["humidity"] == .8
+    assert out["forecast_hourly"] and "rain" in out["conditions"]
+    cached = wx.live_weather(_now=1100)  # within TTL, no fetch
+    assert cached["cached"] is True and cached["source"] == "open_meteo"
+    def boom(la, lo): raise OSError("down")
+    stale = wx.live_weather(_fetcher=boom, _now=1000 + wx.CACHE_TTL_S + 1)
+    assert stale["source"] == "open_meteo_stale_cache"
+    wx._cache.clear()
+    fb = wx.live_weather(1, 2, "Nowhere", _fetcher=boom)
+    assert fb["source"] == "fallback_simulated" and fb["weather"] is None
+
+def test_apply_live_drives_state():
+    s = core.HleeState(); m0 = s.soil_moisture
+    live = wx.live_weather(_fetcher=lambda la, lo: _RAW, _now=2000)
+    snap = wx.apply_live(s, live)
+    assert snap["weather"] == "light_rain" and snap["weather_source"] == "open_meteo"
+    assert snap["hour"] == 1.0 and snap["temperature_c"] == 2.0
+    assert s.soil_moisture > m0 and "rain" in snap["conditions"]
+    ctx = s.context(0, 0, "squirtle")
+    assert ctx["weather_source"] == "open_meteo" and ctx["humidity"] == .8
+
+def test_affinity_types_and_abilities():
+    assert affinity.affinity("squirtle", ["rain"])["affinity_score"] > 0
+    assert affinity.affinity("charmander", ["rain"])["band"] == "sheltering"
+    assert affinity.affinity("pikachu", ["thunderstorm"])["band"] == "thriving"
+    assert affinity.affinity("bulbasaur", ["sunny"])["affinity_score"] > 0
+    # Ability-driven: Seel has Hydration + Ice Body (hidden).
+    seel_snow = affinity.affinity("seel", ["snow"])
+    assert any("Ice Body" in r for r in seel_snow["reasons"])
+    assert seel_snow["affinity_score"] > affinity.affinity("squirtle", ["snow"])["affinity_score"]
+    # Sandstorm: ground/rock favoured, flying stressed.
+    assert affinity.affinity("sandshrew", ["sandstorm"])["affinity_score"] > .5
+    assert affinity.affinity("pidgeotto", ["sandstorm"])["affinity_score"] < 0
+    # Speed abilities + shelter modifiers bounded.
+    oddish = affinity.affinity("oddish", ["sunny"])  # Chlorophyll (hidden)
+    assert oddish["modifiers"]["speed_boost"] is True
+    assert oddish["modifiers"]["activity"] > 1.2
+    char = affinity.affinity("charmander", ["heavy_rain", "rain"])
+    assert char["modifiers"]["shelter_seeking"] > .5
+    assert affinity.affinity("missingno", ["rain"])["error"] == "unknown species"
+    # All 151 species resolve with types.
+    assert len(affinity.species_data()) == 151

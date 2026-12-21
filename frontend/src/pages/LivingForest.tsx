@@ -3,8 +3,9 @@ import { Canvas, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { OrganismModel } from '../organism3d/rendering/OrganismModel'
-import { WEATHERS, QUALITIES, creekX, sunPosition, isRain,
-  type HleeState, type VegPlacement, type TerrainCell } from '../features/environment/hlee'
+import { WEATHERS, QUALITIES, creekX, sunPosition, isRain, BROOKLYN,
+  type HleeState, type VegPlacement, type TerrainCell,
+  type LiveWeather, type Affinity } from '../features/environment/hlee'
 
 const api = (p: string, init?: RequestInit) =>
   fetch(`/api/v1${p}`, init).then(r => { if (!r.ok) throw new Error(p); return r.json() })
@@ -86,7 +87,7 @@ function Water({ level }: { level: number }) {
   </group>
 }
 
-function Rain({ heavy }: { heavy: boolean }) {
+function Rain({ heavy, snow = false }: { heavy: boolean; snow?: boolean }) {
   const ref = useRef<THREE.Points>(null!)
   const geo = useMemo(() => {
     const n = heavy ? 2500 : 1000, arr = new Float32Array(n * 3)
@@ -95,10 +96,10 @@ function Rain({ heavy }: { heavy: boolean }) {
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.BufferAttribute(arr, 3)); return g }, [heavy])
   useFrame((_, dt) => { if (ref.current) {
-    ref.current.position.y -= dt * 22
+    ref.current.position.y -= dt * (snow ? 4 : 22)
     if (ref.current.position.y < -35) ref.current.position.y = 0 } })
   return <points ref={ref} geometry={geo}>
-    <pointsMaterial color="#bcd6e8" size={.14} transparent opacity={.7} /></points>
+    <pointsMaterial color={snow ? "#ffffff" : "#bcd6e8"} size={snow ? .22 : .14} transparent opacity={.8} /></points>
 }
 
 const CAST: [string, [number, number, number], string][] = [
@@ -115,6 +116,10 @@ export default function LivingForest() {
   const [ctx, setCtx] = useState<any>(null)
   const [ai, setAi] = useState<any>(null)
   const [audio, setAudio] = useState(false)
+  const [mode, setMode] = useState<'live' | 'simulated'>('live')
+  const [live, setLive] = useState<LiveWeather | null>(null)
+  const [loc, setLoc] = useState(BROOKLYN)
+  const [aff, setAff] = useState<Record<string, Affinity>>({})
   const audioRef = useRef<{ ctx: AudioContext; gain: GainNode } | null>(null)
   const load = async (q = quality) => {
     const [st, te, ve] = await Promise.all([api('/hlee/status'),
@@ -123,7 +128,26 @@ export default function LivingForest() {
     setCells(te.cells); setVeg(ve.placements)
     setCtx(await api('/hlee/context?x=-18&z=8&organism_id=pikachu'))
   }
-  useEffect(() => { load().catch(() => {}) }, [])
+  const loadLive = async (l = loc) => {
+    const w: LiveWeather = await api(
+      `/hlee/weather?lat=${l.lat}&lon=${l.lon}&label=${encodeURIComponent(l.label)}`)
+    setLive(w)
+    if (w.weather && w.state) { setWeather(w.weather); setState(w.state) }
+    const a = await api(`/hlee/affinity?species=${CAST.map(c => c[0]).join(',')}`)
+    setAff(Object.fromEntries(a.results.map((r: Affinity) => [r.species, r])))
+    setCtx(await api('/hlee/context?x=-18&z=8&species=pikachu'))
+  }
+  useEffect(() => { load().then(() => loadLive()).catch(() => {}) }, [])
+  useEffect(() => {  // real-time refresh while live mode is on
+    if (mode !== 'live') return
+    const id = setInterval(() => loadLive().catch(() => {}), 5 * 60 * 1000)
+    return () => clearInterval(id)
+  }, [mode, loc])
+  const useGeolocation = () => navigator.geolocation?.getCurrentPosition(pos => {
+    const l = { lat: +pos.coords.latitude.toFixed(4),
+      lon: +pos.coords.longitude.toFixed(4), label: 'Your location' }
+    setLoc(l); setMode('live'); loadLive(l).catch(() => {})
+  }, () => {})
   const advance = async (w?: string) => {
     const s = await api('/hlee/advance', { method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -145,7 +169,10 @@ export default function LivingForest() {
     if (audio) a.ctx.suspend(); else a.ctx.resume()
     setAudio(!audio) }
   const hour = state?.hour ?? 9, sun = sunPosition(hour)
-  const foggy = ['fog','mist'].includes(weather)
+  const foggy = ['fog','mist','sandstorm'].includes(weather)
+  const windScale = mode === 'live' && live?.wind_kmh != null
+    ? Math.max(.3, Math.min(3, live.wind_kmh / 18))
+    : weather === 'thunderstorm' ? 2.4 : isRain(weather) ? 1.4 : .7
   return <div className="p-4 space-y-3">
     <h1 className="text-2xl font-bold">Living Forest — HLEE</h1>
     <p className="text-sm opacity-80">Hyperrealistic Living Environment Engine reference
@@ -153,7 +180,15 @@ export default function LivingForest() {
       day/night, EIL spatial context feeding OSIA/physiology/UPAAS. Modelled simulation;
       vegetation/water are procedural approximations, not photogrammetry or fluid sim.</p>
     <div className="flex flex-wrap gap-2 items-center">
-      <select value={weather} onChange={e => { setWeather(e.target.value); advance(e.target.value) }}
+      <button onClick={() => { setMode('live'); loadLive().catch(() => {}) }}
+        className={mode === 'live' ? 'bg-sky-700 rounded px-3 py-1' : 'bg-neutral-700 rounded px-3 py-1'}>
+        Live weather</button>
+      <button onClick={() => setMode('simulated')}
+        className={mode === 'simulated' ? 'bg-sky-700 rounded px-3 py-1' : 'bg-neutral-700 rounded px-3 py-1'}>
+        Simulated</button>
+      <button onClick={useGeolocation} className="bg-neutral-700 rounded px-3 py-1">
+        Use my location</button>
+      <select value={weather} disabled={mode === 'live'} onChange={e => { setWeather(e.target.value); advance(e.target.value) }}
         className="bg-neutral-800 rounded px-2 py-1">
         {WEATHERS.map(w => <option key={w}>{w}</option>)}</select>
       <select value={quality} onChange={e => { setQuality(e.target.value); load(e.target.value) }}
@@ -166,6 +201,20 @@ export default function LivingForest() {
         soil moisture {(state.soil_moisture*100).toFixed(0)}% ·
         creek {(state.creek_level*100).toFixed(0)}%</span>}
     </div>
+    {mode === 'live' && live && <div className="text-sm bg-sky-950 rounded p-3">
+      <b>{live.location.label}</b> · {live.condition ?? 'provider unreachable'} ·
+      {' '}{live.temperature_c}°C (feels {live.apparent_temperature_c}°C) ·
+      humidity {live.humidity != null ? `${Math.round(live.humidity * 100)}%` : '—'} ·
+      wind {live.wind_kmh} km/h (gusts {live.wind_gusts_kmh}) ·
+      precip {live.precipitation_mm} mm · cloud {live.cloud_cover}%
+      <div className="opacity-70">{live.label} · observed {live.observed_at}
+        {live.cached ? ' · cached' : ''} · conditions: {live.conditions.join(', ') || '—'}</div>
+      {live.forecast_hourly.length > 0 && <div className="opacity-80">
+        Next hours: {live.forecast_hourly.slice(0, 6).map(f =>
+          `${f.time.slice(11, 16)} ${f.condition} ${f.temperature_c}°C` +
+          (f.precipitation_probability != null ? ` (${f.precipitation_probability}%)` : '')
+        ).join(' · ')}</div>}
+    </div>}
     <div style={{ height: '68vh' }} className="rounded overflow-hidden">
       <Canvas shadows camera={{ position: [26, 18, 38], fov: 50 }} dpr={[1, 1.75]}>
         <color attach="background" args={[hour < 6 || hour > 19 ? '#101826' :
@@ -175,12 +224,18 @@ export default function LivingForest() {
         <directionalLight position={sun} intensity={.4 + (state?.light_intensity ?? .8) * 1.6}
           castShadow shadow-mapSize={[1024, 1024]} />
         {cells.length > 0 && <Terrain cells={cells} n={49} />}
-        <Vegetation veg={veg} wind={weather === 'thunderstorm' ? 2.4 : isRain(weather) ? 1.4 : .7} />
+        <Vegetation veg={veg} wind={windScale} />
         <Water level={state?.creek_level ?? .45} />
         {isRain(weather) && <Rain heavy={weather !== 'light_rain'} />}
-        {CAST.map(([sp, pos, beh]) => <OrganismModel key={sp} species={sp}
-          position={pos} behavior={beh} velocity={beh === 'walk' ? .8 : 0}
-          semanticState={beh === 'walk' ? 'walk' : 'idle'} />)}
+        {weather === 'snow' && <Rain heavy={false} snow />}
+        {CAST.map(([sp, pos, beh]) => {
+          const a = aff[sp]
+          const sheltering = !!a && a.modifiers.shelter_seeking > .5 && beh !== 'swim'
+          const b = sheltering ? 'idle' : beh
+          return <OrganismModel key={sp} species={sp}
+            position={pos} behavior={b}
+            velocity={b === 'walk' ? .8 * (a?.modifiers.activity ?? 1) : 0}
+            semanticState={b === 'walk' ? 'walk' : 'idle'} /> })}
         <OrbitControls maxPolarAngle={Math.PI / 2.05} maxDistance={110} />
       </Canvas>
     </div>
@@ -192,6 +247,20 @@ export default function LivingForest() {
       food {(ctx.food_availability*100).toFixed(0)}%
       {ctx.hazards?.length ? ` · hazards: ${ctx.hazards.join(', ')}` : ''}
       <div className="opacity-70">{ctx.label}</div></div>}
+    {Object.keys(aff).length > 0 && <div className="text-sm bg-neutral-900 rounded p-3">
+      <b>Weather affinity</b> <span className="opacity-70">(types/abilities vs
+      current conditions; modelled simulation parameters)</span>
+      <div className="flex flex-wrap gap-2 mt-2">
+        {CAST.map(([sp]) => { const a = aff[sp]; if (!a) return null
+          const col = a.affinity_score >= .15 ? 'bg-emerald-800' :
+            a.affinity_score <= -.15 ? 'bg-red-900' : 'bg-neutral-700'
+          return <span key={sp} title={a.reasons.join('; ') || 'no strong weather interaction'}
+            className={`${col} rounded px-2 py-1`}>
+            {sp} ({a.types.join('/')}) {a.affinity_score >= 0 ? '+' : ''}
+            {a.affinity_score.toFixed(2)} {a.band}
+            {a.modifiers.speed_boost ? ' · speed↑' : ''}
+            {a.modifiers.shelter_seeking > .5 ? ' · sheltering' : ''}</span> })}
+      </div></div>}
     {ai && <p className="text-xs opacity-70">HLEE_API: {ai.configured ?
       `configured via ${ai.key_env_name}` : 'not configured in runtime (labelled local fallback)'}</p>}
   </div>

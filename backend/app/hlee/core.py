@@ -13,7 +13,7 @@ from pathlib import Path
 
 WORLD_M = 120.0
 WEATHERS = ("clear","partly_cloudy","overcast","light_rain","heavy_rain",
-            "thunderstorm","fog","mist","snow")
+            "thunderstorm","fog","mist","snow","sandstorm")
 QUALITY = {"low":{"trees":60,"grass":400,"shadow":512},
            "medium":{"trees":140,"grass":1200,"shadow":1024},
            "high":{"trees":260,"grass":3000,"shadow":2048},
@@ -81,10 +81,17 @@ class HleeState:
         self.seed=seed; self.tick=0; self.hour=9.0; self.weather="clear"
         self.soil_moisture=.52; self.creek_level=.45; self.disturbance={}
         self.events=[]
+        # Live-weather overlay (real observations via Open-Meteo; None in
+        # simulated mode). See app/hlee/weather.py.
+        self.weather_source="simulated"; self.location_label=None
+        self.observed_at=None; self.temperature_c=None; self.humidity=None
+        self.wind_kmh=None; self.cloud_cover=None; self.precipitation_mm=None
+        self.is_day=True; self.conditions=[]
     def advance(self,hours=1.0,weather=None):
         self.tick+=1; self.hour=(self.hour+hours)%24
         if weather in WEATHERS and weather!=self.weather:
-            self.weather=weather
+            self.weather=weather; self.weather_source="simulated"
+            self.observed_at=None; self.conditions=[]
             self.events.append({"tick":self.tick,"type":"weather","weather":weather})
         rain={"light_rain":.06,"heavy_rain":.14,"thunderstorm":.18,"snow":.03}.get(self.weather,0)
         evap=.012 if 8<self.hour<18 else .004
@@ -105,7 +112,7 @@ class HleeState:
         elev=math.sin(a) if 6<=self.hour<=18 else -math.sin((self.hour-18)/12*math.pi)*.4
         return {"hour":round(self.hour,2),"sun_elevation":round(elev,3),
                 "light_intensity":round(max(.04,min(1,elev*1.15))*
-                    {"overcast":.55,"heavy_rain":.45,"thunderstorm":.4,"fog":.6}.get(self.weather,1),3),
+                    {"overcast":.55,"heavy_rain":.45,"thunderstorm":.4,"fog":.6,"sandstorm":.5}.get(self.weather,1),3),
                 "phase":"night" if elev<=0 else "morning" if self.hour<10 else
                         "midday" if self.hour<15 else "evening"}
     def snapshot(self):
@@ -113,6 +120,13 @@ class HleeState:
                 "weather":self.weather,"soil_moisture":round(self.soil_moisture,4),
                 "creek_level":round(self.creek_level,4),**self.sun(),
                 "disturbed_cells":len(self.disturbance),"events":self.events[-10:],
+                "weather_source":self.weather_source,
+                "location_label":self.location_label,
+                "observed_at":self.observed_at,
+                "temperature_c":self.temperature_c,"humidity":self.humidity,
+                "wind_kmh":self.wind_kmh,"cloud_cover":self.cloud_cover,
+                "precipitation_mm":self.precipitation_mm,
+                "is_day":self.is_day,"conditions":self.conditions,
                 "label":"modelled environmental simulation state"}
     def context(self,x,z,organism_id=None):
         c=classify(self.seed,x,z,self.soil_moisture); s=self.sun()
@@ -120,18 +134,25 @@ class HleeState:
                          if math.hypot(v["x"]-x,v["z"]-z)<9)/14)
         rain=self.weather in("light_rain","heavy_rain","thunderstorm")
         return {"organism_id":organism_id,"position":{"x":x,"y":c["height_m"],"z":z},
-          "temperature_c":round(14+9*s["light_intensity"]-(4 if rain else 0)-c["height_m"]*.4,2),
-          "humidity":round(min(1,.35+self.soil_moisture*.5+(.2 if rain else 0)),3),
+          "temperature_c":round((self.temperature_c if self.temperature_c is not None
+              else 14+9*s["light_intensity"]-(4 if rain else 0))-c["height_m"]*.4,2),
+          "humidity":round(self.humidity if self.humidity is not None
+              else min(1,.35+self.soil_moisture*.5+(.2 if rain else 0)),3),
           "light_intensity":round(s["light_intensity"]*(1-canopy*.65),3),
-          "wind_exposure":round(max(.05,1-canopy*.7)*({"thunderstorm":1,"heavy_rain":.7}.get(self.weather,.35)),3),
+          "wind_exposure":round(max(.05,1-canopy*.7)*(
+              min(1,self.wind_kmh/60) if self.wind_kmh is not None
+              else {"thunderstorm":1,"heavy_rain":.7}.get(self.weather,.35)),3),
           "precipitation":1.0 if rain else 0.0,"weather":self.weather,
           "terrain_type":c["terrain"],"soil_moisture":c["soil_moisture"],
           "nearby_water":round(max(0,1-c["distance_to_water_m"]/30),3),
           "shelter_availability":round(canopy,3),
           "food_availability":round(c["vegetation_suitability"]*(0.5+self.soil_moisture*.6),3),
+          "weather_source":self.weather_source,"observed_at":self.observed_at,
+          "conditions":self.conditions,
           "hazards":(["lightning"] if self.weather=="thunderstorm" else
+                     ["sandstorm"] if self.weather=="sandstorm" else
                      ["flooding"] if self.creek_level>.85 and c["terrain"]=="wet_bank" else []),
-          "visibility":round({"fog":.25,"mist":.5,"heavy_rain":.55}.get(self.weather,1)*max(.15,s["light_intensity"]),3),
+          "visibility":round({"fog":.25,"mist":.5,"heavy_rain":.55,"sandstorm":.3}.get(self.weather,1)*max(.15,s["light_intensity"]),3),
           "label":"EIL modelled spatial context for OSIA/physiology/UPAAS"}
 
 _state=HleeState()

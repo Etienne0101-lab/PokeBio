@@ -71,3 +71,31 @@ world), shadows single cascade. Next: OSIA/physiology EIL wiring,
 vegetation growth over automation ticks, WorldForge panorama blend,
 per-organism disturbance from habitat movement, audio spatialization
 by organism position.
+
+## Real-time weather + type/ability affinity (2026-12-21)
+- `GET /hlee/weather?lat&lon&label&apply` — Open-Meteo (free, no key)
+  current + hourly forecast, backend cache 10 min, timeout 8 s.
+  Default Brooklyn, NY (Stephen); frontend geolocation opt-in +
+  location label; live/simulated toggle (live default, 5-min refresh).
+  WMO codes + cloud cover map to HLEE weather; temperature, humidity,
+  wind/gusts, precipitation, cloud, day/night and local clock drive
+  scene atmosphere/lighting/hydrology (soil moisture, creek level).
+  Source labelled `open_meteo` / `open_meteo_stale_cache` /
+  `fallback_simulated` with provider `observed_at` — observations are
+  never fabricated.
+- Affinity engine (`backend/app/hlee/affinity.py`): all 151 species'
+  types + abilities/hidden abilities from `seed_benchmarks.json` vs
+  condition tags (rain/heavy_rain/thunderstorm/sunny/clear/snow/fog/
+  wind/heat/cold/night/sandstorm). Canonical ability mechanics
+  modelled: Rain Dish/Swift Swim/Hydration, Dry Skin, Chlorophyll/
+  Flower Gift/Solar Power (tradeoff)/Leaf Guard, Ice Body/Snow Cloak/
+  Slush Rush, Sand Veil/Rush/Force, Forecast, Cloud Nine/Air Lock,
+  Lightning Rod, Keen Eye, etc. Score -1..+1 with reasons and
+  modifiers (comfort, activity, hydration rate, thermal stress,
+  foraging, shelter-seeking, speed boost). Modelled simulation
+  parameters, not canon.
+- `GET /hlee/affinity?species=a,b&conditions=` and
+  `GET /hlee/context?species=` (affinity embedded in EIL context).
+  Living Forest shows live panel + forecast, per-organism affinity
+  chips, cast activity scaled by affinity and shelter posture when
+  shelter-seeking > 0.5 (labelled).
