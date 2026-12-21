@@ -26,7 +26,8 @@ import {
 } from '../animation/AnimationController'
 import {
   BENCHMARK_FIVE, BENCHMARK_FOCUS, EXPRESSION_LIBRARY, EXPRESSION_NAMES,
-  anatomyProfile, blendExpressions, emotionLabel, faceOverlaySuppressed,
+  DEFAULT_FACE_MODE, anatomyProfile, blendExpressions, emotionLabel,
+  faceOverlaySuppressed,
   facialControlStrength,
   type ExpressionName, type FaceMode, type RigMap, type UpaasDrive,
 } from '../upaas'
@@ -216,7 +217,10 @@ export default function Organism3DViewer(props: Organism3DViewerProps) {
   const [lookAtPointer, setLookAtPointer] = useState(true)
   const [reachDemo, setReachDemo] = useState(false)
   const [showJoints, setShowJoints] = useState(false)
-  const [faceMode, setFaceMode] = useState<FaceMode>('hybrid')
+  // Default: the model's own painted/modelled eyes (Tentacruel
+  // standard, Stephen 2026-12-21). Overlay modes are explicit
+  // expression opt-ins only.
+  const [faceMode, setFaceMode] = useState<FaceMode>(DEFAULT_FACE_MODE)
   const [faceIntensity, setFaceIntensity] = useState(0.9)
   const [rig, setRig] = useState<RigMap | null>(null)
   const upaasDrive = useRef<UpaasDrive>({
@@ -675,15 +679,15 @@ export default function Organism3DViewer(props: Organism3DViewerProps) {
         </div>
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-gray-400">
           <span>Face:</span>
-          {(['hybrid', 'overlay', 'bones'] as FaceMode[]).map((m) => (
+          {(['bones', 'hybrid', 'overlay'] as FaceMode[]).map((m) => (
             <button key={m} type="button" className={`${btn(faceMode === m)} capitalize`}
-              title={m === 'hybrid'
-                ? 'Real-time overlay face + rig jaw/ears/head (recommended: sampled models have no blendshapes or eye bones)'
-                : m === 'overlay'
-                  ? 'Real-time overlay face only'
-                  : 'Rig bones/blendshapes only (often near-invisible on Gen-1 models)'}
+              title={m === 'bones'
+                ? "Model's own painted/modelled eyes + rig jaw/ears/head (default — the tried-and-true standard)"
+                : m === 'hybrid'
+                  ? 'Expression mode: real-time overlay face + rig jaw/ears/head (opt-in; can misregister on some species)'
+                  : 'Expression mode: real-time overlay face only (opt-in)'}
               onClick={() => setFaceMode(m)}>
-              {m === 'bones' ? 'Bones only' : m}
+              {m === 'bones' ? 'Model eyes' : m}
             </button>
           ))}
           <label className="ml-1 flex items-center gap-1">

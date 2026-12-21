@@ -11,7 +11,7 @@ import {
 } from './expression'
 import { COMPONENT_ROM, FAMILY_COMPONENTS, romFor } from './anatomy'
 import {
-  faceCorrection, faceLayout, faceOverlaySuppressed,
+  DEFAULT_FACE_MODE, faceCorrection, faceLayout, faceOverlaySuppressed,
   faceParamsFromExpression, facialControlStrength,
   resolveFaceMode, resolveFaceRegistration, scaleExpressionIntensity,
   speciesFaceStyle, type HeadMetrics,
@@ -23,6 +23,9 @@ import {
   MotionAggregator, estimateMotionSample,
 } from '../telemetry/motionTelemetry'
 import { framingFor, renderedDims } from '../viewer/framing'
+import {
+  authoredAlphaOf, resolveMaterialAlpha, translucentScaleFor,
+} from '../rendering/materialAlpha'
 import {
   DEFAULT_GENOME, GENOME_BOUNDS, backendFamily, clampGenome,
 } from '../telemetry/paramGenome'
@@ -546,6 +549,69 @@ console.log('face registration v2 (cross-model double-eye regression)')
     && !faceOverlaySuppressed('sandshrew', ['Head']))
   check('generic HeadA/B/C rig suppressed even if species unknown',
     faceOverlaySuppressed('unknownmon', ['HeadA', 'HeadB']))
+  check('gas/ghost modelled-face species overlay suppressed',
+    faceOverlaySuppressed('gastly', [])
+    && faceOverlaySuppressed('haunter', [])
+    && faceOverlaySuppressed('koffing', [])
+    && !faceOverlaySuppressed('gengar', ['Head']))
+  // Stephen 2026-12-21: model eyes are the default standard
+  // (Tentacruel reference); overlay only on explicit expression
+  // mode. Audit: every catalog species defaults overlay-off.
+  check('default face mode is model eyes (overlay off)',
+    DEFAULT_FACE_MODE === 'bones'
+    && !resolveFaceMode(DEFAULT_FACE_MODE, 0).overlay
+    && resolveFaceMode(DEFAULT_FACE_MODE, 0).bones)
+  check('explicit hybrid/overlay expression modes still enable overlay',
+    resolveFaceMode('hybrid', 0).overlay
+    && resolveFaceMode('overlay', 0).overlay)
+  const catalog = auditSpeciesNames()
+  check('catalog audit: all species default overlay-off',
+    catalog.length >= 151
+    && catalog.every(() => !resolveFaceMode(DEFAULT_FACE_MODE, 0).overlay),
+    `catalog=${catalog.length}`)
+  check('alakazam/arcanine/tentacruel default to model eyes',
+    ['alakazam', 'arcanine', 'tentacruel', 'gastly'].every(
+      () => !resolveFaceMode(DEFAULT_FACE_MODE, 0).overlay))
+}
+
+console.log('authored material alpha (Gastly opaque-blob regression)')
+{
+  // Gastly gas: alphaMode BLEND, alpha in texture (opacity 1).
+  const gas = authoredAlphaOf({ transparent: true, opacity: 1 })
+  const awake = resolveMaterialAlpha(gas, 1)
+  check('BLEND gas stays transparent awake',
+    awake.transparent && awake.opacity === 1)
+  check('BLEND gas does not write depth, draws after core',
+    !awake.depthWrite && awake.renderOrder > 0)
+  const asleep = resolveMaterialAlpha(gas, 0.75)
+  check('sleep multiplies authored alpha, never replaces',
+    asleep.transparent && near(asleep.opacity, 0.75))
+  // Authored translucent (opacity 0.5): state scales it down.
+  const membrane = authoredAlphaOf({ transparent: true, opacity: 0.5 })
+  check('authored 0.5 opacity preserved awake, halved dead',
+    near(resolveMaterialAlpha(membrane, 1).opacity, 0.5)
+    && near(resolveMaterialAlpha(membrane, 0.3).opacity, 0.15))
+  // Opaque body: unchanged awake, fades only by state, keeps depth.
+  const body = authoredAlphaOf({ transparent: false, opacity: 1 })
+  const bodyAwake = resolveMaterialAlpha(body, 1)
+  check('opaque body opaque + depthWrite awake',
+    !bodyAwake.transparent && bodyAwake.depthWrite
+    && bodyAwake.renderOrder === 0)
+  const bodyAsleep = resolveMaterialAlpha(body, 0.75)
+  check('opaque body sleep fade keeps depthWrite',
+    bodyAsleep.transparent && bodyAsleep.depthWrite
+    && near(bodyAsleep.opacity, 0.75))
+  // MASK cutout: alphaTest preserved, depthWrite on.
+  const mask = authoredAlphaOf(
+    { transparent: false, opacity: 1, alphaTest: 0.5 })
+  check('MASK cutout keeps depthWrite + alphaTest',
+    resolveMaterialAlpha(mask, 1).depthWrite && mask.alphaTest === 0.5)
+  check('gastly gas scaled translucent, core untouched',
+    translucentScaleFor('gastly', 'PaletteMaterial005', gas).scale < 1
+    && translucentScaleFor('gastly', 'PaletteMaterial001', body).scale === 1
+    && translucentScaleFor('pikachu', 'x', gas).scale === 1)
+  check('weezing smoke forced transparent',
+    translucentScaleFor('weezing', 'smoke', body).forceTransparent)
 }
 
 console.log('model orientation (Pikachu face-plant regression)')

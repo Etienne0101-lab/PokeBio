@@ -26,7 +26,8 @@ import {
 import { romFor, type FidelityLevel, type RigFamily } from './anatomy'
 import { mapRig, type MappedBone, type RigMap } from './rigMap'
 import {
-  faceOverlaySuppressed, faceParamsFromExpression, facialControlStrength,
+  DEFAULT_FACE_MODE, faceOverlaySuppressed, faceParamsFromExpression,
+  facialControlStrength,
   resolveFaceMode, resolveFaceRegistration, scaleExpressionIntensity,
   speciesFaceStyle,
   type FaceMode, type HeadMetrics,
@@ -302,7 +303,7 @@ export class UpaasAnimator {
     elapsed: number, e: OrganismExpression,
     blinkL: number, blinkR: number, p: UpaasParams,
   ): void {
-    const resolved = resolveFaceMode(p.faceMode ?? 'hybrid', this.facialStrength)
+    const resolved = resolveFaceMode(p.faceMode ?? DEFAULT_FACE_MODE, this.facialStrength)
     // Multi-head species: one plane cannot register on several heads
     // (dugtrio rotated-face screenshot). Bones/posture still express.
     const headNames = this.bonesOf('head').map((b) => b.name)
@@ -553,7 +554,7 @@ export class UpaasAnimator {
     }
 
     // -- facial: jaw, blendshapes (skipped in overlay-only mode) -------
-    const boneFace = (p.faceMode ?? 'hybrid') !== 'overlay'
+    const boneFace = (p.faceMode ?? DEFAULT_FACE_MODE) !== 'overlay'
     for (const jaw of boneFace ? this.bonesOf('jaw') : []) {
       this.applyEuler(jaw, e.jawOpen * 0.75 + Math.max(0, e.mouth) * 0.05, 0, 0)
     }

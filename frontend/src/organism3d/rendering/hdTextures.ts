@@ -495,6 +495,17 @@ export function enhanceOrganismMaterials(
       std.needsUpdate = true
 
       if (!orig.map) continue
+      // Authored-transparency materials (BLEND gas/membranes:
+      // gastly, koffing) keep their shipped texture untouched.
+      // Canvas 2D is premultiplied-alpha: an upscale/sharpen pass
+      // distorts RGB in translucent regions toward opaque purple,
+      // and the derived bump map shades the gas cloud spiky-solid
+      // (2026-12-20 Gastly screenshot). Anisotropy/colour-space
+      // tuning above still applies; alpha reads as authored.
+      const authored = std.userData.authoredAlpha as
+        { transparent: boolean; opacity: number } | undefined
+      if (authored ? authored.transparent || authored.opacity < 1
+        : std.transparent || std.opacity < 1) continue
       const { promise, release } = acquireBundle(orig.map)
       releases.push(release)
       void promise.then((bundle) => {

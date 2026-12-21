@@ -26,6 +26,15 @@ import {
 
 export type FaceMode = 'hybrid' | 'overlay' | 'bones'
 
+/** Catalog default (Stephen, 2026-12-21): the model's own
+ *  painted/modelled eyes are the tried-and-true standard
+ *  (Tentacruel reference — they read correctly); the drawn overlay
+ *  repeatedly misregistered (Alakazam black blob, Gastly tiny
+ *  duplicate eyes, Arcanine). Overlay is OFF by default for all
+ *  151 species and only runs when an expression mode explicitly
+ *  selects 'hybrid' or 'overlay' in the viewer. */
+export const DEFAULT_FACE_MODE: FaceMode = 'bones'
+
 export interface FaceStyle {
   iris: string
   /** Cheek mark colour (pikachu red) or null for blush-only. */
@@ -154,6 +163,15 @@ export const FACE_CORRECTIONS: Record<string, FaceCorrection> = {
   eevee: { planeScale: 0.92, eyeLineShift: -0.10, reason: 'long ears inflate head bounds' },
   charmander: { planeScale: 0.96, eyeLineShift: -0.06, reason: 'painted eyes below head centre' },
   oddish: { planeScale: 0.94, eyeLineShift: -0.08, reason: 'leaves inflate bounds; no head bone' },
+  // Gas/ghost species carry a modelled/painted face on the core
+  // (gastly white eyes + fanged grin inside the gas cloud, haunter
+  // modelled eyes/tongue, koffing painted skull face). The
+  // family-fallback overlay plane duplicated it small and high
+  // (2026-12-20 Gastly screenshot: tiny misplaced eyes). Suppress
+  // the overlay; whole-body/posture expression continues.
+  gastly: { planeScale: 1, eyeLineShift: 0, suppress: true, reason: 'modelled face inside gas cloud; overlay duplicates it' },
+  haunter: { planeScale: 1, eyeLineShift: 0, suppress: true, reason: 'modelled eyes/tongue; overlay duplicates them' },
+  koffing: { planeScale: 1, eyeLineShift: 0, suppress: true, reason: 'painted skull face; overlay duplicates it' },
 }
 
 /** Multi-head / multi-body species: one overlay plane cannot register

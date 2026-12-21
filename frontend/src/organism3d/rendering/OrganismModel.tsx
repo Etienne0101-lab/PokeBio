@@ -36,8 +36,13 @@ import { auditFor } from '../assets/model-audit'
 import {
   enhanceOrganismMaterials, setMaxAnisotropy, type HdMaterialHandle,
 } from './hdTextures'
+import {
+  authoredAlphaOf, resolveMaterialAlpha, translucentScaleFor,
+  type AuthoredAlpha,
+} from './materialAlpha'
 import { UpaasAnimator, type UpaasDrive } from '../upaas/UpaasAnimator'
 import { expressionFromHabitatParams } from '../upaas/expression'
+import { DEFAULT_FACE_MODE } from '../upaas/facialOverlay'
 import { speciesDisplayHeight, useArtworkTexture } from '../../visualization/pokemonArtwork'
 import { speciesColor } from '../../visualization/worldTypes'
 import { getZzzTexture } from '../../visualization/OrganismRenderer'
@@ -161,6 +166,24 @@ function buildInstance(manifest: ModelManifest, model: LoadedModel,
       if (!mesh.isMesh) return
       const cloneMat = (m: THREE.Material) => {
         const c = m.clone()
+        // Record authored alpha BEFORE any state treatment: BLEND
+        // gas/membrane materials (gastly, koffing) must stay
+        // translucent in every life state — the sleep/death effect
+        // multiplies this, never replaces it (2026-12-20 opaque
+        // Gastly blob). BLEND surfaces also stop writing depth and
+        // draw after the opaque core so the face reads through.
+        const authored = authoredAlphaOf(c)
+        const gas = translucentScaleFor(manifest.name, c.name, authored)
+        if (gas.forceTransparent) authored.transparent = true
+        authored.opacity *= gas.scale
+        c.userData.authoredAlpha = authored
+        const resolved = resolveMaterialAlpha(authored, 1)
+        c.transparent = resolved.transparent
+        c.opacity = resolved.opacity
+        c.depthWrite = resolved.depthWrite
+        if (resolved.renderOrder > 0) {
+          mesh.renderOrder = Math.max(mesh.renderOrder, resolved.renderOrder)
+        }
         materials.push(c)
         return c
       }
@@ -282,12 +305,19 @@ export function OrganismModel(props: OrganismModelProps) {
         std.color.copy(base)
         if (sleepState === 'asleep') std.color.multiply(SLEEP_TINT)
       }
-      const transparent = opacity < 1
-      if (mat.transparent !== transparent) {
-        mat.transparent = transparent
+      // Multiply authored alpha — never force opaque. Forcing
+      // transparent=false/opacity=1 awake turned Gastly's BLEND
+      // gas cloud into a solid purple shell hiding its face.
+      const authored = (mat.userData.authoredAlpha as AuthoredAlpha | undefined)
+        ?? authoredAlphaOf(mat)
+      const resolved = resolveMaterialAlpha(authored, opacity)
+      if (mat.transparent !== resolved.transparent
+        || mat.depthWrite !== resolved.depthWrite) {
+        mat.transparent = resolved.transparent
+        mat.depthWrite = resolved.depthWrite
         mat.needsUpdate = true
       }
-      mat.opacity = opacity
+      mat.opacity = resolved.opacity
     }
   }, [ready, alive, sleepState])
 
@@ -430,7 +460,7 @@ export function OrganismModel(props: OrganismModelProps) {
           heading: headingRef.current,
           velocity: velocityRef.current,
           seed: phaseSeed,
-          faceMode: upaas.faceMode ?? 'hybrid',
+          faceMode: upaas.faceMode ?? DEFAULT_FACE_MODE,
           faceIntensity: upaas.faceIntensity ?? 1,
           species,
           displayHeight: ready.actualH,
@@ -452,7 +482,7 @@ export function OrganismModel(props: OrganismModelProps) {
           heading: headingRef.current,
           velocity: velocityRef.current,
           seed: phaseSeed,
-          faceMode: fidelity === 0 ? 'hybrid' : 'bones',
+          faceMode: DEFAULT_FACE_MODE,
           genome: genomeForFamily(ready.manifest.locomotion_family),
           species,
           displayHeight: ready.actualH,
