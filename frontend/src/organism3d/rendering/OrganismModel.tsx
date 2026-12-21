@@ -25,7 +25,9 @@ import {
 import {
   AnimationController, behaviorToSemantic, type SemanticState,
 } from '../animation/AnimationController'
-import { ProceduralAnimator, effectiveAltitude } from '../animation/procedural'
+import {
+  ProceduralAnimator, effectiveAltitude, groundingDropM,
+} from '../animation/procedural'
 import {
   correctionFor, ensureCorrectionsLoaded, ensureOverlayLoaded,
   genomeForFamily,
@@ -139,13 +141,12 @@ function buildInstance(manifest: ModelManifest, model: LoadedModel,
     const scale = Math.min(heightScale, lengthScale)
     instance.quaternion.set(...orientation.quaternion)
     instance.scale.setScalar(scale)
-    // Grounding correction: bbox-min grounding leaves feet floating
-    // by the audit's feetAboveFloor (Pidgeotto 0.046 native units —
-    // the telemetry grounding proposals); lower by that bounded
-    // amount, plus any validated auto-applied grounding_offset.
-    const feetAbove = auditFor(manifest.name)?.grounding?.feetAboveFloor
-    const groundDrop = (typeof feetAbove === 'number'
-      ? Math.max(0, Math.min(0.12, feetAbove)) * scale : 0)
+    // Grounding correction: feetAboveFloor is a body-height RATIO,
+    // not native units. Sanity-bounded drop (unreliable ratios like
+    // Bulbasaur's 1.0 drop nothing — bbox-min already floors the
+    // mesh), plus any validated auto-applied grounding_offset.
+    const groundDrop = groundingDropM(
+      auditFor(manifest.name)?.grounding?.feetAboveFloor, size.y * scale)
     instance.position.set(
       -((corrected.min.x + corrected.max.x) / 2) * scale,
       -corrected.min.y * scale - groundDrop

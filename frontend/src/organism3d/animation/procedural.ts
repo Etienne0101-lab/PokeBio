@@ -57,6 +57,87 @@ interface BoneRef {
   depth: number
   /** Leg-chain role; toes never receive gait swing (see legGaitRotation). */
   legRole?: LegRole
+  armRole?: ArmRole
+  restQuat: THREE.Quaternion
+  /** Local rotation axes that move the child tip sagittally (forward)
+   *  / laterally. Game rigs author limbs along +X, so euler-X "swing"
+   *  was pure twist and Squirtle barely walked (2026-12-20). */
+  sagAxis: THREE.Vector3
+  latAxis: THREE.Vector3
+}
+
+export type ArmRole = 'upper' | 'forearm' | 'hand' | 'finger'
+
+export function armRoleFor(name: string, ancestorNames: string[] = []): ArmRole {
+  if (/finger|thumb/i.test(name)
+    || ancestorNames.some((a) => /hand|wrist/i.test(a))) return 'finger'
+  if (/hand|wrist|paw/i.test(name)) return 'hand'
+  if (/forearm|elbow/i.test(name)) return 'forearm'
+  return 'upper'
+}
+
+/** Bounded arm-chain swing: upper arm swings, forearm follows at
+ *  reduced amplitude with a slight elbow bend, hand trails, fingers
+ *  hold rest. Cumulative rotation stays bounded (no compounding). */
+export function armSwingRotation(
+  role: ArmRole, phase: number, vigor: number, amp: number,
+): number {
+  const swing = Math.sin(phase) * 0.55 * vigor * amp
+  switch (role) {
+    case 'upper': return swing
+    case 'forearm': return swing * 0.4
+      - Math.max(0, Math.sin(phase + 0.6)) * 0.18 * amp
+    case 'hand': return swing * 0.15
+    case 'finger': return 0
+  }
+}
+
+/** Grounding drop from the audit feetAboveFloor RATIO (foot-bone
+ *  height above lowest bone, in body-height units — not native
+ *  units). Ratios > 0.12 are unreliable landmarks (Bulbasaur 1.0:
+ *  leg-bone average at the top of the span) and must not drop the
+ *  model at all; bbox-min grounding already puts the lowest mesh
+ *  vertex on the floor. Plausible small ratios drop by that share
+ *  of rendered height, capped at 5%. */
+export function groundingDropM(
+  feetAboveRatio: number | null | undefined, actualHeightM: number,
+): number {
+  if (typeof feetAboveRatio !== 'number' || !Number.isFinite(feetAboveRatio)
+    || feetAboveRatio <= 0 || feetAboveRatio > 0.12
+    || !(actualHeightM > 0)) return 0
+  return Math.min(feetAboveRatio, 0.05) * actualHeightM
+}
+
+/** Unified serpentine undulation: spine and tail segments share one
+ *  wave (same frequency, continuous phase lag per segment) so the
+ *  spine→tail junction cannot disjoint. Per-segment angle bounded;
+ *  adjacent-segment difference bounded by construction. */
+export function serpentineWave(
+  t: number, segmentIndex: number, totalSegments: number,
+  moving: boolean, amp: number, vigor = 1,
+): number {
+  const hz = (moving ? 1.15 : 0.45) * vigor
+  const perSeg = Math.min(0.14, 1.1 / Math.max(4, totalSegments)) * amp
+  return Math.sin(t * Math.PI * 2 * hz - segmentIndex * 0.55) * perSeg
+}
+
+/** Local axis whose positive rotation moves the child tip toward the
+ *  desired world direction, given the bone's rest world orientation. */
+export function swingAxisFor(
+  childDirLocal: THREE.Vector3, desiredWorldDir: THREE.Vector3,
+  restWorldQuat: THREE.Quaternion,
+): THREE.Vector3 {
+  const d = childDirLocal.clone().normalize()
+  const w = desiredWorldDir.clone()
+    .applyQuaternion(restWorldQuat.clone().invert()).normalize()
+  const axis = new THREE.Vector3().crossVectors(d, w)
+  if (axis.length() < 0.2) {
+    const upLocal = new THREE.Vector3(0, 1, 0)
+      .applyQuaternion(restWorldQuat.clone().invert())
+    axis.crossVectors(d, upLocal)
+  }
+  if (axis.length() < 1e-6) axis.set(1, 0, 0)
+  return axis.normalize()
 }
 
 export type LegRole = 'thigh' | 'shin' | 'foot' | 'toe'
@@ -89,13 +170,13 @@ export function legGaitRotation(
   const bend = Math.max(0, Math.sin(phase + 0.9)) * 0.35 * amp
   switch (role) {
     case 'thigh': return swing
-    case 'shin': return bend
-    case 'foot': return Math.max(-0.45, Math.min(0.45, -(swing + bend) * 0.85))
+    case 'shin': return -bend
+    case 'foot': return Math.max(-0.45, Math.min(0.45, -(swing - bend) * 0.85))
     case 'toe': return 0
   }
 }
 const ARM_RE = /arm|shoulder|elbow|forearm|upper_?arm|humerus|wrist|hand|paw/i
-const FIN_RE = /fin|flipper|dorsal|pectoral|caudal_?fin/i
+const FIN_RE = /(^|[^a-z])fin([^a-z]|$)|flipper|dorsal|pectoral|caudal/i
 const EAR_RE = /ear(?!th)|pinna/i
 const ANTENNA_RE = /antenna|feeler|tentacle|tendril|vine|stalk/i
 const TAIL_RE = /tail/i
@@ -286,10 +367,23 @@ export class ProceduralAnimator {
         side: sideOf(name),
         fore: wp.z >= 0 ? 1 : -1,
         depth: boneDepth(bone),
+        restQuat: bone.quaternion.clone(),
+        sagAxis: new THREE.Vector3(1, 0, 0),
+        latAxis: new THREE.Vector3(0, 0, 1),
+      }
+      {
+        const childBone = bone.children.find(
+          (c) => (c as THREE.Bone).isBone) as THREE.Bone | undefined
+        const childDir = childBone && childBone.position.length() > 1e-9
+          ? childBone.position.clone() : new THREE.Vector3(1, 0, 0)
+        const restWorld = bone.getWorldQuaternion(new THREE.Quaternion())
+        ref.sagAxis = swingAxisFor(childDir, new THREE.Vector3(0, 0, 1), restWorld)
+        ref.latAxis = swingAxisFor(childDir, new THREE.Vector3(1, 0, 0), restWorld)
       }
       const ancestors: string[] = []
       for (let n = bone.parent; n; n = n.parent) ancestors.push(n.name || '')
       ref.legRole = legRoleFor(name, ancestors)
+      ref.armRole = armRoleFor(name, ancestors)
       all.push(ref)
       // Avian wings ARE the arm chain on these rigs (Pidgeotto:
       // LArm/LForeArm/LHand, no wing-named bones at all). Classify
@@ -305,7 +399,16 @@ export class ProceduralAnimator {
       else if (ANTENNA_RE.test(name)) this.antennae.push(ref)
       else if (TAIL_RE.test(name)) this.tails.push(ref)
       else if (LEG_RE.test(name)) this.legs.push(ref)
-      else if (ARM_RE.test(name)) this.arms.push(ref)
+      else if (ARM_RE.test(name)) {
+        // Quadruped forelegs are authored as arm/shoulder/hand chains
+        // (Bulbasaur); they must gait as front legs, not counter-swing.
+        if (family === 'quadrupedal') {
+          ref.legRole = /hand|wrist|paw/i.test(name) ? 'foot'
+            : /forearm|elbow/i.test(name) ? 'shin' : 'thigh'
+          ref.fore = 1
+          this.legs.push(ref)
+        } else this.arms.push(ref)
+      }
       else if (CHAIN_RE.test(name)) chain.push(ref)
     })
     this.chain = chain.sort((a, b) => a.depth - b.depth)
@@ -325,6 +428,21 @@ export class ProceduralAnimator {
           if (i === 1) leg.legRole = 'shin'
           else if (i === 2) leg.legRole = 'foot'
           else if (i > 2) leg.legRole = 'toe'
+        })
+      }
+    }
+    {
+      const groups = new Map<number, BoneRef[]>()
+      for (const arm of this.arms) {
+        groups.set(arm.side, [...(groups.get(arm.side) ?? []), arm])
+      }
+      for (const group of groups.values()) {
+        const unnamed = group.filter((a) => a.armRole === 'upper')
+          .sort((a, b) => a.depth - b.depth)
+        unnamed.forEach((arm, i) => {
+          if (i === 1) arm.armRole = 'forearm'
+          else if (i === 2) arm.armRole = 'hand'
+          else if (i > 2) arm.armRole = 'finger'
         })
       }
     }
@@ -396,6 +514,19 @@ export class ProceduralAnimator {
     if (this.head) out.push('head')
     if (!out.length) out.push('whole-body')
     return out
+  }
+
+  /** Axis-correct swing: sagittal (forward/back) + lateral angles
+   *  about the bone's own computed axes, composed on the rest pose. */
+  private setBoneAxis(ref: BoneRef, sagittal: number, lateral = 0): void {
+    const q = ref.restQuat.clone()
+    if (sagittal) q.multiply(new THREE.Quaternion()
+      .setFromAxisAngle(ref.sagAxis, sagittal))
+    if (lateral) q.multiply(new THREE.Quaternion()
+      .setFromAxisAngle(ref.latAxis, lateral))
+    ref.bone.quaternion.copy(q)
+    ref.bone.scale.copy(ref.restScale)
+    ref.bone.position.copy(ref.restPosition)
   }
 
   private setBone(ref: BoneRef, x: number, z: number, y = 0): void {
@@ -616,7 +747,7 @@ export class ProceduralAnimator {
           ? legGaitRotation(role, gait + pairPhase, stride, vigor, amp)
           : (role === 'thigh'
             ? Math.sin(t * 0.8 + pairPhase) * 0.03 * amp : 0)
-        this.setBone(leg, rot, 0)
+        this.setBoneAxis(leg, rot)
       }
     }
 
@@ -624,10 +755,10 @@ export class ProceduralAnimator {
     if (this.arms.length) {
       for (const arm of this.arms) {
         const sidePhase = arm.side >= 0 ? Math.PI : 0 // counter to same-side leg
-        const depthFade = Math.max(0.4, 1 - (arm.depth - 3) * 0.15)
         let swing = moving
-          ? Math.sin(gait + sidePhase) * 0.55 * vigor * amp * depthFade
+          ? armSwingRotation(arm.armRole ?? 'upper', gait + sidePhase, vigor, amp)
           : Math.sin(t * 1.25 + sidePhase) * 0.09 * amp
+            * (arm.armRole === 'upper' ? 1 : arm.armRole === 'forearm' ? 0.4 : 0.1)
         if (p.state === 'feed' || p.state === 'groom') {
           swing += Math.max(0, Math.sin(t * 2.6 + sidePhase)) * 0.5 * amp
         } else if (p.state === 'greet' || p.state === 'play') {
@@ -637,7 +768,7 @@ export class ProceduralAnimator {
         } else if (p.state === 'sleep') {
           swing = 0.18 * amp
         }
-        this.setBone(arm, swing, (arm.side || 1) * 0.06 * amp)
+        this.setBoneAxis(arm, swing, (arm.side || 1) * 0.04 * amp)
       }
     }
 
@@ -664,11 +795,23 @@ export class ProceduralAnimator {
       const wave = Math.sin(t * 2.9 * vigor + ant.depth * 0.9 + ant.side)
         * (moving ? 0.3 : 0.18) * amp * genome.secondary_gain
         * genome.antenna_spring_scale
+        / Math.sqrt(Math.max(1, this.antennae.length / 2))
       this.setBone(ant, wave, wave * 0.6 * (ant.side || 1))
     }
 
     // -- tail secondary (wag / sweep / curl) --------------------------------
-    if (this.tails.length) {
+    const undulate = family === 'serpentine' || family === 'aquatic'
+      || this.secondary === 'serpentine' || this.secondary === 'aquatic'
+    if (this.tails.length && undulate) {
+      // Same wave as the spine chain, segment index continuing past
+      // the spine so phase is continuous across the junction.
+      const total = this.chain.length + this.tails.length
+      this.tails.forEach((tail, i) => {
+        const wave = serpentineWave(
+          t, this.chain.length + i, total, moving, amp, vigor)
+        this.setBoneAxis(tail, wave * 0.25, wave)
+      })
+    } else if (this.tails.length) {
       const wagHz = p.state === 'play' || p.state === 'greet' ? 3.4
         : moving ? 1.8 : 0.9
       // Per-bone amplitude divided by sqrt(chain length): applying
@@ -682,21 +825,26 @@ export class ProceduralAnimator {
         const wave = Math.sin(t * Math.PI * 2 * wagHz * 0.5 - i * 0.8) * wagAmp
         const fan = family === 'avian'
           ? (p.state === 'display' ? -0.45 : this.fold * 0.18) * amp : 0
-        this.setBone(tail, fan + wave * 0.3, wave)
+        this.setBoneAxis(tail, fan + wave * 0.3, wave)
       })
     }
 
     // -- spine/neck chain undulation -----------------------------------------
     if (this.chain.length) {
-      const undulate = family === 'serpentine' || family === 'aquatic'
-        || this.secondary === 'serpentine'
-      const waveHz = moving ? 2.4 : 0.9
-      const waveAmp = (undulate ? 0.32 : 0.07) * amp * vigor
-        / Math.sqrt(Math.max(1, this.chain.length - 1))
-      this.chain.forEach((ref, i) => {
-        const wave = Math.sin(t * Math.PI * 2 * waveHz * 0.5 - i * 0.85) * waveAmp
-        this.setBone(ref, undulate ? wave * 0.35 : wave * 0.4, wave)
-      })
+      if (undulate) {
+        const total = this.chain.length + this.tails.length
+        this.chain.forEach((ref, i) => {
+          const wave = serpentineWave(t, i, total, moving, amp, vigor)
+          this.setBoneAxis(ref, wave * 0.25, wave)
+        })
+      } else {
+        const waveAmp = 0.07 * amp * vigor
+          / Math.sqrt(Math.max(1, this.chain.length - 1))
+        this.chain.forEach((ref, i) => {
+          const wave = Math.sin(t * Math.PI * 2 * 0.45 - i * 0.85) * waveAmp
+          this.setBoneAxis(ref, wave * 0.4, wave)
+        })
+      }
     }
 
     // -- head ------------------------------------------------------------------

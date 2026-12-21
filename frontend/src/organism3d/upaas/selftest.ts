@@ -143,9 +143,11 @@ if (failures > 0) {
 console.log('UPAAS selftest: all passed')
 
 import {
-  FAMILY_MOVEMENT, effectiveAltitude, wingBoneSide, wingCycleFor,
-  legGaitRotation, legRoleFor, wingRotation,
+  FAMILY_MOVEMENT, armRoleFor, armSwingRotation, effectiveAltitude,
+  groundingDropM, serpentineWave, swingAxisFor, wingBoneSide,
+  wingCycleFor, legGaitRotation, legRoleFor, wingRotation,
 } from '../animation/procedural'
+import * as THREE from 'three'
 import {
   orientationFromLandmarks, snapAxis,
 } from '../assets/model-orientation'
@@ -190,6 +192,118 @@ console.log('avian leg/foot gait stability')
   check('toes hold rest exactly (no wild rotation)', maxToe === 0)
   check('avian thigh swing bounded', maxChain <= 0.51)
   check('foot net orientation near rest', maxFootNet <= 0.35)
+}
+
+console.log('grounding drop sanity (Bulbasaur/Squirtle clipping)')
+{
+  check('bulbasaur bogus ratio 1.0 drops nothing',
+    groundingDropM(1, 0.7) === 0)
+  check('large ratios rejected', groundingDropM(0.343, 1) === 0
+    && groundingDropM(0.626, 2) === 0)
+  check('pidgeotto ratio drops share of height',
+    near(groundingDropM(0.046, 1.1), 0.0506, 1e-4))
+  check('squirtle drop small', groundingDropM(0.026, 0.5) < 0.02)
+  check('null/zero/negative drop nothing',
+    groundingDropM(null, 1) === 0 && groundingDropM(0, 1) === 0
+    && groundingDropM(-0.05, 1) === 0)
+  check('drop capped at 5% height', groundingDropM(0.12, 2) <= 0.1 + 1e-9)
+}
+
+console.log('arm chain + swing axis (Squirtle walk)')
+{
+  check('arm roles classified',
+    armRoleFor('LArm') === 'upper' && armRoleFor('LForeArm') === 'forearm'
+    && armRoleFor('LHand') === 'hand' && armRoleFor('LFingerA') === 'finger'
+    && armRoleFor('Seg', ['LHand']) === 'finger')
+  let maxFinger = 0, maxCum = 0
+  for (let i = 0; i < 720; i++) {
+    const ph = (i / 720) * Math.PI * 2
+    maxFinger = Math.max(maxFinger,
+      Math.abs(armSwingRotation('finger', ph, 1.2, 1)))
+    maxCum = Math.max(maxCum, Math.abs(
+      armSwingRotation('upper', ph, 1.2, 1)
+      + armSwingRotation('forearm', ph, 1.2, 1)
+      + armSwingRotation('hand', ph, 1.2, 1)))
+  }
+  check('fingers hold rest', maxFinger === 0)
+  check('arm cumulative swing bounded', maxCum <= 1.05, `cum=${maxCum}`)
+  // Limb authored along +X (Squirtle): sagittal axis must move the
+  // tip forward, not twist about X.
+  const axis = swingAxisFor(new THREE.Vector3(1, 0, 0),
+    new THREE.Vector3(0, 0, 1), new THREE.Quaternion())
+  const tip = new THREE.Vector3(1, 0, 0)
+    .applyAxisAngle(axis, 0.5)
+  check('sagittal axis moves +X limb tip forward', tip.z > 0.4,
+    `tip=${tip.toArray()}`)
+  const latAxis = swingAxisFor(new THREE.Vector3(1, 0, 0),
+    new THREE.Vector3(1, 0, 0), new THREE.Quaternion())
+  const tip2 = new THREE.Vector3(1, 0, 0).applyAxisAngle(latAxis, 0.5)
+  check('lateral axis moves tip sideways/up, finite',
+    Number.isFinite(tip2.y) && Math.abs(tip2.y) > 0.4)
+}
+
+console.log('serpentine continuity (Gyarados)')
+{
+  const total = 15 // spine 6 + tail 9
+  let maxSeg = 0, maxAdj = 0, maxJunction = 0
+  for (let i = 0; i < 720; i++) {
+    const t = i / 60
+    let prev: number | null = null
+    for (let seg = 0; seg < total; seg++) {
+      const w = serpentineWave(t, seg, total, true, 1, 1.1)
+      maxSeg = Math.max(maxSeg, Math.abs(w))
+      if (prev !== null) {
+        maxAdj = Math.max(maxAdj, Math.abs(w - prev))
+        if (seg === 6) maxJunction = Math.max(maxJunction, Math.abs(w - prev))
+      }
+      prev = w
+    }
+  }
+  check('per-segment angle bounded', maxSeg <= 0.14, `seg=${maxSeg}`)
+  check('adjacent segment difference bounded', maxAdj <= 0.09, `adj=${maxAdj}`)
+  check('spine-tail junction continuous', maxJunction <= 0.09,
+    `junction=${maxJunction}`)
+}
+
+console.log('stride axis all-rig orientations + catalog grounding')
+{
+  // Synthetic limbs authored along +X, -Y, +Z with rotated rest
+  // orientations: sagittal swing must displace the tip in Z, not X.
+  const cases: Array<[THREE.Vector3, THREE.Quaternion]> = [
+    [new THREE.Vector3(1, 0, 0), new THREE.Quaternion()],
+    [new THREE.Vector3(0, -1, 0),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(0.3, 0.8, -0.5))],
+    [new THREE.Vector3(1, 0, 0),
+      new THREE.Quaternion(0, 0, -0.7071, 0.7071)],
+    [new THREE.Vector3(0, 0, 1),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(-1.2, 0.4, 0.9))],
+  ]
+  let allSagittal = true
+  for (const [childDir, restWorld] of cases) {
+    const axis = swingAxisFor(childDir, new THREE.Vector3(0, 0, 1), restWorld)
+    const tipRest = childDir.clone().normalize().applyQuaternion(restWorld)
+    const local = new THREE.Quaternion()
+      .setFromAxisAngle(axis, 0.45)
+    const tipNew = childDir.clone().normalize()
+      .applyQuaternion(local).applyQuaternion(restWorld)
+    const delta = tipNew.sub(tipRest)
+    if (!(Math.abs(delta.z) > Math.abs(delta.x) * 1.5)) allSagittal = false
+  }
+  check('stride swing sagittal across rig orientations', allSagittal)
+  // Catalog: grounding drop bounded for every audited species.
+  let catalogOk = true, dropped = 0, rejected = 0
+  const names = auditSpeciesNames()
+  for (const name of names) {
+    const ratio = auditFor(name)?.grounding?.feetAboveFloor
+    const drop = groundingDropM(ratio, 1)
+    if (drop > 0.05 + 1e-9) catalogOk = false
+    if (drop > 0) dropped += 1
+    if (typeof ratio === 'number' && ratio > 0.12) rejected += 1
+  }
+  check(`catalog grounding bounded (${names.length} species)`, catalogOk,
+    `dropped=${dropped} rejected=${rejected}`)
+  console.log(`  catalog: ${names.length} species, ${dropped} bounded drops, `
+    + `${rejected} unreliable ratios rejected`)
 }
 
 console.log('altitude grounding gate')

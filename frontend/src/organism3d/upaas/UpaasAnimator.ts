@@ -612,7 +612,7 @@ export class UpaasAnimator {
     const tailChain = this.rig.chains.tail
     if (tailChain && tailChain.length >= 2) {
       const swayX = this.spring('tailSway', 5.5, 0.28)
-        .step(Math.sin(t * (1.6 + e.alertness) * sec.freqScale) * (0.16 + e.alertness * 0.2)
+        .step(Math.sin(t * 1.9 * sec.freqScale) * (0.16 + e.alertness * 0.2)
           * secondary * sec.ampScale + yaw * 0.12 + sec.turnSway, step)
       this.applyChainSway('tail', tailChain, swayX, e.posture * 0.18)
     }
