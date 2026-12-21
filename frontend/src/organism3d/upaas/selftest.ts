@@ -144,7 +144,7 @@ console.log('UPAAS selftest: all passed')
 
 import {
   FAMILY_MOVEMENT, effectiveAltitude, wingBoneSide, wingCycleFor,
-  wingRotation,
+  legGaitRotation, legRoleFor, wingRotation,
 } from '../animation/procedural'
 import {
   orientationFromLandmarks, snapAxis,
@@ -167,6 +167,29 @@ console.log('wing cycle (Pidgeotto regression)')
   check('run flap faster than fly cruise', run.hz > fly.hz)
   check('flap amplitude scales with velocity',
     wingCycleFor('fly', 5).amplitude > wingCycleFor('fly', 1.5).amplitude)
+}
+
+console.log('avian leg/foot gait stability')
+{
+  check('toe/talon bones classified toe',
+    legRoleFor('LToe1') === 'toe' && legRoleFor('RTalon') === 'toe'
+    && legRoleFor('ToeSeg', ['LFoot']) === 'toe')
+  check('foot/shin/thigh classified',
+    legRoleFor('LFoot') === 'foot' && legRoleFor('LKnee') === 'shin'
+    && legRoleFor('LLeg') === 'thigh')
+  let maxToe = 0, maxChain = 0, maxFootNet = 0
+  for (let i = 0; i < 720; i++) {
+    const phase = (i / 720) * Math.PI * 2
+    const thigh = legGaitRotation('thigh', phase, 0.42, 1.2, 1)
+    const shin = legGaitRotation('shin', phase, 0.42, 1.2, 1)
+    const foot = legGaitRotation('foot', phase, 0.42, 1.2, 1)
+    maxToe = Math.max(maxToe, Math.abs(legGaitRotation('toe', phase, 0.42, 1.2, 1)))
+    maxChain = Math.max(maxChain, Math.abs(thigh))
+    maxFootNet = Math.max(maxFootNet, Math.abs(thigh + shin + foot))
+  }
+  check('toes hold rest exactly (no wild rotation)', maxToe === 0)
+  check('avian thigh swing bounded', maxChain <= 0.51)
+  check('foot net orientation near rest', maxFootNet <= 0.35)
 }
 
 console.log('altitude grounding gate')

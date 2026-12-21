@@ -55,10 +55,45 @@ interface BoneRef {
   /** Front (+1) / back (-1) by rest world z, for quadruped gait phase. */
   fore: number
   depth: number
+  /** Leg-chain role; toes never receive gait swing (see legGaitRotation). */
+  legRole?: LegRole
 }
 
+export type LegRole = 'thigh' | 'shin' | 'foot' | 'toe'
+
 const WING_RE = /wing|feather|pinion|alula|patagium|primary_?feather/i
-const LEG_RE = /leg|thigh|knee|shin|calf|femur|tibia|fibula|hind|foreleg|rear_?leg|foot|ankle|talon|hoof/i
+const LEG_RE = /leg|thigh|knee|shin|calf|femur|tibia|fibula|hind|foreleg|rear_?leg|foot|ankle|talon|hoof|toe|claw/i
+const TOE_RE = /toe|claw|talon|digit/i
+const FOOT_RE = /foot|ankle|hoof/i
+const SHIN_RE = /knee|shin|calf|tibia|fibula|lower_?leg/i
+
+/** Classify a leg-chain bone. Ancestor names matter: toe chains hang
+ * under a foot bone and often carry only index names. Pidgeotto has
+ * 14 foot/toe bones; giving every one the full gait swing compounded
+ * down the toe chains into wild foot rotation (2026-12-20 screenshots). */
+export function legRoleFor(name: string, ancestorNames: string[] = []): LegRole {
+  if (TOE_RE.test(name) || ancestorNames.some((a) => FOOT_RE.test(a) || TOE_RE.test(a))) return 'toe'
+  if (FOOT_RE.test(name)) return 'foot'
+  if (SHIN_RE.test(name)) return 'shin'
+  return 'thigh'
+}
+
+/** Bounded per-role gait rotation (radians, local X).
+ * Thigh swings, shin bends one way, foot counter-rotates so its world
+ * orientation stays near rest, toes hold rest exactly. Cumulative
+ * chain rotation is therefore bounded by the thigh swing alone. */
+export function legGaitRotation(
+  role: LegRole, phase: number, stride: number, vigor: number, amp: number,
+): number {
+  const swing = Math.sin(phase) * stride * vigor * amp
+  const bend = Math.max(0, Math.sin(phase + 0.9)) * 0.35 * amp
+  switch (role) {
+    case 'thigh': return swing
+    case 'shin': return bend
+    case 'foot': return Math.max(-0.45, Math.min(0.45, -(swing + bend) * 0.85))
+    case 'toe': return 0
+  }
+}
 const ARM_RE = /arm|shoulder|elbow|forearm|upper_?arm|humerus|wrist|hand|paw/i
 const FIN_RE = /fin|flipper|dorsal|pectoral|caudal_?fin/i
 const EAR_RE = /ear(?!th)|pinna/i
@@ -252,6 +287,9 @@ export class ProceduralAnimator {
         fore: wp.z >= 0 ? 1 : -1,
         depth: boneDepth(bone),
       }
+      const ancestors: string[] = []
+      for (let n = bone.parent; n; n = n.parent) ancestors.push(n.name || '')
+      ref.legRole = legRoleFor(name, ancestors)
       all.push(ref)
       // Avian wings ARE the arm chain on these rigs (Pidgeotto:
       // LArm/LForeArm/LHand, no wing-named bones at all). Classify
@@ -271,6 +309,25 @@ export class ProceduralAnimator {
       else if (CHAIN_RE.test(name)) chain.push(ref)
     })
     this.chain = chain.sort((a, b) => a.depth - b.depth)
+    // Unnamed leg chains: only the shallowest bone per side/fore group
+    // is the thigh; deeper unnamed bones become shin/foot/toe by order
+    // so swing can never compound down an unlabelled chain.
+    {
+      const groups = new Map<string, BoneRef[]>()
+      for (const leg of this.legs) {
+        const key = `${leg.side}:${leg.fore}`
+        groups.set(key, [...(groups.get(key) ?? []), leg])
+      }
+      for (const group of groups.values()) {
+        const unnamed = group.filter((l) => l.legRole === 'thigh')
+          .sort((a, b) => a.depth - b.depth)
+        unnamed.forEach((leg, i) => {
+          if (i === 1) leg.legRole = 'shin'
+          else if (i === 2) leg.legRole = 'foot'
+          else if (i > 2) leg.legRole = 'toe'
+        })
+      }
+    }
     // Structural wing fallback: avians (or winged secondaries) whose wing
     // bones carry non-semantic names. Pick the most lateral symmetric
     // bone pair in the upper half of the body; children of those roots
@@ -543,21 +600,23 @@ export class ProceduralAnimator {
 
     // -- leg gait: alternating swing, quadruped diagonal pairs ----------
     if (this.legs.length) {
-      const stride = (moving ? (p.state === 'run' || p.state === 'escape' ? 0.85 : 0.6) : 0)
-        * genome.gait_amplitude_scale
+      // Avians strut/hop: smaller stride than bipeds; run is airborne
+      // flap, legs trail rather than sprint-cycle.
+      const baseStride = family === 'avian'
+        ? (p.state === 'run' || p.state === 'escape' ? 0.3 : 0.42)
+        : (p.state === 'run' || p.state === 'escape' ? 0.7 : 0.5)
+      const stride = (moving ? baseStride : 0) * genome.gait_amplitude_scale
       for (const leg of this.legs) {
         const pairPhase = family === 'quadrupedal' || family === 'insectoid'
           || family === 'multi-limbed'
           ? (leg.side * leg.fore > 0 ? 0 : Math.PI)
           : (leg.side >= 0 ? 0 : Math.PI)
-        const depthFade = Math.max(0.4, 1 - (leg.depth - 3) * 0.15)
-        const swing = moving
-          ? Math.sin(gait + pairPhase) * stride * vigor * amp * depthFade
-          : Math.sin(t * 0.8 + pairPhase) * 0.03 * amp // weight shift
-        const lift = moving
-          ? Math.max(0, Math.sin(gait + pairPhase + 0.9)) * 0.25 * amp * depthFade
-          : 0
-        this.setBone(leg, swing + lift * 0.4, 0)
+        const role = leg.legRole ?? 'thigh'
+        const rot = moving
+          ? legGaitRotation(role, gait + pairPhase, stride, vigor, amp)
+          : (role === 'thigh'
+            ? Math.sin(t * 0.8 + pairPhase) * 0.03 * amp : 0)
+        this.setBone(leg, rot, 0)
       }
     }
 

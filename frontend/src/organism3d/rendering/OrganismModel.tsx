@@ -27,8 +27,10 @@ import {
 } from '../animation/AnimationController'
 import { ProceduralAnimator, effectiveAltitude } from '../animation/procedural'
 import {
-  ensureOverlayLoaded, genomeForFamily,
+  correctionFor, ensureCorrectionsLoaded, ensureOverlayLoaded,
+  genomeForFamily,
 } from '../telemetry/paramGenome'
+import { auditFor } from '../assets/model-audit'
 import {
   enhanceOrganismMaterials, setMaxAnisotropy, type HdMaterialHandle,
 } from './hdTextures'
@@ -137,9 +139,17 @@ function buildInstance(manifest: ModelManifest, model: LoadedModel,
     const scale = Math.min(heightScale, lengthScale)
     instance.quaternion.set(...orientation.quaternion)
     instance.scale.setScalar(scale)
+    // Grounding correction: bbox-min grounding leaves feet floating
+    // by the audit's feetAboveFloor (Pidgeotto 0.046 native units —
+    // the telemetry grounding proposals); lower by that bounded
+    // amount, plus any validated auto-applied grounding_offset.
+    const feetAbove = auditFor(manifest.name)?.grounding?.feetAboveFloor
+    const groundDrop = (typeof feetAbove === 'number'
+      ? Math.max(0, Math.min(0.12, feetAbove)) * scale : 0)
     instance.position.set(
       -((corrected.min.x + corrected.max.x) / 2) * scale,
-      -corrected.min.y * scale,
+      -corrected.min.y * scale - groundDrop
+        + correctionFor(manifest.name, 'grounding_offset'),
       -((corrected.min.z + corrected.max.z) / 2) * scale,
     )
     // Per-instance materials so sleep dimming / death fade never leak
@@ -201,6 +211,7 @@ export function OrganismModel(props: OrganismModelProps) {
   const gl = useThree((s) => s.gl)
   useEffect(() => {
     void ensureOverlayLoaded()
+    void ensureCorrectionsLoaded()
     setMaxAnisotropy(gl.capabilities.getMaxAnisotropy())
   }, [gl])
   const texture = useArtworkTexture(species)

@@ -208,3 +208,27 @@ failure as evidence; it does not silently retry with bigger deltas.
 - Observatory "RSI orchestrator proposals (Lane 4)" panel.
 - `backend/tests/test_rsi_orchestrator.py` — formula, ranking,
   corroboration, determinism, governance flags, honest empty.
+
+## Validated auto-implementation (Stephen, 2026-12-20)
+
+Stephen authorized automating implementation of proposals demonstrated
+through rigorous validation, rather than per-item approval. Scope:
+bounded parameter corrections only (`grounding_offset` ±0.2 m,
+`eye_line_shift` ±0.1, `gait_amplitude`/`wing_fold_gain`/`rom_gain`
+±0.3, `blend_time` ±1.0), applied as a reversible per-species overlay
+(`GET /api/v1/telemetry/rsi/corrections`, frontend-read) with audit
+log + digest entries and an admin revert endpoint.
+
+All gates must pass (`backend/app/telemetry/auto_apply.py`):
+evidence (telemetry ≥3 breaching batches + ≥200 samples, OR
+screenshot-corroborated), delta within playbook bounds, selftests
+pass, visual QA pass, and before/after metric improvement — supplied
+by the validating run, never assumed. Missing evidence refuses and
+is audited. Code changes, new species geometry, unknown kinds, and
+out-of-bounds deltas remain Stephen-approval proposals.
+
+First screenshot-corroborated case: Pidgeotto feet rotating wildly
+(2026-12-20) — root cause was every foot/toe bone (14) receiving the
+full leg-gait swing cumulatively; fixed by role-bounded gait
+(thigh swing / shin bend / foot counter-rotation / toes rest) plus
+audit feetAboveFloor grounding drop aligning the grounding proposals.

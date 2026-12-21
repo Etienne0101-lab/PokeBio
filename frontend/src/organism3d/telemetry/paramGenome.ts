@@ -83,3 +83,25 @@ export function genomeForFamily(family: LocomotionFamily): ParamGenome {
   const entry = overlayCache[backendFamily(family)]
   return clampGenome(entry?.genome)
 }
+
+// Validated auto-applied species corrections (Stephen 2026-12-20):
+// bounded overlay entries (e.g. grounding_offset metres) applied only
+// after rigorous validation gates; reversible via backend API.
+let correctionCache: Record<string, Record<string, { delta: number }>> = {}
+let correctionPromise: Promise<void> | null = null
+
+export function ensureCorrectionsLoaded(): Promise<void> {
+  if (!correctionPromise) {
+    correctionPromise = fetch('/api/v1/telemetry/rsi/corrections')
+      .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+      .then((d) => { correctionCache = d.overlay ?? {} })
+      .catch(() => { correctionCache = {} })
+  }
+  return correctionPromise
+}
+
+export function correctionFor(species: string, kind: string): number {
+  const v = correctionCache[species.toLowerCase()]?.[kind]?.delta
+  return typeof v === 'number' && Number.isFinite(v)
+    ? Math.max(-0.2, Math.min(0.2, v)) : 0
+}

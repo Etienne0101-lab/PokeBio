@@ -23,12 +23,14 @@ from fastapi import APIRouter, HTTPException, Request
 from ..telemetry.motion_quality import MotionQualityStore, validate_batch
 from ..telemetry.param_evolution import (
     FAMILIES, MAX_GENERATIONS, MAX_POPULATION, ParamEvolutionStore)
+from ..telemetry.auto_apply import CorrectionOverlayStore, evaluate_gates
 from ..telemetry.rsi_orchestrator import (
     build_proposals, load_visual_qa_candidates)
 
 router = APIRouter(tags=["telemetry"])
 _store = MotionQualityStore()
 _evolution = ParamEvolutionStore()
+_corrections = CorrectionOverlayStore()
 
 MAX_PAYLOAD_BYTES = 64 * 1024
 RATE_LIMIT_PER_MIN = 6
@@ -208,3 +210,53 @@ def rsi_proposals() -> dict[str, Any]:
         telemetry_summary=_store.summary(),
         evolution_status=_evolution.status(),
         visual_qa_candidates=visual_qa)
+
+
+# --- Validated auto-apply (Stephen 2026-12-20) -----------------------
+# Bounded corrections meeting ALL rigorous gates auto-apply as a
+# reversible overlay; everything else stays Stephen-approval.
+
+@router.get("/telemetry/rsi/corrections")
+def rsi_corrections() -> dict[str, Any]:
+    """Auto-applied correction overlay the frontend reads + audit."""
+    return _corrections.status()
+
+
+@router.post("/telemetry/rsi/auto-apply")
+async def rsi_auto_apply(request: Request) -> dict[str, Any]:
+    """Evaluate gates for one candidate; apply iff all pass.
+
+    Body: {candidate: {...}, validation: {selftests_pass,
+    visual_qa_pass, metric_before, metric_after,
+    screenshot_corroborated}}. Validation evidence comes from the
+    validating run (weekly RSI harness); missing evidence refuses.
+    """
+    client = request.client.host if request.client else "unknown"
+    if _rate_limited(client):
+        raise HTTPException(status_code=429,
+                            detail="telemetry rate limit (6/min)")
+    body = await request.body()
+    if len(body) > MAX_PAYLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="payload too large")
+    try:
+        import json
+        payload = json.loads(body or b"{}")
+    except Exception:
+        raise HTTPException(status_code=400, detail="invalid JSON")
+    cand = payload.get("candidate") if isinstance(payload, dict) else None
+    if not isinstance(cand, dict) or not cand.get("species") \
+            or not cand.get("kind"):
+        raise HTTPException(status_code=422,
+                            detail="candidate species/kind required")
+    validation = payload.get("validation")
+    if validation is not None and not isinstance(validation, dict):
+        raise HTTPException(status_code=422,
+                            detail="validation must be object")
+    return {"ok": True, **_corrections.auto_apply(cand, validation)}
+
+
+@router.post("/telemetry/rsi/corrections/{species}/revert")
+def rsi_corrections_revert(species: str, request: Request,
+                           kind: str | None = None) -> dict[str, Any]:
+    _require_admin(request)
+    return {"ok": True, **_corrections.revert(species, kind)}
