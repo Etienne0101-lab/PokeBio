@@ -1,8 +1,11 @@
 # POKÉBIO — Architecture
 
-_Last reconciled: 2026-12-13, against remote `main` head `362bbc14`
-(16 snapshot pushes recorded in the sync record; see
-[M3 status reconciliation](#evolution-m3--status-reconciliation-2026-12-13))._
+_Last reconciled: 2026-12-21, against remote `main` head `982fd498`
+(54 snapshot pushes recorded in the sync record). Live snapshot that day
+(~13:00 ET, dated — values move): persistent world tick 3712, population
+3,011 and advancing; species coverage 151/151 gaps {}; MoveForge 594 moves;
+RSI corrections overlay v0 (empty), multilimbed parameter overlay v1.
+M3 reconciliation below remains the record for the two red science gates._
 
 ## Principles (non-negotiable, spec §18)
 
@@ -23,7 +26,7 @@ _Last reconciled: 2026-12-13, against remote `main` head `362bbc14`
 
 ```
 Browser (React + TS + Tailwind + Three.js/R3F + ECharts)
-  20 studio pages · UORIE 3D organisms · compartment overlay
+  26 pages · UORIE/UPAAS 3D organisms · Living Forest/World/LWEE scenes
         │  /api/v1  (same-origin when served by the backend)
 FastAPI backend ── Pydantic models ── SQLite default (Postgres-ready)
   ├─ Core: PokéAPI client, analogue, physiology, behavior, validation, export
@@ -43,14 +46,42 @@ FastAPI backend ── Pydantic models ── SQLite default (Postgres-ready)
   │    proxy, decimated scene-web.glb, tandem live-simulation overlay
   ├─ UORIE: 151-species GLB model registry (URL-only), UCAS procedural +
   │    clip animation, autonomous movement/navigation/sensory/bridge
-  └─ OSIA: Organic Social Intelligence — IN PROGRESS (2026-12-13),
-       emotions / relationships / social learning / communication;
-       not yet landed, do not treat as operational
+  ├─ OSIA + PUCP: emotions, directional relationships, groups, social
+  │    learning/traditions; communication repertoires (151), receiver-side
+  │    interpretation, learned conventions; Observatory UI
+  ├─ Navigation: grassland navmesh (backend artifact) + A* profiles,
+  │    organism picker, terrain-following habitat rendering
+  ├─ UPAAS: 21-state animation machine, 19 expressions, per-species
+  │    manifests, IK/springs, model-eyes face default (overlay opt-in),
+  │    HD-enhanced runtime textures (labelled upscale)
+  ├─ RSI lanes 1–4: motion telemetry, visual-QA regression (goldens
+  │    re-baselined 2026-12-21, 15/15), shadow parameter evolution
+  │    (multilimbed overlay v1 approved), orchestrator proposals;
+  │    validated bounded-parameter auto-apply (gated, reversible, audited);
+  │    weekly Monday 09:00 ET run
+  ├─ P3DES: Gemini diagnosis, Blender 4.3.2 candidate worker, PQI,
+  │    engineering memory; candidates never production-direct
+  ├─ HLEE: Living Forest terrain/vegetation/hydrology/atmosphere, EIL
+  │    spatial context, real-time Open-Meteo weather, type/ability
+  │    affinity (151), Gemini narration (HLEE_API)
+  ├─ MoveForge: 151 move pools / 594 moves, biological interpretation
+  │    with evidence labels, physiological costs, autonomous planner,
+  │    UPAAS-mapped execution + effects
+  ├─ LWEE: companion interactions (accept/decline/…), bonding, memory,
+  │    autonomous initiative, UPCP, evidence-only journal; GAME_ENGINE_API
+  │    Gemini proposals only, deterministic fallback
+  └─ PAI 1.0: governed 8-agent coordination over RSI/P3DES/HLEE, research
+       proposed-evidence queue, bounded experiments, approval queue;
+       adopts nothing itself
 Persistent automation (Modal, CPU): API + 15-minute heartbeat advancing and
   persisting the living world (genetics, pedigree, learned behaviour,
-  evolutionary dynamics, trait ledger, compartment state); frontend served
-  same-origin from the backend image. Edge inference (Cloudflare Workers AI)
-  is event-triggered only, never per-tick.
+  evolutionary dynamics, trait ledger, compartment state, health/mortality
+  state); frontend served same-origin from the backend image. Native
+  mortality/disease with a soft 500/species cap (no cull, births never gated)
+  and all-151 seed-bank rescue keep the world bounded and diverse
+  (docs/POPULATION_DYNAMICS.md). Inference is event-triggered only, never
+  per-tick: Cloudflare Workers AI for PPIL interpretations; separate Gemini
+  keys for P3DES, HLEE, and LWEE proposals.
 ```
 
 ## Module map
@@ -58,7 +89,7 @@ Persistent automation (Modal, CPU): API + 15-minute heartbeat advancing and
 ```
 frontend/                  Vite + React + TypeScript + Tailwind
   src/lib/api.ts           Backend client (+ defensive normalization)
-  src/pages/*              20 studio pages (Dashboard … Personality Lab)
+  src/pages/*              26 pages (Dashboard … Living World; see README routes)
   src/components/          Layout (phone-compact nav), HabitatScene,
                            worldforge/ (GlbEnvironment, GlbWorldViewer,
                            generatedWorld heightfield, LiveSimulation)
@@ -85,10 +116,23 @@ backend/
                            inference (providers + validator), memory, api
   app/environment/         biomes, niches (comfort), compartments (roaming)
   app/worldforge/          world generation providers + job handling
+  app/social_intelligence/ OSIA engine (emotions/relationships/learning)
+  app/communication/       PUCP repertoires, interpretation, conventions
+  app/navigation/          navmesh build/query, locomotion profiles
+  app/telemetry/           RSI lanes: motion_quality, param_evolution,
+                           rsi_orchestrator, auto_apply (gated overlay)
+  app/ai_3d_studio/        P3DES agents, diagnostics/PQI, Blender worker
+  app/hlee/                terrain/vegetation/hydrology core, weather
+                           (Open-Meteo), affinity, Gemini client
+  app/moveforge/           registry, interpreter, planner, effects
+  app/living_world/        LWEE interactions/bonding/memory/journal, AI client
+  app/pai/                 agent registry, cycle, memory, research, experiments
   app/routers/             pokemon, biology, analogues, organisms, physiology,
                            behavior, habitats, simulations, exports, ai,
                            models, environments, environment_assets,
-                           persistent_world, worldforge_proxy
+                           persistent_world, worldforge_proxy, social,
+                           telemetry, ai_3d_studio, hlee, pai, moveforge,
+                           living_world
   modal_backend_app.py     Modal deployment: API, automation heartbeat,
                            decimate_compartment CPU function
   data/                    seed_benchmarks.json (151), generated_analogues.json
@@ -118,7 +162,7 @@ complexity justifies it (spec §4).
   Hydration and Fatigue follow the spec §8.3 equations; all values clamped 0..1.
 - **Behavior selection**: instinct override (threat ⇒ escape) → utility max
   with a +0.08 hysteresis bonus for the current behavior. PPIL disposition,
-  emergent traits, emotion/social context (OSIA, in progress) modulate
+  emergent traits, emotion/social context (OSIA) modulate
   utility within bounded factors; instincts are never scaled.
 - **Simulation tick** (§13.3): environment → resources → senses → physiology →
   instincts → utility decision → movement → competition/predation → social →
@@ -138,13 +182,16 @@ complexity justifies it (spec §4).
 
 ## AI layer
 
-Structured, schema-validated reasoning; never drives per-tick behavior.
-PPIL inference providers are env-configured (Cloudflare Workers AI verified
-live; Groq/OpenRouter fallbacks documented, accounts optional) with a
-labelled LOCAL FALLBACK when unconfigured. Every interpretation is recorded
-as a trait-ledger event (prompt hash, provider, model, validator outcome,
-candidates proposed). The assistant (`/api/v1/ai`) remains structured local
-reasoning by default; live LLM calls are opt-in only.
+Structured, schema-validated reasoning; never drives per-tick behavior and
+never directly mutates authoritative simulation state. PPIL inference is
+env-configured (Cloudflare Workers AI verified live) with a labelled LOCAL
+FALLBACK; every interpretation is a trait-ledger event. Three separate
+Gemini keys serve bounded proposal/diagnosis roles, each with deterministic
+fallback and model-chain fallthrough on 404/429/5xx: P3DES diagnosis
+(`Pokebio6ai_api`), HLEE narration (`HLEE_API`), LWEE player-interaction
+proposals (`GAME_ENGINE_API`, daily budget, `mutates_state: false`).
+Secret values live only in Modal secrets, never in the repository.
+The assistant (`/api/v1/ai`) remains structured local reasoning by default.
 
 ## Evolution M3 — status reconciliation (2026-12-13)
 
@@ -204,24 +251,45 @@ listed honestly rather than papered over.
 | Environments / compartments | [ENVIRONMENTS.md](ENVIRONMENTS.md) | `/api/v1/environments/*` | `test_environments.py` |
 | Environment assets / on-demand generation | [ENVIRONMENT_ASSETS.md](ENVIRONMENT_ASSETS.md) | `/api/v1/environment-assets/*` | `test_environment_assets.py`, `test_environment_orchestration.py` |
 | Deployment | [DEPLOYMENT.md](DEPLOYMENT.md), [RUNPOD_DEPLOYMENT.md](RUNPOD_DEPLOYMENT.md) | — | live health/endpoint verification per deploy |
-| OSIA social intelligence | in progress (2026-12-13) — design doc pending | pending | pending — acceptance benchmarks defined in blueprint, not yet implemented |
+| OSIA social intelligence | [OSIA.md](OSIA.md) | `/api/v1/social/*` | `test_social_intelligence.py` |
+| PUCP communication | [PUCP.md](PUCP.md) | `/api/v1/communication/*` | `test_communication.py` |
+| Navigation / navmesh | [NAVIGATION.md](NAVIGATION.md) | `/api/v1/navigation/*` | navigation tests + frontend selftests |
+| UPAAS animation | [UPAAS.md](UPAAS.md), [MODEL_AUDIT.md](MODEL_AUDIT.md), [OVERHAUL_VALIDATION.md](OVERHAUL_VALIDATION.md) | frontend runtime + `/api/v1/models/*` | UPAAS selftests (239 at last count), visual QA 15/15 |
+| RSI lanes 1–4 + auto-apply | [MOTION_TELEMETRY.md](MOTION_TELEMETRY.md), [VISUAL_QA.md](VISUAL_QA.md), [PARAM_EVOLUTION.md](PARAM_EVOLUTION.md), [RSI_ORCHESTRATOR.md](RSI_ORCHESTRATOR.md) | `/api/v1/telemetry/*` | `test_motion_telemetry.py`, `test_param_evolution.py`, `test_rsi_orchestrator.py`, `test_auto_apply.py` |
+| P3DES 3D studio | [P3DES.md](P3DES.md) | `/api/v1/studio/*` | `test_ai_3d_studio.py`, `test_blender_worker.py` |
+| Population dynamics / mortality | [POPULATION_DYNAMICS.md](POPULATION_DYNAMICS.md), [BIODIVERSITY_REBALANCE.md](BIODIVERSITY_REBALANCE.md), [STEP_COST.md](STEP_COST.md) | persistent-world + species-coverage | `test_mortality_dynamics.py`, `test_biodiversity_rebalance.py` |
+| HLEE Living Forest | [HLEE.md](HLEE.md) | `/api/v1/hlee/*` | `test_hlee.py` |
+| MoveForge | [MOVEFORGE.md](MOVEFORGE.md) | `/api/v1/moveforge/*` | `test_moveforge.py` |
+| LWEE Living World | [LWEE.md](LWEE.md) | `/api/v1/living-world/*` | `test_living_world.py` |
+| PAI autonomous intelligence | [PAI.md](PAI.md) | `/api/v1/pai/*` | `test_pai.py` |
 
-Known registry gaps: `docs/API.md` predates PPIL/UORIE/environments/
-persistent-world endpoints (per-subsystem docs carry those contracts);
-OSIA has no design doc or tests yet; no single implementation-report index
-(build reports live at repo root, point-in-time).
+Known registry gaps: no single implementation-report index (build reports
+live at repo root, point-in-time); `docs/API.md` is the endpoint index,
+per-subsystem docs carry the detailed contracts.
 
-## What is real vs stubbed (current)
+## What is real vs stubbed (2026-12-21)
 
-- Real: everything in the registry above except OSIA; 151 benchmarks with
-  analogues for 149/151 (porygon + mewtwo explicit no-analogue); persistent
-  living world on Modal automation; HD generated environment in the live
-  habitat; on-demand compartment generation (first real generation is a
-  deliberate frontend tap, budget-guarded).
-- In progress: OSIA (emotions, relationships, social learning, PUCP
-  communication, Communication Observatory) — being built 2026-12-13.
-- Deferred / honest limits: Neo4j; Postgres (schema provided, SQLite
-  default); M3 v2 gate fixes; API authentication before public production
-  (currently unauthenticated); ledger compaction policy; Rapier/Recast
-  (evaluated, deferred on bundle size — analytic physics + steering/A*
-  behind compatible interfaces); curated analogue literature sourcing.
+- Real and live: everything in the registry above; 151 benchmarks with
+  analogues for 149/151; persistent world advancing on Modal automation
+  (tick 3712 / pop 3,011 at the dated snapshot) under native
+  mortality/disease and the soft 500/species cap; OSIA/PUCP social and
+  communication state; HLEE real-time weather + affinity; MoveForge
+  151/151 pools; LWEE companion interactions; RSI weekly run with gated
+  auto-apply (overlay empty) and approved multilimbed overlay v1; P3DES
+  Gemini + Blender candidate worker; PAI research/experiment queues.
+- Honest partials: HLEE vegetation procedural low-poly, shader water,
+  analytic interaction, synthesized audio, EIL not yet deep-wired into
+  OSIA/physiology mutation; MoveForge 2D effect overlay, procedural motion
+  (not per-move authored clips), not yet in the persistent behaviour loop;
+  LWEE initiative/habitat actions are validated proposals; PAI agents are
+  governed deterministic roles, not autonomous LLM agents; affinity, cost,
+  and mortality parameters are modelled, not canon.
+- Deferred / open: API authentication before public production (currently
+  unauthenticated — top budget/security risk); 13 of 14 biomes `spec_only`
+  (generation is an owner tap, budget-guarded); M3 v2 gate fixes
+  (G-M3-4 FAIL, G-M3-0 PARTIAL stay red); FLUX/HunyuanWorld licence review
+  before commercial use; Neo4j; Postgres (schema provided, SQLite default);
+  ledger compaction; curated analogue literature sourcing; async backend
+  WorldForge generation on the older path.
+- Licensing: software MIT; Pokémon models/artwork URL-only runtime loads,
+  never bundled or redistributed (see README Licensing & IP).

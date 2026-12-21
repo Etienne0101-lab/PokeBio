@@ -1,4 +1,4 @@
-# POKÉBIO v1.0 — Biomimetic Organism Intelligence & Behavior Generation Studio
+# POKÉBIO — Living Artificial-Life Ecosystem & Biomimetic Organism Intelligence Platform
 
 Open-source platform that generates, simulates, analyzes, and visualizes
 biologically plausible behaviors for hypothetical organisms — starting with
@@ -12,6 +12,109 @@ Interactions drive ecological outcomes.**
 > are never presented as established fact. Canonical Pokémon data (PokéAPI)
 > is kept strictly separate from biological interpretation, with provenance
 > and confidence on every interpreted field.
+
+> **Live platform:** https://ecosparkinnovationsllc--pokebio-backend-api.us-east.modal.run
+> (Modal CPU backend, same-origin frontend, 15-minute automation heartbeat;
+> first open may cold-start after idle.)
+
+## Current status — 2026-12-21
+
+POKÉBIO is a persistent, biologically modelled artificial-life ecosystem for
+all **151 original Pokémon**, integrated as first-class organisms — not a
+conventional battle simulator and not a static catalogue. Verified live
+snapshot **2026-12-21 ~13:00 ET** (values move; treat as dated, not permanent):
+persistent world **tick 3712, population 3,011, advancing** on the normal
+15-minute automation cadence; species-coverage audit **151/151, gaps {}**;
+HLEE weather source Open-Meteo (Brooklyn, NY default); MoveForge
+**151/151 pools, 594 moves**; RSI corrections overlay empty (v0) with the
+Stephen-approved multilimbed parameter overlay at v1.
+
+- **Organism core:** physiology, behaviour trees + utility selection,
+  autopoiesis, reproduction/parental care (M1), 8-locus diploid genetics +
+  tskit pedigree (M2), population genetics/speciation analysis (M3, two
+  pre-registered science gates knowingly red — below), canonical evolution
+  (78 chains / all 151), analogues 149/151 (Porygon + Mewtwo explicit
+  no-analogue).
+- **Personality & social intelligence:** PPIL 1.0–1.4 (kernels, emergent
+  hereditary traits, tick learning, governed trait ledger), **OSIA**
+  (emotions, directional relationships, groups, social learning/cultural
+  traditions) and **PUCP** communication (repertoires for 151, receiver-side
+  interpretation, learned conventions) with the Observatory
+  (`/observatory`).
+- **Persistent living world:** Modal automation advances and persists the
+  world independently of any viewer. Native dynamics now include aging /
+  Gompertz senescence, natural-cause hazard, SIR disease, and a **soft
+  per-species cap of 500** emergent from density mortality and reproductive
+  pressure — no hard cull, births never gated, reversible
+  (`POKEBIO_AUTOMATION_MORTALITY=0`). All 151 are seed-bank/rescue eligible.
+  See [docs/POPULATION_DYNAMICS.md](docs/POPULATION_DYNAMICS.md).
+- **Environments:** 151 niche profiles, 14 biomes, 20 compartments,
+  comfort roaming, meshed navigation (navmesh + A*), WorldForge HD grassland
+  (generated world + panorama; 13 biomes still `spec_only`, generation is a
+  deliberate budget-guarded tap), organism picker for 3D population views.
+- **HLEE Living Forest** (`/living-forest`): seeded procedural terrain,
+  creek/pond hydrology, instanced layered vegetation, continuous
+  sun/weather, **real-time Open-Meteo weather** (Brooklyn default,
+  geolocation opt-in, simulated toggle), EIL spatial environmental context,
+  and type/ability weather affinity for all 151. Gemini narration on its own
+  key (`HLEE_API`). See [docs/HLEE.md](docs/HLEE.md).
+- **MoveForge** (`/moveforge`): canonical move pools for 151/151 (594 moves,
+  164 Gen-I-introduced, generation-specific learnsets with provenance),
+  biological interpretation with evidence labels (441 analogy /
+  153 speculative), physiological costs, autonomous context-sensitive move
+  selection, 3D execution with effects. See [docs/MOVEFORGE.md](docs/MOVEFORGE.md).
+- **LWEE Living World** (`/living-world`): player participation without
+  control — 13 companion interactions organisms may accept/decline/ignore/
+  delay/modify/misinterpret, 8-dimension bonding from real events,
+  individual memory, autonomous social initiative, UPCP communication
+  interpretations with confidence, evidence-only Naturalist Journal, habitat
+  actions. Dedicated Gemini assistant (`GAME_ENGINE_API`) returns
+  schema-validated proposals only and never mutates state; deterministic
+  fallback keeps the experience functional with AI disabled.
+  See [docs/LWEE.md](docs/LWEE.md).
+- **3D & animation:** UORIE registry (151, **URL-only runtime model loads —
+  never downloaded, bundled, or redistributed**), UPAAS articulation
+  (21-state animation machine, 19 expressions, per-species manifests,
+  IK/springs/secondary motion), interactive viewer on multiple pages,
+  HD-enhanced runtime textures (labelled client-side upscale, not native
+  HD), **model-eyes face default** for all 151 (painted/modelled eyes;
+  hybrid/overlay facial modes are explicit opt-ins). Visual-QA goldens
+  re-baselined 2026-12-21 after owner retest (15/15).
+- **Recursive self-improvement (RSI):** motion telemetry, visual-QA
+  regression, shadow parameter evolution, orchestrator proposals, weekly
+  Monday 09:00 ET run. **Validated auto-apply** covers only bounded
+  parameter corrections through the gated endpoint (evidence + bounds +
+  selftests + visual QA + metric improvement; reversible, audited).
+  Code, geometry, deploys, and pushes remain human-approved.
+- **P3DES AI 3D Workshop** (`/workshop`): Gemini diagnosis (separate
+  `Pokebio6ai_api` key), Blender 4.3.2 candidate worker (7 executable
+  operations), PQI quality index, engineering memory. Candidates are never
+  production-direct.
+- **PAI 1.0** (`/pai`): governed coordination layer over RSI/P3DES/HLEE —
+  8-agent registry with can/cannot permissions, Observe→Monitor improvement
+  cycle, institutional memory, research ingestion (OpenAlex / Europe PMC /
+  PubMed) into a proposed-evidence queue only, bounded experiments,
+  proposal/approval queue. PAI adopts nothing itself; Level 3 conditional
+  autonomy is only the validated bounded-parameter auto-apply gate.
+  See [docs/PAI.md](docs/PAI.md).
+
+**Honest limits / open:** API is unauthenticated (authentication required
+before public production); 13 biomes ungenerated; M3 gates G-M3-4 (FAIL) and
+G-M3-0 (PARTIAL) remain red on principle pending an M3 v2 fix pass;
+affinity/cost/mortality parameters are modelled, not canon; MoveForge
+effects are a 2D overlay and motion is procedural + shipped clips, not
+per-move authored clips; HLEE vegetation is procedural low-poly and water is
+shader-based; LWEE initiative/habitat actions are validated proposals not yet
+driving persistent behaviour/terrain; PAI agents are governed roles over
+deterministic functions, not autonomous LLM agents; FLUX/HunyuanWorld licence
+review before commercial use.
+
+**Frontend routes (26 pages):** `/` dashboard · `/pokemon` · `/biology` ·
+`/analogues` · `/architect` · `/physiology` · `/behavior` · `/habitats` ·
+`/ecosystem` · `/ai` · `/analytics` · `/export` · `/projects` · `/settings` ·
+`/worldforge` · `/autopoiesis` · `/evolution` · `/genetics` · `/population` ·
+`/personality` · `/observatory` · `/workshop` · `/living-forest` · `/pai` ·
+`/moveforge` · `/living-world`.
 
 ## Quickstart
 
@@ -66,9 +169,19 @@ FastAPI backend ── Pydantic models ── SQLite (default; Postgres-ready)
         ├─ UORIE             (151-species GLB registry URL-only, UCAS
                                procedural+clip animation, autonomous
                                movement/navigation/sensory bridge)
-        └─ Persistent world  (Modal CPU automation heartbeat; frontend
-                               served same-origin; OSIA social intelligence
-                               in progress 2026-12-13)
+        ├─ OSIA + PUCP       (emotions, relationships, social learning,
+                               communication conventions; Observatory)
+        ├─ Persistent world  (Modal CPU automation; native mortality/
+                               disease, soft 500/species cap; all-151 rescue)
+        ├─ HLEE              (Living Forest, real-time Open-Meteo weather,
+                               EIL context, type/ability affinity)
+        ├─ MoveForge         (151 move pools, biological interpretation,
+                               physiological costs, autonomous planner)
+        ├─ LWEE              (companion interactions/bonding/memory/journal;
+                               GAME_ENGINE_API Gemini proposals only)
+        ├─ RSI + PAI         (telemetry/visual-QA/evolution/orchestrator,
+                               validated auto-apply; governed 8-agent layer)
+        └─ P3DES             (Gemini diagnosis, Blender candidate worker, PQI)
 ```
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
@@ -98,11 +211,20 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | Environments | `GET /api/v1/environments`, `/compartments/{id}`, `/niche/{species}` |
 | Environment assets | `GET /api/v1/environment-assets[/{biome}]`, `POST /environment-assets/{biome}/request` (on-demand generation, budget-guarded) |
 | Persistent world | `GET /api/v1/persistent-world` (read-only automation population), `GET /health` |
+| Social / communication | `GET /api/v1/social/organisms/{id}`, `/social/network`, `/social/groups`, `/social/events`; `GET /api/v1/communication/vocabulary|events|conventions|repertoire/{species}`, `POST /communication/interpret` |
+| Navigation | `GET /api/v1/navigation`, `/navigation/mesh`, `/navigation/path`, `POST /navigation/height` |
+| HLEE | `GET /api/v1/hlee/status|terrain|vegetation|context|weather|affinity`, `POST /hlee/advance|disturb|narrate` |
+| MoveForge | `GET /api/v1/moveforge/status|species/{id}/moves|moves/{id}`, `POST /moveforge/plan|execute` |
+| LWEE | `GET /api/v1/living-world/status|roster|journal`, `POST /living-world/interact|ai-propose`, companions/discoveries aliases |
+| Telemetry / RSI | `POST /api/v1/telemetry/motion`, `GET /telemetry/motion/summary`, `/telemetry/rsi/proposals|corrections`, `POST /telemetry/rsi/auto-apply`, evolution overlay approve/revert |
+| P3DES studio | `GET /api/v1/studio/status|agents|pqi|species/{id}|candidates`, `POST /studio/diagnose|plan|candidate-job` |
+| PAI | `GET /api/v1/pai/status|proposals|memory`, research/experiment/approval endpoints (see docs/PAI.md) |
+| Coverage | `GET /api/v1/pokemon/species-coverage` (151/151 audit) |
 | WorldForge proxy | `GET /api/v1/worldforge/generated/health|worlds|worlds/{id}|worlds/{id}/assets/{name}` (streaming + Range) |
 
-Full reference: [docs/API.md](docs/API.md) (core areas; PPIL/UORIE/
-environments/persistent-world contracts live in their subsystem docs —
-see the registry in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#subsystem-registry)).
+Full reference: [docs/API.md](docs/API.md); per-subsystem contracts live in
+their design docs — see the registry in
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#subsystem-registry).
 
 ## Key formulas
 
@@ -357,15 +479,22 @@ sufficient for the full platform (it needs the backend); persistence,
 ingestion, and simulation require the backend. API is currently
 unauthenticated — authentication is required before public production.
 
-## Next subsystem: OSIA (in progress, 2026-12-13)
+## Governance
 
-Organic Social Intelligence Architecture — emotional intelligence,
-interpersonal relationships, social learning/cultural transmission, and the
-Universal Pokémon Communication Protocol with a Communication Observatory —
-is being built on the PPIL/UORIE/environments foundation. It is **not yet
-landed**; nothing in this README should be read as OSIA being operational
-until its design doc, API, and acceptance benchmarks exist (subsystem
-registry rule, [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#subsystem-registry)).
+- **Human approval gates:** code changes, geometry changes, deploys, pushes,
+  authoritative biological evidence, genetics-rule changes, and architecture
+  changes require explicit owner approval. The single conditional-autonomy
+  exception is validated bounded-parameter auto-apply through the gated RSI
+  endpoint (evidence, bounds, selftests, visual QA, metric improvement;
+  reversible and audited).
+- **AI boundaries:** LLM output is schema-validated proposal material only;
+  it never directly mutates authoritative simulation state, and every
+  subsystem remains functional with AI disabled (labelled deterministic
+  fallback). Separate Gemini keys serve P3DES (`Pokebio6ai_api`), HLEE
+  (`HLEE_API`), and LWEE (`GAME_ENGINE_API`); secret values are never in the
+  repository.
+- **Science gates:** pre-registered gates that fail stay red and are reported
+  as failures; fixes are on principle, never threshold-tuning.
 
 ## Licensing & IP
 

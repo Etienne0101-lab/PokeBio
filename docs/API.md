@@ -1,6 +1,11 @@
-# POKÉBIO v1.0 — API Reference
+# POKÉBIO — API Reference (reconciled 2026-12-21)
 
 Base path: `/api/v1/` · OpenAPI docs at `/docs` · Health at `/health`.
+Live: https://ecosparkinnovationsllc--pokebio-backend-api.us-east.modal.run
+**Unauthenticated** — authentication is required before public production;
+several POST endpoints are rate-limited and bounded, and AI proposal
+endpoints never mutate authoritative state. Per-subsystem design docs carry
+detailed contracts (registry in [ARCHITECTURE.md](ARCHITECTURE.md#subsystem-registry)).
 
 ## Pokémon — canonical data only (§19.1)
 
@@ -69,3 +74,87 @@ returns the ZIP. Also `/exports/behavior`, `/exports/physiology`,
 
 `GET /ai/status`, `POST /ai/interpret` (`{"pokemon"}`),
 `POST /ai/explain/{pokemon_id}`. Live LLM is off by default.
+
+## Personality (PPIL)
+
+`GET /personality`, `GET /personality/{species}[/kernel]`, `GET /personality/traits`,
+`POST /personality/traits/accept|merge|conflicts/resolve`,
+`GET /personality/chronotypes[/{species}]`, `POST /personality/generate|encounter|interpret`.
+
+## Models (UORIE) & environments
+
+`GET /models`, `GET /models/{species}` (151 manifest entries, URL-only assets);
+`GET /environments`, `/environments/compartments/{id}`, `/environments/niche/{species}`;
+`GET /environment-assets[/{biome}]`, `POST /environment-assets/{biome}/request`
+(budget-guarded generation request).
+
+## Persistent world & coverage
+
+`GET /persistent-world` (read-only automation population, tick, phase times),
+`GET /pokemon/species-coverage` (151/151 coverage audit, gaps object).
+
+## Social intelligence (OSIA) & communication (PUCP)
+
+`GET /social/organisms/{id}`, `/social/network`, `/social/groups`, `/social/events`;
+`GET /communication/vocabulary|events|conventions|repertoire/{species}`,
+`POST /communication/interpret` (confidence + interpretation disclaimer).
+
+## Navigation
+
+`GET /navigation`, `/navigation/mesh`, `/navigation/path?from=x,z&to=x,z&locomotion=`,
+`POST /navigation/height` (batch ≤1000).
+
+## WorldForge generated proxy
+
+`GET /worldforge/generated/health|worlds|worlds/{id}|worlds/{id}/assets/{name}`
+(same-origin streaming + Range; worker has no CORS).
+
+## HLEE Living Forest
+
+`GET /hlee/status|terrain|vegetation|weather|affinity|context`,
+`POST /hlee/advance|disturb|narrate`. Weather is real Open-Meteo data
+(`source` + `observed_at` on every payload; labelled simulated fallback).
+`GET /hlee/context?species=` embeds type/ability affinity in EIL context.
+
+## MoveForge
+
+`GET /moveforge/status|species|species/{species}/moves|moves|moves/{name}|validate`,
+`POST /moveforge/plan|execute`. Filters: scope (gen1/gen1-moves/later/all),
+generation, method, type, category, max level. Execution refuses when
+exhausted (409) or the species cannot learn the move (422).
+
+## LWEE Living World
+
+`GET /living-world/status|roster|journal|initiative`,
+`GET /living-world/companions/{organism_id}` (alias `/companions/{id}`),
+`GET /discoveries`, `POST /living-world/session|interact|habitat|ai-propose`.
+Interactions return accept/decline/ignore/delay/modify/misinterpret/
+independent_response with bond deltas and memory references. `ai-propose`
+is schema-validated proposal material only (`mutates_state: false`).
+
+## Telemetry / RSI
+
+`POST /telemetry/motion` (bounded, aggregate-only),
+`GET /telemetry/motion/summary|species/{species}`,
+`GET /telemetry/evolution|evolution/overlay`,
+`POST /telemetry/evolution/run`,
+`POST /telemetry/evolution/candidates/{id}/approve|reject`,
+`POST /telemetry/evolution/overlay/{family}/revert`,
+`GET /telemetry/rsi/proposals|corrections`,
+`POST /telemetry/rsi/auto-apply` (gated: evidence + bounds + validation;
+refuses and audits when unmet),
+`POST /telemetry/rsi/corrections/{species}/revert`.
+
+## P3DES studio
+
+`GET /studio/status|agents|pqi|species/{id}|candidates[/{job_id}]`,
+`POST /studio/diagnose|plan|candidate-job` (rate-limited; candidate assets
+require owner approval for production use).
+
+## PAI
+
+`GET /pai/status|agents|memory|proposals|evidence-queue|cycles|rsi-proposals`,
+`POST /pai/proposals`, `POST /pai/proposals/{id}/decide`,
+`POST /pai/research/ingest` (proposed-evidence only),
+`POST /pai/experiments/run`, `POST /pai/cycle/advance`.
+PAI adopts nothing itself; decisions route to existing gates.
