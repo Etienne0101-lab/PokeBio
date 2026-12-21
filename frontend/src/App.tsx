@@ -24,6 +24,7 @@ import Observatory from './pages/Observatory'
 import Ai3dWorkshop from './pages/Ai3dWorkshop'
 import LivingForest from './pages/LivingForest'
 import PaiControlCenter from './pages/PaiControlCenter'
+import MoveForge from './pages/MoveForge'
 
 export default function App() {
   return (
@@ -54,6 +55,7 @@ export default function App() {
           <Route path="/workshop" element={<Ai3dWorkshop />} />
           <Route path="/living-forest" element={<LivingForest />} />
           <Route path="/pai" element={<PaiControlCenter />} />
+          <Route path="/moveforge" element={<MoveForge />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>
