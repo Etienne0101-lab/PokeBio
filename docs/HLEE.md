@@ -47,9 +47,14 @@ Route: `/living-forest`. API: `/api/v1/hlee/*`.
   existing OrganismModel/UPAAS.
 - Audio: opt-in synthesized spatial-ish forest noise (WebAudio,
   labelled synthesized; no recordings, no vocalization synthesis yet).
-- AI: `HLEE_API` env-name support, generic OpenAI-compatible client
-  (`HLEE_API_BASE`/`HLEE_API_MODEL` overrides), status reports
-  configured + env name only, labelled local fallback. Modal deploy
+- AI: `HLEE_API` is a Gemini key (separate from P3DES; Stephen
+  2026-12-21). Client defaults to Gemini's OpenAI-compatible endpoint
+  (`https://generativelanguage.googleapis.com/v1beta/openai`), routine
+  `gemini-3-flash-preview` / complex `gemini-3-pro-preview` with the
+  P3DES 404-only fallback chain; `HLEE_API_BASE`/`HLEE_API_MODEL`/
+  `HLEE_API_MODEL_COMPLEX` overrides win. Status reports
+  provider `gemini`, configured + env name only, labelled local
+  fallback. Modal deploy
   attaches the `HLEE_API` secret object only if it exists
   (deploy-safe). Stephen step if absent: modal.com → Secrets → create
   secret named `HLEE_API` containing variable `HLEE_API` = key, then
