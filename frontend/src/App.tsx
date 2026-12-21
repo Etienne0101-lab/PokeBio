@@ -22,6 +22,7 @@ import PopulationLab from './pages/PopulationLab'
 import PersonalityLab from './pages/PersonalityLab'
 import Observatory from './pages/Observatory'
 import Ai3dWorkshop from './pages/Ai3dWorkshop'
+import LivingForest from './pages/LivingForest'
 
 export default function App() {
   return (
@@ -50,6 +51,7 @@ export default function App() {
           <Route path="/personality" element={<PersonalityLab />} />
           <Route path="/observatory" element={<Observatory />} />
           <Route path="/workshop" element={<Ai3dWorkshop />} />
+          <Route path="/living-forest" element={<LivingForest />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

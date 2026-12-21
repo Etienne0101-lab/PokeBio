@@ -82,7 +82,8 @@ FRONTEND_DIST = "/app/frontend/dist"
 _SERVE_FRONTEND = (_LOCAL_FRONTEND_DIST / "index.html").is_file()
 
 
-def _secret_is_present(name: str = SECRET_NAME) -> bool:
+def _secret_is_present(name: str = SECRET_NAME,
+                       env_flag: str = "POKEBIO_BACKEND_SECRET_PRESENT") -> bool:
     """Resolve secret attachment at deploy time without reading values.
 
     ``auto`` is the normal deploy path. The resolved 1/0 value is put in
@@ -94,7 +95,7 @@ def _secret_is_present(name: str = SECRET_NAME) -> bool:
         or os.environ.get("MODAL_CONTAINER_ID")
     )
     mode = os.environ.get(
-        "POKEBIO_BACKEND_SECRET_PRESENT",
+        env_flag,
         "0" if in_modal_container else "auto",
     ).strip().lower()
     if mode in {"1", "true", "yes", "on"}:
@@ -115,6 +116,13 @@ SECRETS = ([modal.Secret.from_name(SECRET_NAME)]
            if _SECRET_PRESENT else [])
 if _secret_is_present(AI_SECRET_NAME):
     SECRETS.append(modal.Secret.from_name(AI_SECRET_NAME))
+# HLEE_API: attach only if the Modal secret object exists. Per-secret
+# env flag: the shared backend flag would evaluate True in-container
+# even when HLEE_API is absent, crash-looping on dep-count mismatch.
+_HLEE_SECRET_PRESENT = _secret_is_present(
+    "HLEE_API", "POKEBIO_HLEE_SECRET_PRESENT")
+if _HLEE_SECRET_PRESENT:
+    SECRETS.append(modal.Secret.from_name("HLEE_API"))
 
 RUNTIME_ENV = {
     "PYTHONPATH": BACKEND_DIR,
@@ -142,6 +150,7 @@ RUNTIME_ENV = {
     "CLOUDFLARE_ACCOUNT_ID": CLOUDFLARE_ACCOUNT_ID,
     "CLOUDFLARE_MODEL": "@cf/meta/llama-3.1-8b-instruct-fp8-fast",
     "POKEBIO_BACKEND_SECRET_PRESENT": "1" if _SECRET_PRESENT else "0",
+    "POKEBIO_HLEE_SECRET_PRESENT": "1" if _HLEE_SECRET_PRESENT else "0",
     "POKEBIO_AUTOMATION_TIMEZONE": os.environ.get(
         "POKEBIO_AUTOMATION_TIMEZONE", "America/New_York"),
     "POKEBIO_AUTOMATION_STEPS": os.environ.get(
