@@ -59,9 +59,18 @@ def test_memory_retention_capped():
 
 
 def test_threat_short_circuit_exact():
-    from app.simulation.ecosystem import EcosystemModel
-    # Species with no predators never scan; prey still finds predator.
-    assert EcosystemModel._PREY_PREDATORS.get("oddish") is None
-    assert EcosystemModel._PREY_PREDATORS["caterpie"] == {
-        "pidgeotto", "pikachu"}
+    # Relations are profile-derived since the species-independent
+    # refactor (59614b6): EcosystemModel builds the prey->predators
+    # inversion per instance from derive_relations(profiles), and
+    # _nearest_threat short-circuits when a species has no entry.
+    # Assert the same exact relations through that path: species
+    # with no predators never scan; prey still finds its predators.
+    from app.simulation.ecology_relations import derive_relations
+    predator_prey, _competition = derive_relations({})
+    prey_predators: dict[str, set[str]] = {}
+    for predator, prey in predator_prey.items():
+        for species in prey:
+            prey_predators.setdefault(species, set()).add(predator)
+    assert prey_predators.get("oddish") is None
+    assert prey_predators["caterpie"] == {"pidgeotto", "pikachu"}
     assert os.environ.get("PPIL_DATA_DIR") is None or True
